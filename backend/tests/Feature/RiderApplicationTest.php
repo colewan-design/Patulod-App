@@ -1,0 +1,154 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\RiderStatus;
+use App\Enums\Role;
+use App\Models\User;
+use App\Services\RiderApplications;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/**
+ * Exit criteria 2 and 3, rider side: riders can apply and be approved, and
+ * nobody reaches rider functions without approval.
+ */
+class RiderApplicationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+    }
+
+    private function application(array $overrides = []): array
+    {
+        return [
+            'vehicle_type' => 'motorcycle',
+            'plate_number' => 'nbc 1234',
+            'license_number' => 'n01-23-456789',
+            'license_expires_on' => now()->addYear()->toDateString(),
+            'license_photo' => UploadedFile::fake()->image('license.jpg', 800, 500),
+            'orcr_photo' => UploadedFile::fake()->image('orcr.jpg', 800, 1100),
+            'selfie' => UploadedFile::fake()->image('selfie.jpg', 600, 800),
+            ...$overrides,
+        ];
+    }
+
+    private function apply(User $user, array $overrides = [])
+    {
+        return $this->actingAs($user, 'sanctum')->post('/api/v1/rider/application', $this->application($overrides), ['Accept' => 'application/json']);
+    }
+
+    private function admin(): User
+    {
+        return User::factory()->admin()->create();
+    }
+
+    public function test_a_customer_applies_and_waits_for_review_without_rider_access(): void
+    {
+        $user = User::factory()->create();
+
+        $this->apply($user)->assertCreated()
+            ->assertJsonPath('status', 'pending')
+            ->assertJsonPath('plate_number', 'NBC 1234')
+            ->assertJsonPath('license_number', 'N01-23-456789')
+            ->assertJsonPath('documents', ['license_photo', 'orcr_photo', 'selfie']);
+
+        $profile = $user->fresh()->riderProfile;
+        $this->assertCount(3, $profile->documents);
+        foreach ($profile->documents as $document) {
+            Storage::disk('local')->assertExists($document->path);
+        }
+        $this->assertFalse($user->fresh()->hasRole(Role::Rider));
+        $this->actingAs($user, 'sanctum')->getJson('/api/v1/rider/application')->assertOk()->assertJsonPath('status', 'pending');
+    }
+
+    public function test_someone_who_never_applied_gets_no_content(): void
+    {
+        $this->actingAs(User::factory()->create(), 'sanctum')->getJson('/api/v1/rider/application')->assertNoContent();
+    }
+
+    public function test_an_unfinished_profile_cannot_apply(): void
+    {
+        $this->apply(User::factory()->incomplete()->create())->assertUnprocessable();
+    }
+
+    public function test_details_and_photos_are_validated(): void
+    {
+        $user = User::factory()->create();
+
+        $this->apply($user, ['selfie' => null])->assertUnprocessable()->assertJsonValidationErrors('selfie');
+        $this->apply($user, ['license_expires_on' => now()->subDay()->toDateString()])
+            ->assertUnprocessable()->assertJsonValidationErrors('license_expires_on');
+        $this->apply($user, ['orcr_photo' => UploadedFile::fake()->create('orcr.pdf', 100, 'application/pdf')])
+            ->assertUnprocessable()->assertJsonValidationErrors('orcr_photo');
+        $this->apply($user, ['vehicle_type' => 'helicopter'])->assertUnprocessable()->assertJsonValidationErrors('vehicle_type');
+
+        $this->assertNull($user->fresh()->riderProfile);
+    }
+
+    public function test_a_pending_application_cannot_be_sent_again(): void
+    {
+        $user = User::factory()->create();
+        $this->apply($user)->assertCreated();
+
+        $this->apply($user)->assertStatus(409);
+    }
+
+    public function test_rider_functions_refuse_everyone_but_approved_riders(): void
+    {
+        $this->putJson('/api/v1/rider/availability', ['available' => true])->assertUnauthorized();
+
+        $customer = User::factory()->create();
+        $this->actingAs($customer, 'sanctum')->putJson('/api/v1/rider/availability', ['available' => true])->assertForbidden();
+
+        $this->apply($customer)->assertCreated();
+        $this->actingAs($customer, 'sanctum')->putJson('/api/v1/rider/availability', ['available' => true])->assertForbidden();
+
+        app(RiderApplications::class)->approve($customer->fresh()->riderProfile, $this->admin());
+        $this->app['auth']->forgetGuards();
+
+        $this->actingAs($customer->fresh(), 'sanctum')->putJson('/api/v1/rider/availability', ['available' => true])
+            ->assertOk()->assertJsonPath('is_available', true);
+    }
+
+    public function test_a_rejected_applicant_sees_why_and_can_apply_again(): void
+    {
+        $user = User::factory()->create();
+        $this->apply($user)->assertCreated();
+        $oldPaths = $user->fresh()->riderProfile->documents->pluck('path');
+
+        app(RiderApplications::class)->reject($user->fresh()->riderProfile, $this->admin(), 'The OR/CR photo is too blurry to read.');
+
+        $this->actingAs($user, 'sanctum')->getJson('/api/v1/me')
+            ->assertJsonPath('rider.status', 'rejected')
+            ->assertJsonPath('rider.review_note', 'The OR/CR photo is too blurry to read.');
+
+        $this->apply($user)->assertCreated()->assertJsonPath('status', 'pending')->assertJsonPath('review_note', null);
+        foreach ($oldPaths as $path) {
+            Storage::disk('local')->assertMissing($path);
+        }
+    }
+
+    public function test_suspension_takes_rider_access_away_and_reinstatement_gives_it_back(): void
+    {
+        $user = User::factory()->create();
+        $this->apply($user)->assertCreated();
+        $admin = $this->admin();
+        $applications = app(RiderApplications::class);
+
+        $applications->approve($user->fresh()->riderProfile, $admin);
+        $applications->suspend($user->fresh()->riderProfile, $admin, 'Reported for reckless driving.');
+        $this->assertSame(RiderStatus::Suspended, $user->fresh()->riderProfile->status);
+        $this->actingAs($user->fresh(), 'sanctum')->putJson('/api/v1/rider/availability', ['available' => true])->assertForbidden();
+
+        $applications->reinstate($user->fresh()->riderProfile, $admin);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($user->fresh(), 'sanctum')->putJson('/api/v1/rider/availability', ['available' => true])->assertOk();
+    }
+}

@@ -1,0 +1,226 @@
+package com.patulod.customer.ui
+
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.patulod.core.designsystem.CircleButtonStyle
+import com.patulod.core.designsystem.CircleIconButton
+import com.patulod.core.designsystem.EstimateCard
+import com.patulod.core.designsystem.FrameTitle
+import com.patulod.core.designsystem.FrameTopBar
+import com.patulod.core.designsystem.HighlightBlock
+import com.patulod.core.designsystem.InfoRow
+import com.patulod.core.designsystem.MapSheetScaffold
+import com.patulod.core.maps.RouteMap
+import com.patulod.core.designsystem.PatulodTheme
+import com.patulod.core.designsystem.PrimaryButton
+import com.patulod.core.designsystem.SlideToConfirm
+import com.patulod.core.designsystem.dial
+import com.patulod.core.designsystem.errand.ErrandStatusChip
+import com.patulod.core.designsystem.errand.minutesUntil
+import com.patulod.core.designsystem.errand.routeFraction
+import com.patulod.core.designsystem.errand.timeLabel
+import com.patulod.core.model.Errand
+import com.patulod.core.model.ErrandCopy
+import com.patulod.core.model.ErrandStatus
+import java.time.LocalDateTime
+
+/**
+ * One errand or ride, followed: where it has got to, who is doing it, where
+ * it is going, what it costs. Laid out in the order the person holding the
+ * phone asks those questions.
+ */
+@Composable
+fun TrackErrandScreen(
+    errand: Errand,
+    now: LocalDateTime,
+    onBack: () -> Unit,
+    onCompareOffers: () -> Unit,
+    onConfirmDone: () -> Unit,
+    say: (String) -> Unit,
+) {
+    val colors = PatulodTheme.colors
+    val context = LocalContext.current
+    val rider = errand.rider
+    val category = errand.category
+    val noun = ErrandCopy.noun(category)
+    val feeWord = ErrandCopy.feeWord(category)
+
+    MapSheetScaffold(
+        topBar = {
+            FrameTopBar(
+                start = { CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+                end = {
+                    if (rider != null) {
+                        CircleIconButton(
+                            icon = Icons.Outlined.ChatBubbleOutline,
+                            description = "Message ${rider.firstName}",
+                            onClick = { say("Messaging isn't built yet") },
+                        )
+                    }
+                },
+            ) { FrameTitle("Track $noun") }
+        },
+        floating = estimateFor(errand, now)?.let { (label, value, detail) ->
+            { EstimateCard(label = label, value = value, detail = detail) }
+        },
+        map = { modifier, obscuredTop, obscuredBottom ->
+            RouteMap(
+                pickup = errand.pickup.point,
+                dropoff = errand.dropoff.point,
+                modifier = modifier,
+                riderAt = errand.status.routeFraction(),
+                obscuredTop = obscuredTop,
+                obscuredBottom = obscuredBottom,
+                description = "Route from ${errand.pickup.label} to ${errand.dropoff.label}",
+            )
+        },
+        footer = footerFor(errand, onConfirmDone, say),
+    ) {
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = ErrandCopy.title(errand),
+                style = MaterialTheme.typography.headlineMedium,
+                color = colors.ink,
+                modifier = Modifier.weight(1f),
+            )
+            ErrandStatusChip(errand)
+        }
+        Text(
+            text = ErrandCopy.customerHeadline(errand),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.inkSecondary,
+        )
+        Spacer(Modifier.height(14.dp))
+
+        if (rider != null) {
+            HighlightBlock(
+                label = "Your rider · ${rider.ratingLabel}",
+                value = rider.name,
+                trailing = rider.phone?.let { phone ->
+                    {
+                        CircleIconButton(
+                            icon = Icons.Filled.Call,
+                            description = "Call ${rider.firstName}",
+                            onClick = { if (!context.dial(phone)) say("No phone app to call with") },
+                            style = CircleButtonStyle.Paper,
+                        )
+                    }
+                },
+            )
+        } else if (errand.status == ErrandStatus.Open) {
+            HighlightBlock(
+                label = "Rider offers",
+                value = ErrandCopy.customerHeadline(errand),
+                trailing = {
+                    CircleIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowForward,
+                        description = "Compare offers",
+                        onClick = onCompareOffers,
+                        style = CircleButtonStyle.Paper,
+                    )
+                },
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
+        InfoRow("Pickup", listOfNotNull(errand.pickup.label, errand.pickup.address).joinToString(", "))
+        InfoRow(ErrandCopy.dropoffLabel(category), listOfNotNull(errand.dropoff.label, errand.dropoff.address).distinct().joinToString(", "))
+        errand.dropoff.landmark?.let { InfoRow("Landmark", it) }
+        if (category.isRide) {
+            // Check the plate before getting on: the one safety step a passenger can always take.
+            rider?.vehicle?.let { InfoRow("Vehicle", it) }
+            InfoRow("Notes", errand.description)
+        } else {
+            InfoRow("Errand", errand.description)
+        }
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.line)
+
+        val fee = errand.agreedFee
+        if (fee != null) {
+            InfoRow("Rider's $feeWord", fee.peso())
+        } else {
+            errand.suggestedBudget?.let { InfoRow("Your suggestion", it.peso()) }
+        }
+        errand.purchaseBudget?.let { InfoRow("Purchase", "Up to ${it.peso()}") }
+        InfoRow("Patulod fee", errand.platformFee.peso())
+        errand.totalToSettle?.let { total ->
+            val upTo = if (errand.purchaseBudget != null) "Up to " else ""
+            val method = errand.paymentMethod?.let { " · $it" }.orEmpty()
+            InfoRow("Total to pay", "$upTo${total.peso()}$method", emphasize = true)
+        }
+        Text(
+            text = "You pay your rider directly. Patulod doesn't process or verify payments.",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.inkTertiary,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** The one step the customer can take from here, or null when there is none. */
+private fun footerFor(
+    errand: Errand,
+    onConfirmDone: () -> Unit,
+    say: (String) -> Unit,
+): (@Composable ColumnScope.() -> Unit)? {
+    val rider = errand.rider
+    return when {
+        ErrandCopy.customerCanConfirm(errand.status) -> {
+            { SlideToConfirm(text = ErrandCopy.customerConfirmAction(errand.category), onConfirmed = onConfirmDone) }
+        }
+        errand.status == ErrandStatus.Completed && rider != null -> {
+            { PrimaryButton(text = "Rate ${rider.firstName}", onClick = { say("Ratings aren't built yet") }) }
+        }
+        else -> null
+    }
+}
+
+/** The floating card's three lines, or null when there is nothing honest to put in it. */
+private fun estimateFor(errand: Errand, now: LocalDateTime): Triple<String, String, String?>? {
+    val rider = errand.rider ?: return null
+    val first = rider.firstName
+    val at = errand.estimatedDoneAt
+
+    if (errand.category.isRide) {
+        return when (errand.status) {
+            ErrandStatus.Assigned, ErrandStatus.OnTheWay -> at?.let {
+                Triple("$first arrives in", minutesUntil(now, it) ?: "a moment", "at the pickup by ${it.timeLabel()}")
+            }
+            // The plate, large: what to look for at the kerb.
+            ErrandStatus.PickedUpOrPurchased ->
+                Triple("$first is here · check the plate", rider.vehicle?.substringAfter("· ") ?: "Look for $first", null)
+            ErrandStatus.DeliveringOrInProgress -> Triple("On your way to", errand.dropoff.label, null)
+            ErrandStatus.Completed -> Triple("You've arrived", "Done", null)
+            else -> null
+        }
+    }
+
+    return when {
+        errand.status == ErrandStatus.Completed -> Triple("$first finished", "Done", null)
+        errand.status.isInProgress && at != null -> {
+            val by = at.timeLabel()
+            val left = minutesUntil(now, at)
+            Triple("$first's estimate", left ?: by, if (left != null) "done by $by" else "was due")
+        }
+        else -> null
+    }
+}

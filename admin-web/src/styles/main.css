@@ -1,0 +1,64 @@
+@font-face {
+  font-family: 'Inter Tight';
+  src: url('../assets/fonts/InterTight.ttf') format('truetype');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --patulod-lime: #d5e970;
+  --patulod-ink: #0b0b0b;
+  --patulod-muted: #6b6b6b;
+  --patulod-line: #e6e6e6;
+  --patulod-mist: #f3f3f3;
+}
+
+html,
+body,
+.v-application,
+.v-application [class*='text-'] {
+  font-family: 'Inter Tight', system-ui, -apple-system, 'Segoe UI', sans-serif !important;
+}
+
+body {
+  background: var(--patulod-mist);
+  color: var(--patulod-ink);
+}
+
+/* The mark is one colour: drawn through a mask so any background colour can tint it. */
+.patulod-mark {
+  display: inline-block;
+  aspect-ratio: 104.36 / 96;
+  background: currentColor;
+  -webkit-mask: url('/patulod-mark.svg') center / contain no-repeat;
+  mask: url('/patulod-mark.svg') center / contain no-repeat;
+}
+
+.logo-tag {
+  display: inline-block;
+  background: var(--patulod-lime);
+  color: #000;
+  font-weight: 650;
+  border-radius: 6px;
+  padding: 0 8px;
+  line-height: 1.35;
+}
+
+.page-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.muted {
+  color: var(--patulod-muted);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.clickable-rows tbody tr {
+  cursor: pointer;
+}

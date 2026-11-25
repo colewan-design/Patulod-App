@@ -1,0 +1,61 @@
+# Patulod Android
+
+Two apps in one Gradle build (`stack.md` §7):
+
+| Module | What it is |
+|---|---|
+| `:app-customer` | `com.patulod.customer`: onboarding, sign-in, home, errand tracking |
+| `:app-rider` | `com.patulod.rider`: sign-in, the rider application and its status, then (once approved) home with availability, the errand feed, the offer sheet, the active errand |
+| `:core:auth` | The session and its Keystore-encrypted token, and the shared sign-in, profile and account screens |
+| `:core:network` | The Patulod API contract: Retrofit interface, JSON shapes, `ApiException` |
+| `:core:designsystem` | Theme, Inter Tight, the component kit, the two screen layouts. See [../design.md](../design.md) |
+| `:core:maps` | `RouteMap`: Mapbox streets with the road route between an errand's stops, for the tracking screens |
+| `:core:model` | Errands, statuses, money, status wording, sample data. Plain Kotlin with JVM unit tests |
+
+**Phase 1** is real and runs against the Laravel API (`../backend`):
+
+- sign-in by emailed code, and profile completion
+- the rider application, with license, OR/CR and selfie photos
+- its review status, and rider availability
+
+Errands, offers and tracking still run on `SampleData` held in a ViewModel; they move to the API in Phase 2.
+
+## The API
+
+Debug builds call `http://10.0.2.2:8100/api/v1/`, which is the emulator's name for this computer. Start the API there with `php artisan serve --host=0.0.0.0 --port=8100`. On a phone, build with `-Ppatulod.apiUrl=http://<this computer's LAN address>:8100/api/v1/`. Release builds need the real HTTPS address passed the same way. Plain HTTP is allowed only in debug builds (`src/debug/res/xml/network_security_config.xml`).
+
+A rider who isn't approved sees their application and its status. The account is re-read whenever the app comes back to the screen, so an approval or a suspension shows without signing in again.
+
+## Mapbox token
+
+The tracking map needs a Mapbox **public** token (`pk.…`). Put it in `android/local.properties`, which git ignores:
+
+```properties
+MAPBOX_ACCESS_TOKEN=pk.your-token
+```
+
+A Gradle property or environment variable named `MAPBOX_ACCESS_TOKEN` works too. Without one the build still succeeds, prints a warning, and the tracking screens show the drawn route preview instead of a map. The SDK itself downloads without a token. Restrict or rotate the token in the Mapbox console if it leaks: it ships inside the APK, as public tokens do.
+
+## Build and run
+
+Needs the Android SDK (API 36) and a JDK 17+. Android Studio's bundled JBR works.
+
+```powershell
+cd android
+.\gradlew.bat :core:model:test                                  # unit tests
+.\gradlew.bat :app-customer:assembleDebug :app-rider:assembleDebug
+adb install -r app-customer\build\outputs\apk\debug\app-customer-debug.apk
+adb install -r app-rider\build\outputs\apk\debug\app-rider-debug.apk
+```
+
+Debug builds install as `com.patulod.customer.debug` and `com.patulod.rider.debug`, beside any release build.
+
+## Feature flags
+
+| Flag | Debug | Release | Override |
+|---|---|---|---|
+| `RIDES_ENABLED`: passenger motorcycle rides ("Patulod") | on | off | `-Ppatulod.rides=true` or `false` |
+
+Rides stay off in release until transport authorization and passenger insurance are verified (`stack.md` §13).
+
+The toolchain matches the one Omaykan builds with on this machine: AGP 8.13.1, Kotlin 2.1.20, Compose BOM 2025.04.01, Gradle 8.14.3. Upgrade them together.

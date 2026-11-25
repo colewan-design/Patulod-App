@@ -1,0 +1,132 @@
+package com.patulod.core.model
+
+import java.time.LocalDateTime
+import java.util.Locale
+
+/**
+ * What a customer can ask a rider for: the MVP errand categories (plan §3)
+ * and the motorcycle passenger ride.
+ *
+ * A ride runs through the same marketplace and lifecycle as an errand: riders
+ * quote a fare, the customer chooses, and they settle directly. It is off in
+ * release builds until transport authorization and insurance are verified
+ * (stack.md §13); each app's `RIDES_ENABLED` build flag decides.
+ */
+enum class ErrandCategory(val wire: String, val label: String, val blurb: String) {
+    Parcel("parcel", "Parcel", "Documents, forgotten items, small packages"),
+    Pabili("pabili", "Pabili", "Groceries, OTC essentials, household items"),
+    FoodPickup("food_pickup", "Food pickup", "Prepared food and restaurant takeout"),
+    Queueing("queueing", "Queueing", "Hold a place in line or drop off papers"),
+    Custom("custom", "Custom", "Describe it, and riders decide if they can help"),
+
+    /** A passenger ride on the back of the rider's motorcycle, called "Patulod" in the app. */
+    Ride("ride", "Patulod", "Motorcycle ride for one passenger"),
+    ;
+
+    /** The rider buys something with the customer's money before delivering it. */
+    val isPurchase: Boolean get() = this == Pabili
+
+    /** The errand ends with the rider carrying something to a drop-off. */
+    val carriesToDropoff: Boolean get() = this == Parcel || this == Pabili || this == FoodPickup
+
+    /** The rider carries a person, not a thing. */
+    val isRide: Boolean get() = this == Ride
+
+    companion object {
+        /** The errand categories alone, for the "Start an errand" list. Rides have their own entry point. */
+        val errands: List<ErrandCategory> get() = entries.filterNot { it.isRide }
+
+        fun fromWire(value: String?): ErrandCategory? = entries.firstOrNull { it.wire == value }
+    }
+}
+
+/** A position on the map, in WGS84 degrees. */
+data class GeoPoint(val latitude: Double, val longitude: Double)
+
+/**
+ * One end of an errand.
+ *
+ * [address] is null while it is withheld. An open errand on the rider feed
+ * shows the drop-off [area] only, never the street, the customer's name or
+ * their number; those arrive with the assignment (plan §7, §9).
+ *
+ * [point] is withheld with the address: a pin is as exact as a street. It is
+ * also null where nobody has placed the spot yet, such as a typed destination.
+ */
+data class Place(
+    val label: String,
+    val address: String?,
+    val area: String,
+    val landmark: String? = null,
+    val point: GeoPoint? = null,
+)
+
+data class Rider(
+    val name: String,
+    val phone: String?,
+    val ratingAverage: Double?,
+    val ratingCount: Int,
+    val completedErrands: Int,
+    val verified: Boolean,
+    val vehicle: String? = null,
+) {
+    val firstName: String get() = name.substringBefore(' ')
+
+    /** "★ 4.9 (128)", or "No ratings yet" rather than a misleading 0.0. */
+    val ratingLabel: String
+        get() = if (ratingAverage == null || ratingCount == 0) {
+            "No ratings yet"
+        } else {
+            String.format(Locale.US, "★ %.1f (%d)", ratingAverage, ratingCount)
+        }
+}
+
+data class Errand(
+    val id: String,
+    val code: String,
+    val category: ErrandCategory,
+    val status: ErrandStatus,
+    val description: String,
+    val pickup: Place,
+    val dropoff: Place,
+    val postedAt: LocalDateTime,
+    val estimatedDoneAt: LocalDateTime? = null,
+    /** The customer's optional suggestion. Riders still quote their own fee. */
+    val suggestedBudget: Money? = null,
+    /** The accepted offer's fee, recorded as an agreement snapshot. Null until a rider is chosen. */
+    val agreedFee: Money? = null,
+    /** Pabili only: the customer's money for the goods. Reimbursement, never rider earnings. */
+    val purchaseBudget: Money? = null,
+    val itemCount: Int = 0,
+    val offerCount: Int = 0,
+    val distanceKm: Double? = null,
+    val rider: Rider? = null,
+    val customerName: String? = null,
+    val customerPhone: String? = null,
+    /** Informational only, e.g. "Cash" or "GCash". Patulod does not verify transfers. */
+    val paymentMethod: String? = null,
+) {
+    /** Always zero. Patulod takes no commission, booking fee or service fee. */
+    val platformFee: Money get() = Money.Zero
+
+    /** What the customer pays the rider directly: the fee plus any purchase reimbursement. */
+    val totalToSettle: Money?
+        get() = agreedFee?.let { fee -> fee + (purchaseBudget ?: Money.Zero) }
+
+    /**
+     * Where the rider is headed right now: the pickup until it is done, then
+     * the drop-off. On a ride the rider stays at the pickup until the
+     * passenger is on board. Null when nobody is carrying the errand.
+     */
+    val nextStop: Place?
+        get() = when (status) {
+            ErrandStatus.Assigned, ErrandStatus.OnTheWay -> pickup
+            ErrandStatus.PickedUpOrPurchased -> if (category.isRide) pickup else dropoff
+            ErrandStatus.DeliveringOrInProgress -> dropoff
+            else -> null
+        }
+}
+
+/** "88 Marcoville, Sto. Tomas, Baguio City": what to hand a maps app. Withheld addresses fall back to the label. */
+val Place.mapsQuery: String
+    get() = listOfNotNull(address ?: label, area).joinToString(", ")

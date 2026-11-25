@@ -1,0 +1,217 @@
+package com.patulod.rider.ui
+
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.patulod.core.designsystem.CircleButtonStyle
+import com.patulod.core.designsystem.CircleIconButton
+import com.patulod.core.designsystem.EstimateCard
+import com.patulod.core.designsystem.FrameTitle
+import com.patulod.core.designsystem.FrameTopBar
+import com.patulod.core.designsystem.HighlightBlock
+import com.patulod.core.designsystem.InfoRow
+import com.patulod.core.designsystem.MapSheetScaffold
+import com.patulod.core.designsystem.PatulodTheme
+import com.patulod.core.designsystem.PrimaryButton
+import com.patulod.core.designsystem.SlideToConfirm
+import com.patulod.core.designsystem.dial
+import com.patulod.core.designsystem.errand.ErrandStatusChip
+import com.patulod.core.designsystem.errand.routeFraction
+import com.patulod.core.designsystem.openMaps
+import com.patulod.core.maps.RouteMap
+import com.patulod.core.model.Errand
+import com.patulod.core.model.ErrandCopy
+import com.patulod.core.model.ErrandStatus
+import com.patulod.core.model.mapsQuery
+
+/**
+ * The errand a rider is carrying: where to go next, what it pays, who it is
+ * for, and the one slide that moves it on. "Navigate" hands the trip to the
+ * maps app the rider already uses (plan §5.2).
+ */
+@Composable
+fun ActiveErrandScreen(
+    errand: Errand,
+    onBack: () -> Unit,
+    onAdvance: () -> Unit,
+    say: (String) -> Unit,
+) {
+    val colors = PatulodTheme.colors
+    val context = LocalContext.current
+    val stop = errand.nextStop
+    val customerFirst = errand.customerName?.substringBefore(' ')
+    val ride = errand.category.isRide
+    val noun = ErrandCopy.noun(errand.category)
+
+    MapSheetScaffold(
+        topBar = {
+            FrameTopBar(
+                start = { CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+                end = {
+                    if (customerFirst != null) {
+                        CircleIconButton(
+                            icon = Icons.Outlined.ChatBubbleOutline,
+                            description = "Message $customerFirst",
+                            onClick = { say("Messaging isn't built yet") },
+                        )
+                    }
+                },
+            ) { FrameTitle("Active $noun") }
+        },
+        floating = stop?.let { place ->
+            {
+                EstimateCard(
+                    label = if (place == errand.pickup) {
+                        "Next stop · pickup"
+                    } else {
+                        "Next stop · ${ErrandCopy.dropoffLabel(errand.category).lowercase()}"
+                    },
+                    value = place.label,
+                    detail = null,
+                    trailing = {
+                        CircleIconButton(
+                            icon = Icons.Filled.Navigation,
+                            description = "Navigate to ${place.label}",
+                            onClick = { if (!context.openMaps(place.mapsQuery, place.point)) say("No maps app to open") },
+                            style = CircleButtonStyle.Lime,
+                        )
+                    },
+                )
+            }
+        },
+        map = { modifier, obscuredTop, obscuredBottom ->
+            RouteMap(
+                pickup = errand.pickup.point,
+                dropoff = errand.dropoff.point,
+                modifier = modifier,
+                riderAt = errand.status.routeFraction(),
+                obscuredTop = obscuredTop,
+                obscuredBottom = obscuredBottom,
+                description = "Route from ${errand.pickup.label} to ${errand.dropoff.label}",
+            )
+        },
+        footer = footerFor(errand, onAdvance, onBack, say),
+    ) {
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = ErrandCopy.title(errand),
+                style = MaterialTheme.typography.headlineMedium,
+                color = colors.ink,
+                modifier = Modifier.weight(1f),
+            )
+            ErrandStatusChip(errand)
+        }
+        Text(
+            text = ErrandCopy.riderHeadline(errand),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.inkSecondary,
+        )
+        Spacer(Modifier.height(14.dp))
+
+        errand.agreedFee?.let { fee ->
+            HighlightBlock(
+                label = "Your ${ErrandCopy.feeWord(errand.category)} · yours in full",
+                value = fee.peso(),
+                trailing = errand.customerPhone?.let { phone ->
+                    {
+                        CircleIconButton(
+                            icon = Icons.Filled.Call,
+                            description = "Call ${customerFirst ?: "the customer"}",
+                            onClick = { if (!context.dial(phone)) say("No phone app to call with") },
+                            style = CircleButtonStyle.Paper,
+                        )
+                    }
+                },
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
+        errand.customerName?.let { InfoRow(if (ride) "Passenger" else "Customer", it) }
+        InfoRow("Pickup", listOfNotNull(errand.pickup.label, errand.pickup.address).joinToString(", "))
+        InfoRow(ErrandCopy.dropoffLabel(errand.category), errand.dropoff.address ?: errand.dropoff.area)
+        errand.dropoff.landmark?.let { InfoRow("Landmark", it) }
+        val describedAs = when {
+            ride -> "Notes"
+            errand.category.isPurchase -> "To buy"
+            else -> "Errand"
+        }
+        InfoRow(describedAs, errand.description)
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.line)
+
+        errand.purchaseBudget?.let { InfoRow("Purchase", "Up to ${it.peso()}, customer's money") }
+        InfoRow("Patulod fee", errand.platformFee.peso())
+        errand.totalToSettle?.let { total ->
+            val upTo = if (errand.purchaseBudget != null) "Up to " else ""
+            val method = errand.paymentMethod?.let { " · $it" }.orEmpty()
+            InfoRow("You collect", "$upTo${total.peso()}$method", emphasize = true)
+        }
+        Text(
+            text = when {
+                errand.category.isPurchase ->
+                    "Agree with ${customerFirst ?: "the customer"} how the purchase is paid for before you buy. " +
+                        "You never have to use your own money."
+                ride -> "Your passenger pays you directly. Hand them the spare helmet before you set off."
+                else -> "The customer pays you directly. Patulod doesn't process or verify payments."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.inkTertiary,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+/**
+ * The slide that moves the errand on, and the rarer way out beneath it.
+ * Cancelling is a text link, never a second filled button beside the slide.
+ */
+private fun footerFor(
+    errand: Errand,
+    onAdvance: () -> Unit,
+    onBack: () -> Unit,
+    say: (String) -> Unit,
+): (@Composable ColumnScope.() -> Unit)? {
+    val action = ErrandCopy.riderSlideAction(errand.status, errand.category)
+    return when {
+        action != null -> {
+            {
+                SlideToConfirm(text = action, onConfirmed = onAdvance)
+                if (errand.status == ErrandStatus.Assigned || errand.status == ErrandStatus.OnTheWay) {
+                    TextButton(
+                        onClick = { say("Cancelling isn't built yet. It will ask for a reason.") },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "Cancel this ${ErrandCopy.noun(errand.category)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = PatulodTheme.colors.inkSecondary,
+                        )
+                    }
+                }
+            }
+        }
+        errand.status == ErrandStatus.Completed -> {
+            { PrimaryButton(text = "Back to home", onClick = onBack) }
+        }
+        else -> null
+    }
+}

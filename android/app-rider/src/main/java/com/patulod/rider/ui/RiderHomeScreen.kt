@@ -1,0 +1,307 @@
+package com.patulod.rider.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.PersonPinCircle
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.patulod.core.designsystem.ActionTile
+import com.patulod.core.designsystem.Avatar
+import com.patulod.core.designsystem.ChipTone
+import com.patulod.core.designsystem.CircleIconButton
+import com.patulod.core.designsystem.FrameTopBar
+import com.patulod.core.designsystem.IconDisc
+import com.patulod.core.designsystem.LimeCardScaffold
+import com.patulod.core.designsystem.LogoPill
+import com.patulod.core.designsystem.MistCard
+import com.patulod.core.designsystem.PatulodTextStyles
+import com.patulod.core.designsystem.PatulodTheme
+import com.patulod.core.designsystem.PillButton
+import com.patulod.core.designsystem.SectionHeader
+import com.patulod.core.designsystem.StatusChip
+import com.patulod.core.designsystem.errand.CurrentErrandCardContent
+import com.patulod.core.designsystem.errand.ageLabel
+import com.patulod.core.designsystem.errand.icon
+import com.patulod.core.designsystem.errand.timeLabel
+import com.patulod.core.model.Errand
+import com.patulod.core.model.ErrandCopy
+import com.patulod.rider.RiderUiState
+import com.patulod.rider.SentOffer
+import java.time.LocalDateTime
+import java.util.Locale
+
+@Composable
+fun RiderHomeScreen(
+    state: RiderUiState,
+    onOpenMenu: () -> Unit,
+    onOpenActive: () -> Unit,
+    onSetAvailable: (Boolean) -> Unit,
+    onMakeOffer: (Errand) -> Unit,
+    say: (String) -> Unit,
+) {
+    val colors = PatulodTheme.colors
+    val notBuilt: (String) -> Unit = { say("$it isn't built yet") }
+
+    LimeCardScaffold(
+        topBar = {
+            FrameTopBar(
+                start = { CircleIconButton(Icons.Filled.Menu, "Account", onClick = onOpenMenu) },
+                end = { Avatar(state.riderName) },
+            ) { LogoPill(suffix = "Rider") }
+        },
+        card = {
+            val active = state.active
+            if (active != null && !active.status.isTerminal) {
+                CurrentErrandCardContent(
+                    errand = active,
+                    label = "Active errand · ${ErrandCopy.statusLabel(active.status, active.category)}",
+                    headline = ErrandCopy.riderHeadline(active),
+                    startMeta = active.agreedFee
+                        ?.let { "Your ${ErrandCopy.feeWord(active.category)} ${it.peso()} · yours in full" }
+                        .orEmpty(),
+                    endMeta = active.estimatedDoneAt?.let { "Est. ${it.timeLabel()}" },
+                    onOpen = onOpenActive,
+                )
+            } else {
+                Text("No active errand", style = MaterialTheme.typography.headlineSmall, color = colors.onLime)
+                Text(
+                    text = "Send offers on errands below. When a customer picks yours, it shows up here.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onLimeMuted,
+                )
+            }
+        },
+        sheet = {
+            Spacer(Modifier.height(20.dp))
+            AvailabilityCard(
+                available = state.available,
+                onChange = onSetAvailable,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ActionTile(Icons.Filled.Explore, "Errand feed", { notBuilt("The full errand feed") }, Modifier.weight(1f))
+                ActionTile(Icons.Filled.LocalOffer, "My offers", { notBuilt("The offers list") }, Modifier.weight(1f))
+                ActionTile(Icons.Filled.Forum, "Messages", { notBuilt("Messaging") }, Modifier.weight(1f))
+            }
+
+            SectionHeader(
+                title = "Open errands nearby",
+                modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 24.dp, bottom = 10.dp),
+            )
+            if (state.available) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    state.feed.forEach { errand ->
+                        FeedCard(
+                            errand = errand,
+                            now = state.now,
+                            sent = state.offers[errand.id],
+                            onMakeOffer = { onMakeOffer(errand) },
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    text = "You're unavailable, so new errands are hidden. Switch on when you're ready to take one.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.inkSecondary,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+        },
+    )
+}
+
+/** The plan's Available / Unavailable toggle. The whole card is the switch's touch target. */
+@Composable
+private fun AvailabilityCard(available: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val colors = PatulodTheme.colors
+    MistCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .toggleable(value = available, role = Role.Switch, onValueChange = onChange),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(if (available) colors.lime else colors.line)
+                    .border(1.dp, if (available) colors.ink else colors.inkTertiary, CircleShape),
+            )
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp),
+            ) {
+                Text(
+                    text = if (available) "Available for errands" else "You're unavailable",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.ink,
+                )
+                Text(
+                    text = if (available) {
+                        "New errands nearby show below. You choose which ones to offer on."
+                    } else {
+                        "Customers won't see new offers from you."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkSecondary,
+                )
+            }
+            Switch(
+                checked = available,
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.Black,
+                    checkedTrackColor = colors.lime,
+                    checkedBorderColor = Color.Transparent,
+                ),
+            )
+        }
+    }
+}
+
+/**
+ * One open errand as a rider decides on it: what kind, what the customer
+ * suggested, where it starts, which area it ends in, and any purchase.
+ * Never the customer's name, number or street; those arrive with an assignment.
+ */
+@Composable
+private fun FeedCard(
+    errand: Errand,
+    now: LocalDateTime,
+    sent: SentOffer?,
+    onMakeOffer: () -> Unit,
+) {
+    val colors = PatulodTheme.colors
+    MistCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconDisc(errand.category.icon, size = 40.dp)
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp),
+            ) {
+                Text(errand.category.label, style = MaterialTheme.typography.titleSmall, color = colors.ink)
+                Text(
+                    text = listOfNotNull(
+                        "Ride".takeIf { errand.category.isRide },
+                        errand.postedAt.ageLabel(now),
+                        errand.code,
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkSecondary,
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                val budget = errand.suggestedBudget
+                if (budget != null) {
+                    Text(budget.peso(), style = PatulodTextStyles.money, color = colors.ink)
+                    Text("Customer's budget", style = MaterialTheme.typography.bodySmall, color = colors.inkSecondary)
+                } else {
+                    Text("Your price", style = MaterialTheme.typography.titleSmall, color = colors.ink)
+                    Text("No budget set", style = MaterialTheme.typography.bodySmall, color = colors.inkSecondary)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        // A withheld pickup (a ride from somebody's home) shows its area only, like the drop-off.
+        StopLine(
+            icon = if (errand.category.isRide) Icons.Filled.PersonPinCircle else Icons.Filled.Storefront,
+            text = errand.pickup.address?.let { "${errand.pickup.label} · $it" } ?: errand.pickup.area,
+        )
+        StopLine(Icons.Filled.Place, errand.dropoff.area)
+
+        errand.purchaseBudget?.let {
+            StatusChip(
+                text = "Buy up to ${it.peso()} · customer's money",
+                tone = ChipTone.Neutral,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val facts = listOfNotNull(
+                errand.distanceKm?.let { String.format(Locale.US, "%.1f km", it) },
+                if (errand.category.isRide) {
+                    "1 passenger"
+                } else {
+                    "${errand.itemCount} item${if (errand.itemCount == 1) "" else "s"}"
+                },
+            )
+            Text(
+                text = facts.joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.inkSecondary,
+                modifier = Modifier.weight(1f),
+            )
+            if (sent != null) {
+                StatusChip("Offer sent · ${sent.fee.peso()}", ChipTone.Active)
+            } else {
+                PillButton("Make offer", onMakeOffer)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StopLine(icon: ImageVector, text: String) {
+    val colors = PatulodTheme.colors
+    Row(
+        modifier = Modifier.padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(18.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+}

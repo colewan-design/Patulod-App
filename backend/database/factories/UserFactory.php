@@ -1,0 +1,48 @@
+<?php
+
+namespace Database\Factories;
+
+use App\Enums\Role;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Facades\Hash;
+
+/**
+ * A customer with a complete profile and no password, as the apps create them.
+ *
+ * @extends Factory<User>
+ */
+class UserFactory extends Factory
+{
+    protected static ?string $password;
+
+    public function definition(): array
+    {
+        return [
+            'name' => fake()->name(),
+            'email' => fake()->unique()->safeEmail(),
+            'mobile' => '+639'.fake()->numerify('#########'),
+            'email_verified_at' => now(),
+            'terms_accepted_at' => now(),
+            'password' => null,
+        ];
+    }
+
+    public function configure(): static
+    {
+        return $this->afterCreating(fn (User $user) => $user->grantRole(Role::Customer));
+    }
+
+    /** Signed in once but never finished the profile. */
+    public function incomplete(): static
+    {
+        return $this->state(fn () => ['name' => null, 'mobile' => null, 'terms_accepted_at' => null]);
+    }
+
+    /** An administrator whose password is "correct horse battery". */
+    public function admin(): static
+    {
+        return $this->state(fn () => ['password' => static::$password ??= Hash::make('correct horse battery')])
+            ->afterCreating(fn (User $user) => $user->grantRole(Role::Admin));
+    }
+}

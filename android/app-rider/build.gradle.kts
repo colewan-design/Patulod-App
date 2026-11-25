@@ -1,0 +1,84 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+}
+
+/*
+ * Passenger rides ("Patulod" in the app) are built but stay off in release
+ * builds until the transport permit and insurance are verified (stack.md §13).
+ * Debug builds show ride requests on the feed. `-Ppatulod.rides=true|false`
+ * overrides either.
+ */
+val ridesOverride: Boolean? = providers.gradleProperty("patulod.rides").orNull?.toBooleanStrictOrNull()
+
+/*
+ * Where the Patulod API lives. Debug builds reach `php artisan serve --port=8100`
+ * on this computer through the emulator's alias for it (10.0.2.2). On a phone, pass
+ * `-Ppatulod.apiUrl=http://<this computer's LAN address>:8100/api/v1/`; release
+ * builds need the real HTTPS address the same way.
+ */
+val apiUrl: String? = providers.gradleProperty("patulod.apiUrl").orNull
+
+android {
+    namespace = "com.patulod.rider"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "com.patulod.rider"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            buildConfigField("boolean", "RIDES_ENABLED", "${ridesOverride ?: true}")
+            buildConfigField("String", "API_BASE_URL", "\"${apiUrl ?: "http://10.0.2.2:8100/api/v1/"}\"")
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            buildConfigField("boolean", "RIDES_ENABLED", "${ridesOverride ?: false}")
+            buildConfigField("String", "API_BASE_URL", "\"${apiUrl ?: "https://api.patulod.invalid/api/v1/"}\"")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
+dependencies {
+    implementation(project(":core:auth"))
+    implementation(project(":core:designsystem"))
+    implementation(project(":core:maps"))
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.navigation.compose)
+
+    implementation(platform(libs.androidx.compose.bom))
+    debugImplementation(libs.androidx.compose.ui.tooling)
+}
