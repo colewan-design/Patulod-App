@@ -2,7 +2,9 @@
 
 namespace Database\Factories;
 
+use App\Enums\RiderStatus;
 use App\Enums\Role;
+use App\Enums\VehicleType;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -37,6 +39,24 @@ class UserFactory extends Factory
     public function incomplete(): static
     {
         return $this->state(fn () => ['name' => null, 'mobile' => null, 'terms_accepted_at' => null]);
+    }
+
+    /** An approved rider with a motorcycle, switched to available. */
+    public function rider(): static
+    {
+        return $this->afterCreating(function (User $user): void {
+            $user->riderProfile()->create([
+                'status' => RiderStatus::Approved,
+                'vehicle_type' => VehicleType::Motorcycle,
+                'plate_number' => 'NBC '.fake()->unique()->numerify('####'),
+                'license_number' => 'N01-'.fake()->numerify('##-######'),
+                'license_expires_on' => now()->addYear()->toDateString(),
+                'is_available' => true,
+                'submitted_at' => now(),
+                'reviewed_at' => now(),
+            ]);
+            $user->grantRole(Role::Rider);
+        });
     }
 
     /** An administrator whose password is "correct horse battery". */

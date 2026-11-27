@@ -1,0 +1,137 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ErrandCategory;
+use App\Enums\ErrandStatus;
+use App\Enums\OfferStatus;
+use App\Enums\PaymentMethod;
+use App\Enums\PurchaseFunding;
+use Database\Factories\ErrandFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * A customer's request (plan §4): what to do, from where to where, and,
+ * once the customer accepts an offer, who does it for how much.
+ *
+ * Status changes go through App\Services\Errands, which records each one in
+ * errand_status_events.
+ */
+#[Fillable([
+    'customer_id', 'idempotency_key', 'category', 'status', 'description',
+    'pickup_label', 'pickup_address', 'pickup_landmark', 'pickup_locality', 'pickup_area_id', 'pickup_latitude', 'pickup_longitude',
+    'dropoff_label', 'dropoff_address', 'dropoff_landmark', 'dropoff_locality', 'dropoff_area_id', 'dropoff_latitude', 'dropoff_longitude',
+    'suggested_fee', 'purchase_budget', 'purchase_funding', 'payment_method', 'needed_by', 'expires_at',
+])]
+class Errand extends Model
+{
+    /** @use HasFactory<ErrandFactory> */
+    use HasFactory;
+
+    protected function casts(): array
+    {
+        return [
+            'category' => ErrandCategory::class,
+            'status' => ErrandStatus::class,
+            'purchase_funding' => PurchaseFunding::class,
+            'payment_method' => PaymentMethod::class,
+            'pickup_latitude' => 'float',
+            'pickup_longitude' => 'float',
+            'dropoff_latitude' => 'float',
+            'dropoff_longitude' => 'float',
+            'suggested_fee' => 'integer',
+            'purchase_budget' => 'integer',
+            'agreed_fee' => 'integer',
+            'needed_by' => 'datetime',
+            'expires_at' => 'datetime',
+            'assigned_at' => 'datetime',
+            'estimated_done_at' => 'datetime',
+            'completed_at' => 'datetime',
+            'cancelled_at' => 'datetime',
+        ];
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'customer_id');
+    }
+
+    /** @return BelongsTo<User, $this> The rider whose offer was accepted. */
+    public function rider(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'rider_id');
+    }
+
+    /** @return BelongsTo<ServiceArea, $this> */
+    public function pickupArea(): BelongsTo
+    {
+        return $this->belongsTo(ServiceArea::class, 'pickup_area_id');
+    }
+
+    /** @return BelongsTo<ServiceArea, $this> */
+    public function dropoffArea(): BelongsTo
+    {
+        return $this->belongsTo(ServiceArea::class, 'dropoff_area_id');
+    }
+
+    /** @return HasMany<Offer, $this> */
+    public function offers(): HasMany
+    {
+        return $this->hasMany(Offer::class);
+    }
+
+    /** @return HasMany<Offer, $this> Offers still waiting for the customer's choice. */
+    public function pendingOffers(): HasMany
+    {
+        return $this->hasMany(Offer::class)->where('status', OfferStatus::Pending->value);
+    }
+
+    /** @return HasMany<ErrandStatusEvent, $this> */
+    public function statusEvents(): HasMany
+    {
+        return $this->hasMany(ErrandStatusEvent::class)->orderBy('id');
+    }
+
+    /** Open, and still inside its time to find a rider. */
+    #[Scope]
+    protected function openForOffers(Builder $query): void
+    {
+        $query->where('status', ErrandStatus::Open->value)->where('expires_at', '>', now());
+    }
+
+    /**
+     * Loads what ErrandResource shows to $viewer: the areas, both parties, the
+     * pending-offer count, and $viewer's own offer as the only loaded `offers`.
+     * With $history, the status timeline too.
+     */
+    #[Scope]
+    protected function presentableTo(Builder $query, User $viewer, bool $history = false): void
+    {
+        $query->with([
+            'pickupArea',
+            'dropoffArea',
+            'customer',
+            'rider' => fn (BelongsTo $rider) => $rider->withRiderRecord(),
+            'offers' => fn (HasMany $offers) => $offers->where('rider_id', $viewer->id),
+            ...($history ? ['statusEvents'] : []),
+        ])->withCount('pendingOffers');
+    }
+
+    public function isOpenForOffers(): bool
+    {
+        return $this->status === ErrandStatus::Open && $this->expires_at->isFuture();
+    }
+
+    /** "PT-1001": short enough to read out over the phone, never reused. */
+    public static function codeFor(int $id): string
+    {
+        return 'PT-'.(1000 + $id);
+    }
+}

@@ -69,6 +69,23 @@ Other rules:
 - Resubmitting deletes the rejected application's photos.
 - Rider-only routes (`role:rider`, e.g. `PUT /api/v1/rider/availability`) answer 403 to everyone else.
 
+## Errands and offers (Phase 2)
+
+A customer posts an errand, approved riders quote their own fee, and the customer accepts exactly one offer. Each stop names a service area; a map pin is optional, and when there is one it must lie inside that area. Money is integer centavos.
+
+| From | Who | To |
+|---|---|---|
+| (new) | customer posts, with an `Idempotency-Key` header | `open` |
+| `open` | customer accepts an offer, at the fee they saw | `assigned` |
+| `open` | nobody chosen in time (`patulod:expire-errands`, every minute) | `expired` |
+| `assigned` → `on_the_way` → `picked_up_or_purchased` → `delivering_or_in_progress` | the rider, one step at a time | the next step |
+| `delivering_or_in_progress` | the rider, or the customer confirming | `completed` |
+| `open`, `assigned`, `on_the_way` | customer or rider, with a reason | `cancelled` |
+
+Every change is one conditional update (it only applies if the errand is still where the caller saw it), so two requests can't both win, and each change is written to `errand_status_events`. The rules a product decision may change live in `config/patulod.php`: how long an errand stays open (3 hours, or sooner if the customer needs it sooner), errands per customer at once (3), pending offers per rider (5), and errands a rider carries at once (1). Choosing a rider closes their other pending offers when they reach that limit.
+
+Riders browsing see what to do, the fees and the areas. The pickup street shows only for stores and restaurants. The customer's name, number, drop-off street, landmark and pins arrive with the assignment, and only for that rider. `PATULOD_RIDES_ENABLED` turns passenger rides on (off by default).
+
 ## Security baseline (stack.md §9)
 
 - **Verification photos:** stored on the private disk (`storage/app/private`) and never served publicly. Admins open them through ten-minute signed links (`signed:relative`), and every view is written to `admin_audit_logs`.
@@ -92,3 +109,12 @@ Other rules:
 | POST | `/api/v1/admin/rider-applications/{id}/approve`, `/reject`, `/suspend`, `/reinstate` | admin session |
 | GET | `/api/v1/admin/rider-documents/{id}` | admin session + signature |
 | GET, PATCH | `/api/v1/admin/service-areas[/{id}]` | admin session |
+| GET, POST | `/api/v1/errands` | token (the customer's own; POST needs `Idempotency-Key`) |
+| GET | `/api/v1/errands/{id}` | token: the customer, the assigned rider, or a rider while it's open |
+| POST | `/api/v1/errands/{id}/confirm` | token: the customer |
+| POST | `/api/v1/errands/{id}/cancel` | token: the customer or the assigned rider, with `reason` |
+| GET | `/api/v1/errands/{id}/offers` | token: the customer |
+| POST | `/api/v1/errands/{id}/offers/{offer}/accept` | token: the customer, with the `fee` they saw |
+| GET | `/api/v1/rider/feed`, `/api/v1/rider/offers`, `/api/v1/rider/active` | token + `rider` |
+| PUT, DELETE | `/api/v1/rider/errands/{id}/offer` | token + `rider` |
+| POST | `/api/v1/rider/errands/{id}/status` | token + `rider`, the assigned one |

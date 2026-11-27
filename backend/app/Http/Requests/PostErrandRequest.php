@@ -1,0 +1,98 @@
+<?php
+
+namespace App\Http\Requests;
+
+use App\Enums\ErrandCategory;
+use App\Enums\PaymentMethod;
+use App\Enums\PurchaseFunding;
+use App\Models\ServiceArea;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+
+/**
+ * A new errand (plan §5.1, "Post an errand"): the category, what to do, the
+ * pickup and drop-off, the customer's fee suggestion and, for pabili, the
+ * purchase budget and who pays for the goods first.
+ *
+ * Each stop names its service area. A map pin is optional (it needs a Mapbox
+ * token on the phone); when there is one, it must fall inside that area.
+ * The client sends an Idempotency-Key header so a retry never posts twice.
+ * Money is integer centavos.
+ */
+class PostErrandRequest extends FormRequest
+{
+    protected function prepareForValidation(): void
+    {
+        $this->merge(['idempotency_key' => $this->header('Idempotency-Key')]);
+    }
+
+    public function rules(): array
+    {
+        $centavos = fn (int $max): array => ['integer', 'min:100', "max:{$max}"];
+
+        return [
+            'idempotency_key' => ['required', 'string', 'min:8', 'max:64'],
+            'category' => ['required', Rule::in(array_map(fn (ErrandCategory $c): string => $c->value, ErrandCategory::available()))],
+            'description' => ['required', 'string', 'min:3', 'max:500'],
+            ...$this->stopRules('pickup'),
+            ...$this->stopRules('dropoff'),
+            'suggested_fee' => ['nullable', ...$centavos(1_000_000)],
+            'purchase_budget' => ['nullable', 'required_if:category,pabili', 'prohibited_unless:category,pabili', ...$centavos(2_000_000)],
+            'purchase_funding' => ['nullable', 'required_if:category,pabili', 'prohibited_unless:category,pabili', Rule::enum(PurchaseFunding::class)],
+            'payment_method' => ['required', Rule::enum(PaymentMethod::class)],
+            'needed_by' => ['nullable', 'date', 'after:now', 'before:'.now()->addHours(config('patulod.errands.max_lead_hours'))->toIso8601String()],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'idempotency_key.required' => 'Send an Idempotency-Key header with each new errand.',
+            'category.in' => "Patulod can't take that kind of errand yet.",
+            'purchase_budget.required_if' => 'Say how much the items may cost, up to.',
+            'purchase_funding.required_if' => 'Say who pays for the items first.',
+            'pickup.service_area_id.exists' => 'Choose an area Patulod serves.',
+            'dropoff.service_area_id.exists' => 'Choose an area Patulod serves.',
+            'needed_by.before' => 'Choose a time within the next two days.',
+        ];
+    }
+
+    /** A pin, when given, has to be inside the area the customer chose for that stop. */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                foreach (['pickup', 'dropoff'] as $stop) {
+                    $latitude = $this->input("{$stop}.latitude");
+                    $longitude = $this->input("{$stop}.longitude");
+                    if ($latitude === null || $longitude === null || $validator->errors()->hasAny([
+                        "{$stop}.latitude", "{$stop}.longitude", "{$stop}.service_area_id",
+                    ])) {
+                        continue;
+                    }
+
+                    $area = ServiceArea::find($this->input("{$stop}.service_area_id"));
+                    if ($area !== null && ! $area->contains((float) $latitude, (float) $longitude)) {
+                        $validator->errors()->add("{$stop}.latitude", "That pin is outside {$area->name}. Move it, or choose the right area.");
+                    }
+                }
+            },
+        ];
+    }
+
+    /** @return array<string, list<mixed>> */
+    private function stopRules(string $stop): array
+    {
+        return [
+            $stop => ['required', 'array'],
+            "{$stop}.label" => ['required', 'string', 'max:80'],
+            "{$stop}.address" => ['required', 'string', 'max:160'],
+            "{$stop}.landmark" => ['nullable', 'string', 'max:160'],
+            "{$stop}.locality" => ['nullable', 'string', 'max:60'],
+            "{$stop}.service_area_id" => ['required', 'integer', Rule::exists('service_areas', 'id')->where('enabled', true)],
+            "{$stop}.latitude" => ['nullable', "required_with:{$stop}.longitude", 'numeric', 'between:-90,90'],
+            "{$stop}.longitude" => ['nullable', "required_with:{$stop}.latitude", 'numeric', 'between:-180,180'],
+        ];
+    }
+}

@@ -2,9 +2,14 @@
 
 use App\Http\Controllers\Api\V1\Admin;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\ErrandController;
+use App\Http\Controllers\Api\V1\ErrandOfferController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\RiderApplicationController;
 use App\Http\Controllers\Api\V1\RiderAvailabilityController;
+use App\Http\Controllers\Api\V1\RiderErrandController;
+use App\Http\Controllers\Api\V1\RiderFeedController;
+use App\Http\Controllers\Api\V1\RiderOfferController;
 use App\Http\Controllers\Api\V1\ServiceAreaController;
 use Illuminate\Support\Facades\Route;
 
@@ -29,8 +34,23 @@ Route::prefix('v1')->group(function () {
         Route::get('rider/application', [RiderApplicationController::class, 'show']);
         Route::post('rider/application', [RiderApplicationController::class, 'store'])->middleware('throttle:uploads');
 
+        // Errands (plan §5.1). Showing and cancelling also serve the assigned rider; ErrandPolicy decides.
+        Route::get('errands', [ErrandController::class, 'index']);
+        Route::post('errands', [ErrandController::class, 'store'])->middleware('throttle:errands');
+        Route::get('errands/{errand}', [ErrandController::class, 'show']);
+        Route::post('errands/{errand}/confirm', [ErrandController::class, 'confirm']);
+        Route::post('errands/{errand}/cancel', [ErrandController::class, 'cancel']);
+        Route::get('errands/{errand}/offers', [ErrandOfferController::class, 'index']);
+        Route::post('errands/{errand}/offers/{offer}/accept', [ErrandOfferController::class, 'accept'])->scopeBindings();
+
         Route::middleware('role:rider')->group(function () {
             Route::put('rider/availability', RiderAvailabilityController::class);
+            Route::get('rider/feed', RiderFeedController::class);
+            Route::get('rider/offers', [RiderOfferController::class, 'index']);
+            Route::put('rider/errands/{errand}/offer', [RiderOfferController::class, 'update'])->middleware('throttle:offers');
+            Route::delete('rider/errands/{errand}/offer', [RiderOfferController::class, 'destroy']);
+            Route::get('rider/active', [RiderErrandController::class, 'active']);
+            Route::post('rider/errands/{errand}/status', [RiderErrandController::class, 'advance']);
         });
     });
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\ErrandConflict;
 use App\Exceptions\RiderStatusConflict;
 use App\Http\Middleware\EnsureRole;
 use Illuminate\Foundation\Application;
@@ -25,4 +26,5 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
         $exceptions->render(fn (RiderStatusConflict $e) => response()->json(['message' => $e->getMessage()], 409));
+        $exceptions->render(fn (ErrandConflict $e) => response()->json(['message' => $e->getMessage()], 409));
     })->create();

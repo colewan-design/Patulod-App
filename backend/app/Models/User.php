@@ -2,15 +2,19 @@
 
 namespace App\Models;
 
+use App\Enums\ErrandStatus;
 use App\Enums\Role;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable(['name', 'email', 'mobile', 'password'])]
@@ -39,6 +43,42 @@ class User extends Authenticatable
     public function riderProfile(): HasOne
     {
         return $this->hasOne(RiderProfile::class);
+    }
+
+    /** @return HasMany<Errand, $this> Errands this user posted as a customer. */
+    public function errands(): HasMany
+    {
+        return $this->hasMany(Errand::class, 'customer_id');
+    }
+
+    /** @return HasMany<Errand, $this> Errands this user was chosen to carry as a rider. */
+    public function riddenErrands(): HasMany
+    {
+        return $this->hasMany(Errand::class, 'rider_id');
+    }
+
+    /** @return HasMany<Offer, $this> Offers this user sent as a rider. */
+    public function offers(): HasMany
+    {
+        return $this->hasMany(Offer::class, 'rider_id');
+    }
+
+    /**
+     * What a customer sees about a rider: their approval and vehicle, and
+     * how many errands they have completed (as completed_errands_count).
+     */
+    #[Scope]
+    protected function withRiderRecord(Builder $query): void
+    {
+        $query->with('riderProfile')->withCount([
+            'riddenErrands as completed_errands_count' => fn (Builder $errands) => $errands->where('status', ErrandStatus::Completed->value),
+        ]);
+    }
+
+    /** "Ana Marie Santos" → "Ana". The other side of an errand sees the first name only. */
+    public function firstName(): string
+    {
+        return Str::before(trim((string) $this->name), ' ');
     }
 
     public function hasRole(Role $role): bool

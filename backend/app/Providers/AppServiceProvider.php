@@ -40,5 +40,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('admin-login', fn (Request $request) => Limit::perMinute(5)->by($request->ip().'|'.$email($request)));
 
         RateLimiter::for('uploads', fn (Request $request) => Limit::perHour(10)->by($request->user()?->id ?: $request->ip()));
+
+        // Anti-spam on the marketplace (plan §9): posting errands, and sending or changing offers.
+        RateLimiter::for('errands', fn (Request $request) => Limit::perHour(10)->by($request->user()?->id ?: $request->ip()));
+
+        RateLimiter::for('offers', fn (Request $request) => Limit::perMinute(30)->by($request->user()?->id ?: $request->ip()));
     }
 }
