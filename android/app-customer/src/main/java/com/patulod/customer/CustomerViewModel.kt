@@ -2,32 +2,46 @@ package com.patulod.customer
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.patulod.core.auth.Session
 import com.patulod.core.model.Errand
-import com.patulod.core.model.ErrandCategory
-import com.patulod.core.model.ErrandCopy
-import com.patulod.core.model.ErrandStatus
-import com.patulod.core.model.Money
 import com.patulod.core.model.Offer
-import com.patulod.core.model.Place
-import com.patulod.core.model.accept
-import com.patulod.core.model.sample.SampleData
+import com.patulod.core.network.AcceptOffer
+import com.patulod.core.network.ApiException
+import com.patulod.core.network.CancelErrand
+import com.patulod.core.network.ErrandDto
+import com.patulod.core.network.NewErrand
+import com.patulod.core.network.ServiceAreaDto
+import com.patulod.core.network.apiCall
+import com.patulod.core.network.toErrand
+import com.patulod.core.network.toOffer
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 data class CustomerUiState(
     val customerName: String,
-    val errands: List<Errand>,
-    /** Riders' quotes on the customer's open errands and rides, by errand id. */
-    val offers: Map<String, List<Offer>>,
+    val errands: List<Errand> = emptyList(),
+    /** Riders' pending quotes on the customer's open errands, by errand id. */
+    val offers: Map<String, List<Offer>> = emptyMap(),
     /** The clock the screens measure ages and estimates against. */
-    val now: LocalDateTime,
+    val now: LocalDateTime = LocalDateTime.now(),
     /** Passenger rides, behind the RIDES_ENABLED build flag. */
     val ridesEnabled: Boolean,
+    /** The areas Patulod serves, for the post-errand form. */
+    val areas: List<ServiceAreaDto> = emptyList(),
+    /** The first load is still under way. */
+    val loading: Boolean = true,
+    /** Why nothing could be loaded, shown until a load works. */
+    val problem: String? = null,
 ) {
     /** The errand the home card follows: the first one a rider is working on. */
     val current: Errand? get() = errands.firstOrNull { it.status.isInProgress }
@@ -35,129 +49,188 @@ data class CustomerUiState(
     /** Everything not yet finished, open requests included. */
     val active: List<Errand> get() = errands.filterNot { it.status.isTerminal }
 
+    /** Done, cancelled and expired errands. */
+    val history: List<Errand> get() = errands.filter { it.status.isTerminal }
+
     fun find(id: String?): Errand? = errands.firstOrNull { it.id == id }
 
     fun offersFor(id: String): List<Offer> = offers[id].orEmpty()
 }
 
 /**
- * The customer app's state, held in memory over [SampleData] until the API
- * exists. The screens only read [state] and call these methods, so swapping
- * in a repository later does not touch them.
+ * The customer app's state, read from the Patulod API.
+ *
+ * There is no live channel yet (Reverb arrives in Phase 3), so while the app
+ * is on screen it re-reads the errands every few seconds, and the offers of
+ * whichever errand the customer is looking at. Screens read [state] and call
+ * these methods only.
  */
-class CustomerViewModel(private val ridesEnabled: Boolean) : ViewModel() {
+class CustomerViewModel(
+    private val session: Session,
+    private val ridesEnabled: Boolean,
+    customerName: String,
+) : ViewModel() {
 
-    private var nextNumber = 1060
-
-    private val _state = MutableStateFlow(
-        SampleData.customerErrands
-            .filter { ridesEnabled || !it.category.isRide }
-            .let { errands ->
-                CustomerUiState(
-                    customerName = "Ana Reyes",
-                    errands = errands,
-                    offers = errands
-                        .filter { it.status == ErrandStatus.Open && it.offerCount > 0 }
-                        .associate { it.id to SampleData.offersFor(it) },
-                    now = SampleData.now,
-                    ridesEnabled = ridesEnabled,
-                )
-            },
-    )
+    private val _state = MutableStateFlow(CustomerUiState(customerName = customerName, ridesEnabled = ridesEnabled))
     val state: StateFlow<CustomerUiState> = _state.asStateFlow()
 
-    /**
-     * Posts a ride request and returns its id, or null when rides are off.
-     * Nearby riders then send fare offers; the customer picks one.
-     */
-    fun requestRide(pickup: Place, destination: Place, notes: String, suggestedFare: Money?): String? {
-        if (!ridesEnabled) return null
-        val number = nextNumber++
-        val ride = Errand(
-            id = "e$number",
-            code = "PT-$number",
-            category = ErrandCategory.Ride,
-            status = ErrandStatus.Open,
-            description = notes.ifBlank { "One passenger" },
-            pickup = pickup,
-            dropoff = destination,
-            postedAt = _state.value.now,
-            suggestedBudget = suggestedFare,
-            paymentMethod = "Cash",
-        )
-        _state.update { it.copy(errands = listOf(ride) + it.errands) }
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
 
-        // Sample only: offers arrive a moment after posting, the way they will
-        // over the network, so the waiting state is visible.
+    /** Short messages for the snackbar: failures, and what just happened. */
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    private var polling: Job? = null
+
+    /** The errand whose offers are on screen and kept fresh, if any. */
+    private var watchedOffers: String? = null
+
+    init {
         viewModelScope.launch {
-            delay(2_500)
-            val offers = SampleData.offersFor(ride)
-            _state.update { current ->
-                current.copy(
-                    errands = current.errands.map {
-                        if (it.id == ride.id && it.status == ErrandStatus.Open) it.copy(offerCount = offers.size) else it
-                    },
-                    offers = current.offers + (ride.id to offers),
-                )
+            while (isActive) {
+                delay(CLOCK_TICK_MS)
+                _state.update { it.copy(now = LocalDateTime.now()) }
             }
         }
-        return ride.id
+        viewModelScope.launch { loadAreas() }
     }
 
-    /** Accepts one rider's offer. The others lapse; the quoted fee becomes the agreement. */
-    fun acceptOffer(errandId: String, offerId: String) {
-        val current = _state.value
-        val offer = current.offersFor(errandId).firstOrNull { it.id == offerId } ?: return
-        val assigned = current.find(errandId)?.accept(offer, current.now) ?: return
-        _state.update { state ->
-            state.copy(
-                errands = state.errands.map { if (it.id == errandId) assigned else it },
-                offers = state.offers - errandId,
-            )
+    /** Starts re-reading while the app is on screen. Safe to call again. */
+    fun resume() {
+        if (polling?.isActive == true) return
+        polling = viewModelScope.launch {
+            while (isActive) {
+                refresh()
+                delay(POLL_MS)
+            }
         }
-        playSampleRider(errandId)
+    }
+
+    /** Stops re-reading while the app is in the background. */
+    fun pause() {
+        polling?.cancel()
+        polling = null
+    }
+
+    /** Keeps [errandId]'s offers fresh while its offer list is on screen; null stops. */
+    fun watchOffers(errandId: String?) {
+        watchedOffers = errandId
+        if (errandId != null) viewModelScope.launch { loadOffers(errandId) }
+    }
+
+    /**
+     * Posts an errand. [key] stays the same for every retry of the same form,
+     * so a retry after a dropped connection never posts it twice.
+     * [onDone] gets the new errand's id, or the failure to show on the form.
+     */
+    fun post(body: NewErrand, key: String, onDone: (Result<String>) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val errand = apiCall { session.api.postErrand(key, body) }.toErrand()
+                _state.update { state -> state.copy(errands = listOf(errand) + state.errands.filterNot { it.id == errand.id }) }
+                onDone(Result.success(errand.id))
+            } catch (e: ApiException) {
+                onDone(Result.failure(e))
+            }
+        }
+    }
+
+    /**
+     * Accepts one rider's offer at the fee the customer saw. The others lapse
+     * and the fee becomes the agreement. [onDone] is told whether it worked;
+     * on failure the reason goes to [messages] and the offers are re-read.
+     */
+    fun acceptOffer(errandId: String, offer: Offer, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val errand = apiCall {
+                    session.api.acceptOffer(errandId.toLong(), offer.id.toLong(), AcceptOffer(offer.fee.centavos))
+                }
+                replace(errand)
+                _state.update { it.copy(offers = it.offers - errandId) }
+                onDone(true)
+            } catch (e: ApiException) {
+                _messages.tryEmit(e.message)
+                loadOffers(errandId)
+                onDone(false)
+            }
+        }
     }
 
     /** The customer confirms the rider finished. Allowed only on the final leg. */
-    fun confirmDone(id: String) {
-        _state.update { current ->
-            current.copy(
-                errands = current.errands.map { errand ->
-                    if (errand.id == id && ErrandCopy.customerCanConfirm(errand.status)) {
-                        errand.copy(status = ErrandStatus.Completed)
-                    } else {
-                        errand
-                    }
-                },
-            )
+    fun confirmDone(id: String) = act { session.api.confirmErrand(id.toLong()) }
+
+    /** Calls the errand off with a reason. [onDone] is told whether it worked. */
+    fun cancel(id: String, reason: String, onDone: (Boolean) -> Unit = {}) =
+        act(onDone) { session.api.cancelErrand(id.toLong(), CancelErrand(reason)) }
+
+    /** Re-reads the errands now, e.g. on pull to refresh. */
+    fun refreshNow() {
+        viewModelScope.launch { refresh() }
+    }
+
+    private suspend fun refresh() {
+        try {
+            val errands = apiCall { session.api.errands() }
+                .map { it.toErrand() }
+                .filter { ridesEnabled || !it.category.isRide }
+            _state.update { it.copy(errands = errands, loading = false, problem = null) }
+            watchedOffers?.let { loadOffers(it) }
+        } catch (e: ApiException) {
+            // Offline with errands on screen: keep showing them rather than an error.
+            _state.update { it.copy(loading = false, problem = if (it.errands.isEmpty()) e.message else null) }
         }
     }
 
-    /**
-     * Sample only. Stands in for the status updates the rider's app will send
-     * over Reverb: every few seconds the accepted errand moves one step, up to
-     * the final leg, where the customer confirms it themselves.
-     */
-    private fun playSampleRider(id: String) {
+    private suspend fun loadOffers(errandId: String) {
+        try {
+            val offers = apiCall { session.api.offers(errandId.toLong()) }.map { it.toOffer() }
+            _state.update { state ->
+                state.copy(
+                    offers = state.offers + (errandId to offers),
+                    errands = state.errands.map { if (it.id == errandId) it.copy(offerCount = offers.size) else it },
+                )
+            }
+        } catch (_: ApiException) {
+            // The next poll tries again; the list keeps what it had.
+        }
+    }
+
+    private suspend fun loadAreas() {
+        try {
+            val areas = apiCall { session.api.serviceAreas() }
+            _state.update { it.copy(areas = areas) }
+        } catch (_: ApiException) {
+            // The form asks again when it opens.
+        }
+    }
+
+    /** Loads the areas if the first try failed (the form needs them). */
+    fun ensureAreas() {
+        if (_state.value.areas.isEmpty()) viewModelScope.launch { loadAreas() }
+    }
+
+    private fun act(onDone: (Boolean) -> Unit = {}, call: suspend () -> ErrandDto) {
         viewModelScope.launch {
-            while (true) {
-                delay(5_000)
-                var moved = false
-                _state.update { current ->
-                    current.copy(
-                        errands = current.errands.map { errand ->
-                            val next = errand.status.next
-                            if (errand.id == id && next != null && errand.status != ErrandStatus.DeliveringOrInProgress) {
-                                moved = true
-                                errand.copy(status = next)
-                            } else {
-                                errand
-                            }
-                        },
-                    )
-                }
-                if (!moved) break
+            try {
+                replace(apiCall { call() })
+                onDone(true)
+            } catch (e: ApiException) {
+                _messages.tryEmit(e.message)
+                refresh()
+                onDone(false)
             }
         }
+    }
+
+    private fun replace(dto: ErrandDto) {
+        val errand = dto.toErrand()
+        _state.update { state ->
+            state.copy(errands = state.errands.map { if (it.id == errand.id) errand else it })
+        }
+    }
+
+    private companion object {
+        const val POLL_MS = 8_000L
+        const val CLOCK_TICK_MS = 30_000L
     }
 }

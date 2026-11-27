@@ -31,6 +31,7 @@ kotlin {
 }
 
 dependencies {
+    api(project(":core:model"))
     api(libs.retrofit)
     api(libs.okhttp)
     api(libs.kotlinx.serialization.json)

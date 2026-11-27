@@ -2,6 +2,7 @@ package com.patulod.core.network
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 /*
  * The JSON the Laravel API speaks (backend/routes/api.php). Field names follow
@@ -84,6 +85,141 @@ data class AvailabilityRequest(val available: Boolean)
 
 @Serializable
 data class AvailabilityResponse(@SerialName("is_available") val isAvailable: Boolean)
+
+/** An area Patulod serves (GET service-areas). Each stop of an errand names one. */
+@Serializable
+data class ServiceAreaDto(
+    val id: Long,
+    val name: String,
+    val slug: String,
+    /** A GeoJSON Polygon or MultiPolygon. See [ServiceAreaDto.outline]. */
+    val boundary: JsonObject? = null,
+)
+
+/*
+ * Errands and offers (Phase 2). Money is integer centavos and times are
+ * ISO-8601 with an offset; ErrandMapping.kt turns them into :core:model types.
+ */
+
+/**
+ * One end of an errand as the API shows it to this person. A withheld stop
+ * (a rider browsing, before assignment) has only [area] and [serviceAreaId].
+ */
+@Serializable
+data class StopDto(
+    val label: String? = null,
+    val address: String? = null,
+    val landmark: String? = null,
+    /** "Sto. Tomas, Baguio City": the locality, if any, and the service area. */
+    val area: String,
+    @SerialName("service_area_id") val serviceAreaId: Long,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+)
+
+/** A rider as a customer sees them. [mobile] and the plate in [vehicle] only once assigned. */
+@Serializable
+data class PublicRiderDto(
+    val id: Long,
+    /** First name only. */
+    val name: String,
+    val mobile: String? = null,
+    val verified: Boolean = false,
+    @SerialName("completed_errands") val completedErrands: Int = 0,
+    @SerialName("rating_average") val ratingAverage: Double? = null,
+    @SerialName("rating_count") val ratingCount: Int = 0,
+    val vehicle: String? = null,
+)
+
+/** The customer, as their assigned rider sees them: first name and number. */
+@Serializable
+data class ContactDto(val name: String, val mobile: String? = null)
+
+@Serializable
+data class ErrandEventDto(val status: String, val at: String, val by: String, val reason: String? = null)
+
+@Serializable
+data class ErrandDto(
+    val id: Long,
+    val code: String,
+    val category: String,
+    val status: String,
+    val description: String,
+    val pickup: StopDto,
+    val dropoff: StopDto,
+    @SerialName("suggested_fee") val suggestedFee: Long? = null,
+    @SerialName("purchase_budget") val purchaseBudget: Long? = null,
+    @SerialName("purchase_funding") val purchaseFunding: String? = null,
+    @SerialName("payment_method") val paymentMethod: String? = null,
+    @SerialName("agreed_fee") val agreedFee: Long? = null,
+    @SerialName("posted_at") val postedAt: String,
+    @SerialName("needed_by") val neededBy: String? = null,
+    @SerialName("expires_at") val expiresAt: String? = null,
+    @SerialName("estimated_done_at") val estimatedDoneAt: String? = null,
+    @SerialName("cancelled_by") val cancelledBy: String? = null,
+    @SerialName("cancel_reason") val cancelReason: String? = null,
+    /** The customer's own open errand: offers waiting for their choice. */
+    @SerialName("offer_count") val offerCount: Int = 0,
+    val rider: PublicRiderDto? = null,
+    val customer: ContactDto? = null,
+    /** A rider's view: the offer they sent on this errand, if any. */
+    @SerialName("my_offer") val myOffer: OfferDto? = null,
+    val events: List<ErrandEventDto> = emptyList(),
+)
+
+@Serializable
+data class OfferDto(
+    val id: Long,
+    @SerialName("errand_id") val errandId: Long,
+    /** pending, accepted, declined, withdrawn or expired. */
+    val status: String,
+    val fee: Long,
+    val minutes: Int,
+    val note: String? = null,
+    @SerialName("sent_at") val sentAt: String? = null,
+    /** The customer comparing offers gets the rider. */
+    val rider: PublicRiderDto? = null,
+    /** The rider listing their own offers gets the errand. */
+    val errand: ErrandDto? = null,
+)
+
+@Serializable
+data class NewStop(
+    val label: String,
+    val address: String,
+    val landmark: String? = null,
+    val locality: String? = null,
+    @SerialName("service_area_id") val serviceAreaId: Long,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+)
+
+@Serializable
+data class NewErrand(
+    val category: String,
+    val description: String,
+    val pickup: NewStop,
+    val dropoff: NewStop,
+    @SerialName("suggested_fee") val suggestedFee: Long? = null,
+    @SerialName("purchase_budget") val purchaseBudget: Long? = null,
+    @SerialName("purchase_funding") val purchaseFunding: String? = null,
+    /** "cash" or "gcash". Informational only. */
+    @SerialName("payment_method") val paymentMethod: String,
+    @SerialName("needed_by") val neededBy: String? = null,
+)
+
+@Serializable
+data class OfferTerms(val fee: Long, val minutes: Int, val note: String? = null)
+
+/** The fee the customer saw: if the rider changed it since, nothing is accepted. */
+@Serializable
+data class AcceptOffer(val fee: Long)
+
+@Serializable
+data class CancelErrand(val reason: String)
+
+@Serializable
+data class ErrandStep(val status: String)
 
 /** Laravel's error body: a message, and per-field messages on a 422. */
 @Serializable

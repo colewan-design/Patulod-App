@@ -4,12 +4,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.patulod.core.auth.Session
 import com.patulod.core.model.Errand
+import com.patulod.core.model.ErrandCategory
 import com.patulod.core.model.Money
-import com.patulod.core.model.sample.SampleData
 import com.patulod.core.network.ApiException
 import com.patulod.core.network.AvailabilityRequest
+import com.patulod.core.network.CancelErrand
+import com.patulod.core.network.ErrandStep
+import com.patulod.core.network.OfferDto
+import com.patulod.core.network.OfferTerms
 import com.patulod.core.network.UserDto
 import com.patulod.core.network.apiCall
+import com.patulod.core.network.toErrand
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -17,53 +24,97 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 /** A quote this rider sent. The customer sees it beside the others and picks one. */
-data class SentOffer(val fee: Money, val minutes: Int, val note: String)
+data class SentOffer(
+    val fee: Money,
+    val minutes: Int,
+    val note: String,
+    /** pending, accepted, declined, withdrawn or expired. */
+    val status: String = "pending",
+) {
+    val isPending: Boolean get() = status == "pending"
+}
+
+/** One of this rider's offers, with the errand as the rider may see it. */
+data class MyOffer(val errand: Errand, val offer: SentOffer)
 
 data class RiderUiState(
     val riderName: String,
     /** The plan's Available / Unavailable toggle (§5.2). */
     val available: Boolean,
     /** Open errands nearby. Drop-off areas only; addresses arrive with an assignment. */
-    val feed: List<Errand>,
+    val feed: List<Errand> = emptyList(),
     /** The errand this rider is carrying, if any. */
-    val active: Errand?,
-    /** Offers sent, by errand id. */
-    val offers: Map<String, SentOffer>,
-    val now: LocalDateTime,
+    val active: Errand? = null,
+    /** This rider's offers on the errands in the feed, by errand id. */
+    val offers: Map<String, SentOffer> = emptyMap(),
+    /** "My offers": every recent offer and where it stands. */
+    val myOffers: List<MyOffer> = emptyList(),
+    /** The category the feed is narrowed to; null shows every category. */
+    val filter: ErrandCategory? = null,
+    /** Ride requests show only where the RIDES_ENABLED build flag is on. */
+    val ridesEnabled: Boolean,
+    val now: LocalDateTime = LocalDateTime.now(),
+    /** The first load is still under way. */
+    val loading: Boolean = true,
 ) {
     fun findOpen(id: String?): Errand? = feed.firstOrNull { it.id == id }
 }
 
 /**
- * The rider app's state. Availability is real: it is read from the account
- * and saved through the API, which only approved riders may call. The feed,
- * offers and active errand are still held in memory over [SampleData] until
- * Phase 2; screens read [state] and call these methods only, so repositories
- * can replace the sample data without touching them.
+ * The rider app's state, read from the Patulod API: availability, the feed
+ * of open errands, this rider's offers, and the errand they carry.
+ *
+ * There is no live channel yet (Reverb arrives in Phase 3), so while the app
+ * is on screen it re-reads every few seconds. Screens read [state] and call
+ * these methods only.
  */
-class RiderViewModel(ridesEnabled: Boolean, private val session: Session, user: UserDto) : ViewModel() {
+class RiderViewModel(private val ridesEnabled: Boolean, private val session: Session, user: UserDto) : ViewModel() {
 
     private val _state = MutableStateFlow(
         RiderUiState(
-            riderName = user.name ?: SampleData.jun.name,
+            riderName = user.name.orEmpty(),
             available = user.rider?.isAvailable ?: false,
-            // Ride requests appear only where the RIDES_ENABLED build flag is on.
-            feed = SampleData.riderFeed.filter { ridesEnabled || !it.category.isRide },
-            active = SampleData.riderActive,
-            offers = emptyMap(),
-            now = SampleData.now,
+            ridesEnabled = ridesEnabled,
         ),
     )
     val state: StateFlow<RiderUiState> = _state.asStateFlow()
 
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
 
     /** Short messages for the snackbar. */
     val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    private var polling: Job? = null
+
+    init {
+        viewModelScope.launch {
+            while (isActive) {
+                delay(CLOCK_TICK_MS)
+                _state.update { it.copy(now = LocalDateTime.now()) }
+            }
+        }
+    }
+
+    /** Starts re-reading while the app is on screen. Safe to call again. */
+    fun resume() {
+        if (polling?.isActive == true) return
+        polling = viewModelScope.launch {
+            while (isActive) {
+                refresh()
+                delay(POLL_MS)
+            }
+        }
+    }
+
+    fun pause() {
+        polling?.cancel()
+        polling = null
+    }
 
     /** Shows the change at once, saves it, and puts it back if the API says no. */
     fun setAvailable(available: Boolean) {
@@ -73,6 +124,7 @@ class RiderViewModel(ridesEnabled: Boolean, private val session: Session, user: 
             try {
                 val saved = apiCall { session.api.setAvailability(AvailabilityRequest(available)) }
                 _state.update { it.copy(available = saved.isAvailable) }
+                refresh()
             } catch (e: ApiException) {
                 _state.update { it.copy(available = before) }
                 _messages.tryEmit(e.message)
@@ -82,20 +134,129 @@ class RiderViewModel(ridesEnabled: Boolean, private val session: Session, user: 
         }
     }
 
-    /** Sends or replaces this rider's offer on an open errand. */
-    fun sendOffer(errandId: String, fee: Money, minutes: Int, note: String) {
-        _state.update { current ->
-            if (current.findOpen(errandId) == null) return@update current
-            current.copy(offers = current.offers + (errandId to SentOffer(fee, minutes, note)))
+    /** Narrows the feed to one category, or shows them all again with null. */
+    fun setFilter(category: ErrandCategory?) {
+        _state.update { it.copy(filter = category) }
+        viewModelScope.launch { refresh() }
+    }
+
+    /** Sends this rider's offer, or changes a pending one. [onDone] is told whether it worked. */
+    fun sendOffer(errandId: String, fee: Money, minutes: Int, note: String, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val offer = apiCall {
+                    session.api.sendOffer(errandId.toLong(), OfferTerms(fee.centavos, minutes, note.ifBlank { null }))
+                }
+                _state.update { it.copy(offers = it.offers + (errandId to offer.toSent())) }
+                onDone(true)
+            } catch (e: ApiException) {
+                _messages.tryEmit(e.message)
+                refresh()
+                onDone(false)
+            }
         }
     }
 
-    /** Moves the active errand one step along. Does nothing once it is done. */
-    fun advanceActive() {
-        _state.update { current ->
-            val active = current.active ?: return@update current
-            val next = active.status.next ?: return@update current
-            current.copy(active = active.copy(status = next))
+    fun withdrawOffer(errandId: String, onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                val offer = apiCall { session.api.withdrawOffer(errandId.toLong()) }
+                _state.update { state ->
+                    state.copy(
+                        offers = state.offers + (errandId to offer.toSent()),
+                        myOffers = state.myOffers.map { if (it.errand.id == errandId) it.copy(offer = offer.toSent()) else it },
+                    )
+                }
+                onDone(true)
+            } catch (e: ApiException) {
+                _messages.tryEmit(e.message)
+                onDone(false)
+            }
         }
+    }
+
+    /** Loads "My offers". */
+    fun loadMyOffers() {
+        viewModelScope.launch {
+            try {
+                val offers = apiCall { session.api.myOffers() }.mapNotNull { dto ->
+                    dto.errand?.let { MyOffer(it.toErrand(), dto.toSent()) }
+                }
+                _state.update { it.copy(myOffers = offers) }
+            } catch (e: ApiException) {
+                _messages.tryEmit(e.message)
+            }
+        }
+    }
+
+    /** Moves the active errand one step along. [onDone] is told whether it worked. */
+    fun advanceActive(onDone: (Boolean) -> Unit) {
+        val active = _state.value.active ?: return onDone(false)
+        val next = active.status.next ?: return onDone(false)
+        viewModelScope.launch {
+            try {
+                val moved = apiCall { session.api.advance(active.id.toLong(), ErrandStep(next.wire)) }.toErrand()
+                _state.update { it.copy(active = moved) }
+                onDone(true)
+            } catch (e: ApiException) {
+                _messages.tryEmit(e.message)
+                refresh()
+                onDone(false)
+            }
+        }
+    }
+
+    /** Calls the active errand off with a reason, before pickup only. */
+    fun cancelActive(reason: String, onDone: (Boolean) -> Unit) {
+        val active = _state.value.active ?: return onDone(false)
+        viewModelScope.launch {
+            try {
+                val cancelled = apiCall { session.api.cancelErrand(active.id.toLong(), CancelErrand(reason)) }.toErrand()
+                _state.update { it.copy(active = cancelled) }
+                onDone(true)
+            } catch (e: ApiException) {
+                _messages.tryEmit(e.message)
+                refresh()
+                onDone(false)
+            }
+        }
+    }
+
+    private suspend fun refresh() {
+        try {
+            val activeResponse = apiCall { session.api.activeErrand() }
+            val active = activeResponse.body()?.toErrand()
+            val current = _state.value
+            val feed = if (current.available) {
+                apiCall { session.api.feed(category = current.filter?.wire) }
+                    .filter { ridesEnabled || it.category != ErrandCategory.Ride.wire }
+            } else {
+                emptyList()
+            }
+            _state.update { state ->
+                state.copy(
+                    // A just-finished or just-cancelled errand stays on screen until the rider leaves it.
+                    active = active ?: state.active?.takeIf { it.status.isTerminal },
+                    feed = feed.map { it.toErrand() },
+                    offers = feed.mapNotNull { dto -> dto.myOffer?.let { dto.id.toString() to it.toSent() } }.toMap(),
+                    loading = false,
+                )
+            }
+        } catch (e: ApiException) {
+            _state.update { it.copy(loading = false) }
+            if (e.status == 403) session.refresh()
+        }
+    }
+
+    /** Forgets a finished or cancelled errand once the rider has left its screen. */
+    fun clearFinished() {
+        _state.update { state -> state.copy(active = state.active?.takeUnless { it.status.isTerminal }) }
+    }
+
+    private fun OfferDto.toSent() = SentOffer(Money(fee), minutes, note.orEmpty(), status)
+
+    private companion object {
+        const val POLL_MS = 8_000L
+        const val CLOCK_TICK_MS = 30_000L
     }
 }

@@ -3,6 +3,12 @@ package com.patulod.rider.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Menu
@@ -54,6 +59,7 @@ import com.patulod.core.designsystem.errand.ageLabel
 import com.patulod.core.designsystem.errand.icon
 import com.patulod.core.designsystem.errand.timeLabel
 import com.patulod.core.model.Errand
+import com.patulod.core.model.ErrandCategory
 import com.patulod.core.model.ErrandCopy
 import com.patulod.rider.RiderUiState
 import com.patulod.rider.SentOffer
@@ -67,6 +73,8 @@ fun RiderHomeScreen(
     onOpenActive: () -> Unit,
     onSetAvailable: (Boolean) -> Unit,
     onMakeOffer: (Errand) -> Unit,
+    onOpenOffers: () -> Unit,
+    onFilter: (ErrandCategory?) -> Unit,
     say: (String) -> Unit,
 ) {
     val colors = PatulodTheme.colors
@@ -115,8 +123,7 @@ fun RiderHomeScreen(
                     .padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                ActionTile(Icons.Filled.Explore, "Errand feed", { notBuilt("The full errand feed") }, Modifier.weight(1f))
-                ActionTile(Icons.Filled.LocalOffer, "My offers", { notBuilt("The offers list") }, Modifier.weight(1f))
+                ActionTile(Icons.Filled.LocalOffer, "My offers", onOpenOffers, Modifier.weight(1f))
                 ActionTile(Icons.Filled.Forum, "Messages", { notBuilt("Messaging") }, Modifier.weight(1f))
             }
 
@@ -125,15 +132,31 @@ fun RiderHomeScreen(
                 modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 24.dp, bottom = 10.dp),
             )
             if (state.available) {
+                FeedFilter(
+                    selected = state.filter,
+                    ridesEnabled = state.ridesEnabled,
+                    onSelect = onFilter,
+                )
                 Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    if (state.feed.isEmpty()) {
+                        Text(
+                            text = when {
+                                state.loading -> "Looking for errands…"
+                                state.filter != null -> "No open ${state.filter.label.lowercase()} errands right now."
+                                else -> "No open errands right now. New ones show up here as customers post them."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.inkSecondary,
+                        )
+                    }
                     state.feed.forEach { errand ->
                         FeedCard(
                             errand = errand,
                             now = state.now,
-                            sent = state.offers[errand.id],
+                            sent = state.offers[errand.id]?.takeIf { it.isPending },
                             onMakeOffer = { onMakeOffer(errand) },
                         )
                     }
@@ -261,16 +284,33 @@ private fun FeedCard(
                 modifier = Modifier.padding(top = 10.dp),
             )
         }
+        errand.purchaseFunding?.let {
+            Text(
+                text = it.riderLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkSecondary,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        Text(
+            text = errand.description,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.ink,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 10.dp),
+        )
 
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             val facts = listOfNotNull(
                 errand.distanceKm?.let { String.format(Locale.US, "%.1f km", it) },
-                if (errand.category.isRide) {
-                    "1 passenger"
-                } else {
-                    "${errand.itemCount} item${if (errand.itemCount == 1) "" else "s"}"
+                when {
+                    errand.category.isRide -> "1 passenger"
+                    errand.itemCount > 0 -> "${errand.itemCount} item${if (errand.itemCount == 1) "" else "s"}"
+                    else -> null
                 },
+                errand.openUntil?.let { "open until ${it.timeLabel()}" },
             )
             Text(
                 text = facts.joinToString(" · "),
@@ -303,5 +343,31 @@ private fun StopLine(icon: ImageVector, text: String) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 8.dp),
         )
+    }
+}
+
+/** "All", then each category, as a sideways row of pills. Rides only where they are on. */
+@Composable
+private fun FeedFilter(selected: ErrandCategory?, ridesEnabled: Boolean, onSelect: (ErrandCategory?) -> Unit) {
+    val colors = PatulodTheme.colors
+    val options: List<ErrandCategory?> = listOf(null) + ErrandCategory.entries.filter { ridesEnabled || !it.isRide }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.selectableGroup(),
+    ) {
+        items(options, key = { it?.wire ?: "all" }) { category ->
+            val chosen = category == selected
+            Text(
+                text = category?.label ?: "All",
+                style = MaterialTheme.typography.labelLarge,
+                color = if (chosen) colors.onLime else colors.inkSecondary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (chosen) colors.lime else colors.mist)
+                    .selectable(selected = chosen, role = Role.RadioButton, onClick = { onSelect(category) })
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            )
+        }
     }
 }

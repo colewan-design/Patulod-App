@@ -40,6 +40,21 @@ enum class ErrandCategory(val wire: String, val label: String, val blurb: String
     }
 }
 
+/**
+ * Pabili: who pays for the goods first (plan §15.6). The customer says which
+ * when posting, so riders know before they offer. A rider is never required
+ * to spend their own money.
+ */
+enum class PurchaseFunding(val wire: String, val customerLabel: String, val riderLabel: String) {
+    CustomerFirst("customer_first", "I'll send the money first", "Customer sends the money first"),
+    RiderAdvance("rider_advance", "Rider pays, I repay on delivery", "You pay first, repaid at the drop-off"),
+    ;
+
+    companion object {
+        fun fromWire(value: String?): PurchaseFunding? = entries.firstOrNull { it.wire == value }
+    }
+}
+
 /** A position on the map, in WGS84 degrees. */
 data class GeoPoint(val latitude: Double, val longitude: Double)
 
@@ -97,6 +112,8 @@ data class Errand(
     val agreedFee: Money? = null,
     /** Pabili only: the customer's money for the goods. Reimbursement, never rider earnings. */
     val purchaseBudget: Money? = null,
+    /** Pabili only: who pays for the goods first. */
+    val purchaseFunding: PurchaseFunding? = null,
     val itemCount: Int = 0,
     val offerCount: Int = 0,
     val distanceKm: Double? = null,
@@ -105,6 +122,11 @@ data class Errand(
     val customerPhone: String? = null,
     /** Informational only, e.g. "Cash" or "GCash". Patulod does not verify transfers. */
     val paymentMethod: String? = null,
+    /** While open: when it closes if no offer has been accepted. */
+    val openUntil: LocalDateTime? = null,
+    /** Why it was cancelled, and by whom: "customer" or "rider". */
+    val cancelReason: String? = null,
+    val cancelledBy: String? = null,
 ) {
     /** Always zero. Patulod takes no commission, booking fee or service fee. */
     val platformFee: Money get() = Money.Zero

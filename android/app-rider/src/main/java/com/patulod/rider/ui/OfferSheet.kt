@@ -11,6 +11,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,6 +52,8 @@ fun OfferSheet(
     existing: SentOffer?,
     onDismiss: () -> Unit,
     onSend: (fee: Money, minutes: Int, note: String) -> Unit,
+    onWithdraw: () -> Unit,
+    sending: Boolean = false,
 ) {
     val colors = PatulodTheme.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -80,7 +83,13 @@ fun OfferSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 20.dp),
         ) {
-            Text("Make an offer", style = MaterialTheme.typography.headlineMedium, color = colors.ink)
+            Text(if (existing != null) "Your offer" else "Make an offer", style = MaterialTheme.typography.headlineMedium, color = colors.ink)
+            Text(
+                text = errand.description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.ink,
+                modifier = Modifier.padding(top = 4.dp),
+            )
             Text(
                 text = "${errand.category.label} · $from to ${errand.dropoff.area}",
                 style = MaterialTheme.typography.bodyMedium,
@@ -144,10 +153,20 @@ fun OfferSheet(
 
             Spacer(Modifier.height(18.dp))
             PrimaryButton(
-                text = fee?.let { "Send offer · ${it.peso()}" } ?: "Enter your $feeWord",
-                enabled = fee != null,
+                text = when {
+                    sending -> "Sending…"
+                    fee == null -> "Enter your $feeWord"
+                    existing != null -> "Change offer · ${fee.peso()}"
+                    else -> "Send offer · ${fee.peso()}"
+                },
+                enabled = fee != null && !sending,
                 onClick = { fee?.let { onSend(it, choices[minutesIndex], note.trim()) } },
             )
+            if (existing != null) {
+                TextButton(onClick = onWithdraw, enabled = !sending, modifier = Modifier.fillMaxWidth()) {
+                    Text("Withdraw my offer", style = MaterialTheme.typography.bodyMedium, color = colors.inkSecondary)
+                }
+            }
             Text(
                 text = "You keep the whole $feeWord. Patulod takes nothing.",
                 style = MaterialTheme.typography.bodySmall,

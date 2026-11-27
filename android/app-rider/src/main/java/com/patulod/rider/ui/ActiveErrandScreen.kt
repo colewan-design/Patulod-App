@@ -16,6 +16,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,6 +34,7 @@ import com.patulod.core.designsystem.InfoRow
 import com.patulod.core.designsystem.MapSheetScaffold
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PrimaryButton
+import com.patulod.core.designsystem.ReasonDialog
 import com.patulod.core.designsystem.SlideToConfirm
 import com.patulod.core.designsystem.dial
 import com.patulod.core.designsystem.errand.ErrandStatusChip
@@ -51,9 +56,12 @@ fun ActiveErrandScreen(
     errand: Errand,
     onBack: () -> Unit,
     onAdvance: () -> Unit,
+    onCancel: (reason: String) -> Unit,
     say: (String) -> Unit,
+    stepping: Boolean = false,
 ) {
     val colors = PatulodTheme.colors
+    var cancelling by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val stop = errand.nextStop
     val customerFirst = errand.customerName?.substringBefore(' ')
@@ -107,7 +115,7 @@ fun ActiveErrandScreen(
                 description = "Route from ${errand.pickup.label} to ${errand.dropoff.label}",
             )
         },
-        footer = footerFor(errand, onAdvance, onBack, say),
+        footer = footerFor(errand, onAdvance, onBack, onAskToCancel = { cancelling = true }, stepping = stepping),
     ) {
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -176,7 +184,25 @@ fun ActiveErrandScreen(
             color = colors.inkTertiary,
             modifier = Modifier.padding(top = 4.dp),
         )
+        if (errand.status == ErrandStatus.Cancelled) {
+            InfoRow("Cancelled by", if (errand.cancelledBy == "rider") "You" else customerFirst ?: "The customer")
+            errand.cancelReason?.let { InfoRow("Reason", it) }
+        }
         Spacer(Modifier.height(8.dp))
+    }
+
+    if (cancelling) {
+        ReasonDialog(
+            title = "Cancel this $noun?",
+            message = "${customerFirst ?: "The customer"} will see your reason. Cancel only if you can't do it: they are counting on you.",
+            reasons = listOf("My motorcycle broke down", "I can't reach the pickup in time", "The details don't match what was posted"),
+            confirmLabel = "Cancel $noun",
+            onConfirm = { reason ->
+                cancelling = false
+                onCancel(reason)
+            },
+            onDismiss = { cancelling = false },
+        )
     }
 }
 
@@ -188,16 +214,17 @@ private fun footerFor(
     errand: Errand,
     onAdvance: () -> Unit,
     onBack: () -> Unit,
-    say: (String) -> Unit,
+    onAskToCancel: () -> Unit,
+    stepping: Boolean,
 ): (@Composable ColumnScope.() -> Unit)? {
     val action = ErrandCopy.riderSlideAction(errand.status, errand.category)
     return when {
         action != null -> {
             {
-                SlideToConfirm(text = action, onConfirmed = onAdvance)
+                SlideToConfirm(text = action, onConfirmed = onAdvance, enabled = !stepping)
                 if (errand.status == ErrandStatus.Assigned || errand.status == ErrandStatus.OnTheWay) {
                     TextButton(
-                        onClick = { say("Cancelling isn't built yet. It will ask for a reason.") },
+                        onClick = onAskToCancel,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
@@ -209,7 +236,7 @@ private fun footerFor(
                 }
             }
         }
-        errand.status == ErrandStatus.Completed -> {
+        errand.status.isTerminal -> {
             { PrimaryButton(text = "Back to home", onClick = onBack) }
         }
         else -> null

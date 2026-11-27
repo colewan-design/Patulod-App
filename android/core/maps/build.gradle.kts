@@ -66,4 +66,8 @@ dependencies {
     implementation(libs.mapbox.maps)
     implementation(libs.mapbox.maps.compose)
     implementation(libs.androidx.core.ktx)
+    // Place search answers are read as plain JSON trees; no generated serializers needed.
+    implementation(libs.kotlinx.serialization.json)
+
+    testImplementation(libs.junit)
 }

@@ -58,10 +58,10 @@ fun HomeScreen(
     onOpenMenu: () -> Unit,
     onOpenErrand: (String) -> Unit,
     onBookRide: () -> Unit,
-    say: (String) -> Unit,
+    onPost: (ErrandCategory) -> Unit,
+    onOpenErrands: (history: Boolean) -> Unit,
 ) {
     val colors = PatulodTheme.colors
-    val notBuilt: (String) -> Unit = { say("$it isn't built yet") }
 
     LimeCardScaffold(
         topBar = {
@@ -86,7 +86,7 @@ fun HomeScreen(
                     Column(Modifier.weight(1f)) {
                         Text("No errand in progress", style = MaterialTheme.typography.headlineSmall, color = colors.onLime)
                         Text(
-                            "Post one and riders nearby will send you their offers.",
+                            state.problem ?: "Post one and riders nearby will send you their offers.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.onLimeMuted,
                         )
@@ -94,7 +94,7 @@ fun HomeScreen(
                     CircleIconButton(
                         icon = Icons.Filled.Add,
                         description = "Post an errand",
-                        onClick = { notBuilt("Posting an errand") },
+                        onClick = { onPost(ErrandCategory.Parcel) },
                         style = CircleButtonStyle.Paper,
                     )
                 }
@@ -116,16 +116,16 @@ fun HomeScreen(
                     .padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                ActionTile(Icons.Filled.AddBox, "Post errand", { notBuilt("Posting an errand") }, Modifier.weight(1f))
-                ActionTile(Icons.Filled.ShoppingBasket, "Pabili", { notBuilt("Posting a pabili") }, Modifier.weight(1f))
-                ActionTile(Icons.Filled.History, "History", { notBuilt("Errand history") }, Modifier.weight(1f))
+                ActionTile(Icons.Filled.AddBox, "Post errand", { onPost(ErrandCategory.Parcel) }, Modifier.weight(1f))
+                ActionTile(Icons.Filled.ShoppingBasket, "Pabili", { onPost(ErrandCategory.Pabili) }, Modifier.weight(1f))
+                ActionTile(Icons.Filled.History, "History", { onOpenErrands(true) }, Modifier.weight(1f))
             }
 
             if (state.active.isNotEmpty()) {
                 SectionHeader(
                     title = "Active errands",
                     action = "View all",
-                    onAction = { notBuilt("The full errand list") },
+                    onAction = { onOpenErrands(false) },
                     modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 24.dp, bottom = 10.dp),
                 )
                 LazyRow(
@@ -147,7 +147,7 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(ErrandCategory.errands, key = { it.wire }) { category ->
-                    CategoryCard(category, onClick = { notBuilt("Posting a ${category.label.lowercase()} errand") })
+                    CategoryCard(category, onClick = { onPost(category) })
                 }
             }
             Spacer(Modifier.height(24.dp))

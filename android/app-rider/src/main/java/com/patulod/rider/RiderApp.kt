@@ -31,6 +31,7 @@ import com.patulod.core.model.ErrandStatus
 import com.patulod.core.network.UserDto
 import com.patulod.rider.application.RiderApplicationFlow
 import com.patulod.rider.ui.ActiveErrandScreen
+import com.patulod.rider.ui.MyOffersScreen
 import com.patulod.rider.ui.OfferSheet
 import com.patulod.rider.ui.RiderHomeScreen
 import kotlinx.coroutines.launch
@@ -38,6 +39,7 @@ import kotlinx.coroutines.launch
 private object Routes {
     const val HOME = "home"
     const val ACTIVE = "active"
+    const val OFFERS = "offers"
 }
 
 /**
@@ -82,6 +84,8 @@ private fun RiderHome(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var offerFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var sending by remember { mutableStateOf(false) }
+    var stepping by remember { mutableStateOf(false) }
     var accountOpen by rememberSaveable { mutableStateOf(false) }
 
     val say: (String) -> Unit = { message ->
@@ -92,6 +96,12 @@ private fun RiderHome(
     }
     LaunchedEffect(viewModel) { viewModel.messages.collect(say) }
 
+    // Fresh while on screen, quiet in the background (no live channel until Phase 3).
+    LifecycleResumeEffect(viewModel) {
+        viewModel.resume()
+        onPauseOrDispose { viewModel.pause() }
+    }
+
     Box(Modifier.fillMaxSize()) {
         NavHost(navController = nav, startDestination = Routes.HOME) {
             composable(Routes.HOME) {
@@ -101,6 +111,11 @@ private fun RiderHome(
                     onOpenActive = { nav.navigate(Routes.ACTIVE) },
                     onSetAvailable = viewModel::setAvailable,
                     onMakeOffer = { offerFor = it.id },
+                    onOpenOffers = {
+                        viewModel.loadMyOffers()
+                        nav.navigate(Routes.OFFERS)
+                    },
+                    onFilter = viewModel::setFilter,
                     say = say,
                 )
             }
@@ -111,31 +126,64 @@ private fun RiderHome(
                 } else {
                     ActiveErrandScreen(
                         errand = active,
-                        onBack = { nav.popBackStack() },
+                        onBack = {
+                            viewModel.clearFinished()
+                            nav.popBackStack()
+                        },
                         onAdvance = {
                             val finishing = active.status.next == ErrandStatus.Completed
-                            viewModel.advanceActive()
-                            if (finishing) {
-                                val noun = if (active.category.isRide) "Ride" else "Errand"
-                                active.agreedFee?.let { say("$noun done. The whole ${it.peso()} is yours.") }
+                            stepping = true
+                            viewModel.advanceActive { moved ->
+                                stepping = false
+                                if (moved && finishing) {
+                                    val noun = if (active.category.isRide) "Ride" else "Errand"
+                                    active.agreedFee?.let { say("$noun done. The whole ${it.peso()} is yours.") }
+                                }
                             }
                         },
+                        onCancel = { reason ->
+                            viewModel.cancelActive(reason) { done -> if (done) say("Cancelled. The customer can post it again.") }
+                        },
                         say = say,
+                        stepping = stepping,
                     )
                 }
+            }
+            composable(Routes.OFFERS) {
+                MyOffersScreen(
+                    offers = state.myOffers,
+                    onBack = { nav.popBackStack() },
+                    onWithdraw = { id -> viewModel.withdrawOffer(id) { done -> if (done) say("Offer withdrawn.") } },
+                )
             }
         }
 
         state.findOpen(offerFor)?.let { errand ->
             OfferSheet(
                 errand = errand,
-                existing = state.offers[errand.id],
+                existing = state.offers[errand.id]?.takeIf { it.isPending },
                 onDismiss = { offerFor = null },
                 onSend = { fee, minutes, note ->
-                    viewModel.sendOffer(errand.id, fee, minutes, note)
-                    offerFor = null
-                    say(if (errand.category.isRide) "Offer sent. The passenger can accept it now." else "Offer sent. The customer can accept it now.")
+                    sending = true
+                    viewModel.sendOffer(errand.id, fee, minutes, note) { sent ->
+                        sending = false
+                        if (sent) {
+                            offerFor = null
+                            say(if (errand.category.isRide) "Offer sent. The passenger can accept it now." else "Offer sent. The customer can accept it now.")
+                        }
+                    }
                 },
+                onWithdraw = {
+                    sending = true
+                    viewModel.withdrawOffer(errand.id) { done ->
+                        sending = false
+                        if (done) {
+                            offerFor = null
+                            say("Offer withdrawn.")
+                        }
+                    }
+                },
+                sending = sending,
             )
         }
 

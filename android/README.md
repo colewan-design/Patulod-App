@@ -9,7 +9,7 @@ Two apps in one Gradle build (`stack.md` §7):
 | `:core:auth` | The session and its Keystore-encrypted token, and the shared sign-in, profile and account screens |
 | `:core:network` | The Patulod API contract: Retrofit interface, JSON shapes, `ApiException` |
 | `:core:designsystem` | Theme, Inter Tight, the component kit, the two screen layouts. See [../design.md](../design.md) |
-| `:core:maps` | `RouteMap`: Mapbox streets with the road route between an errand's stops, for the tracking screens |
+| `:core:maps` | `RouteMap`: Mapbox streets with the road route between an errand's stops, for the tracking screens. `PlaceSearch`: Mapbox place and address suggestions for the post-errand form |
 | `:core:model` | Errands, statuses, money, status wording, sample data. Plain Kotlin with JVM unit tests |
 
 **Phase 1** is real and runs against the Laravel API (`../backend`):
@@ -18,7 +18,12 @@ Two apps in one Gradle build (`stack.md` §7):
 - the rider application, with license, OR/CR and selfie photos
 - its review status, and rider availability
 
-Errands, offers and tracking still run on `SampleData` held in a ViewModel; they move to the API in Phase 2.
+**Phase 2** runs against the API too:
+
+- customers post errands (every category, and rides where they're on), compare offers, accept one, follow it, confirm it's done or cancel it with a reason
+- riders browse open errands by category, send, change or withdraw offers, see "My offers", and take the active errand through its steps
+
+There is no live channel yet (Laravel Reverb is Phase 3), so each app re-reads every 8 seconds while it is on screen. `SampleData` now only feeds the model's unit tests.
 
 ## The API
 
@@ -28,13 +33,13 @@ A rider who isn't approved sees their application and its status. The account is
 
 ## Mapbox token
 
-The tracking map needs a Mapbox **public** token (`pk.…`). Put it in `android/local.properties`, which git ignores:
+The tracking map and the place search need a Mapbox **public** token (`pk.…`). Place search is the dropdown under the post-errand form's place and street fields (Mapbox Search Box API). Picking a place fills in the street, barangay and area and sets the map pin. Put the token in `android/local.properties`, which git ignores:
 
 ```properties
 MAPBOX_ACCESS_TOKEN=pk.your-token
 ```
 
-A Gradle property or environment variable named `MAPBOX_ACCESS_TOKEN` works too. Without one the build still succeeds, prints a warning, and the tracking screens show the drawn route preview instead of a map. The SDK itself downloads without a token. Restrict or rotate the token in the Mapbox console if it leaks: it ships inside the APK, as public tokens do.
+A Gradle property or environment variable named `MAPBOX_ACCESS_TOKEN` works too. Without one the build still succeeds and prints a warning. The tracking screens then show the drawn route preview instead of a map, and the place fields are plain text with the area chosen by hand. The SDK itself downloads without a token. Restrict or rotate the token in the Mapbox console if it leaks: it ships inside the APK, as public tokens do.
 
 ## Build and run
 
@@ -42,7 +47,7 @@ Needs the Android SDK (API 36) and a JDK 17+. Android Studio's bundled JBR works
 
 ```powershell
 cd android
-.\gradlew.bat :core:model:test                                  # unit tests
+.\gradlew.bat :core:model:test :core:maps:testDebugUnitTest     # unit tests
 .\gradlew.bat :app-customer:assembleDebug :app-rider:assembleDebug
 adb install -r app-customer\build\outputs\apk\debug\app-customer-debug.apk
 adb install -r app-rider\build\outputs\apk\debug\app-rider-debug.apk

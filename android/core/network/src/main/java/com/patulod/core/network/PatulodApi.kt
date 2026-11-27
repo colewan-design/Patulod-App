@@ -4,13 +4,17 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.PartMap
+import retrofit2.http.Path
+import retrofit2.http.Query
 
 /** Patulod API v1, as the mobile apps use it: Bearer-token routes only. */
 interface PatulodApi {
@@ -48,4 +52,61 @@ interface PatulodApi {
     /** Approved riders only; anyone else gets a 403. */
     @PUT("rider/availability")
     suspend fun setAvailability(@Body body: AvailabilityRequest): AvailabilityResponse
+
+    /** The areas Patulod serves. Public. */
+    @GET("service-areas")
+    suspend fun serviceAreas(): List<ServiceAreaDto>
+
+    // The customer's errands.
+
+    /** This account's own errands, newest first. */
+    @GET("errands")
+    suspend fun errands(): List<ErrandDto>
+
+    /** [key] is the same for every retry of one post, so it is never posted twice. */
+    @POST("errands")
+    suspend fun postErrand(@Header("Idempotency-Key") key: String, @Body body: NewErrand): ErrandDto
+
+    @GET("errands/{id}")
+    suspend fun errand(@Path("id") id: Long): ErrandDto
+
+    /** Offers still waiting on the customer's errand, cheapest first. */
+    @GET("errands/{id}/offers")
+    suspend fun offers(@Path("id") id: Long): List<OfferDto>
+
+    @POST("errands/{id}/offers/{offer}/accept")
+    suspend fun acceptOffer(@Path("id") id: Long, @Path("offer") offer: Long, @Body body: AcceptOffer): ErrandDto
+
+    /** The customer confirms it's done, once the rider is on the last leg. */
+    @POST("errands/{id}/confirm")
+    suspend fun confirmErrand(@Path("id") id: Long): ErrandDto
+
+    /** The customer, or the assigned rider, calls it off with a reason. */
+    @POST("errands/{id}/cancel")
+    suspend fun cancelErrand(@Path("id") id: Long, @Body body: CancelErrand): ErrandDto
+
+    // Riders (approved only).
+
+    /** Open errands, newest first. [category] is a wire name; [area] a service area's slug. */
+    @GET("rider/feed")
+    suspend fun feed(@Query("category") category: String? = null, @Query("area") area: String? = null): List<ErrandDto>
+
+    /** This rider's offers, most recently changed first. */
+    @GET("rider/offers")
+    suspend fun myOffers(@Query("status") status: String? = null): List<OfferDto>
+
+    /** Sends an offer, or changes a pending one. */
+    @PUT("rider/errands/{id}/offer")
+    suspend fun sendOffer(@Path("id") id: Long, @Body body: OfferTerms): OfferDto
+
+    @DELETE("rider/errands/{id}/offer")
+    suspend fun withdrawOffer(@Path("id") id: Long): OfferDto
+
+    /** 204, so a null body, when the rider is carrying nothing. */
+    @GET("rider/active")
+    suspend fun activeErrand(): Response<ErrandDto>
+
+    /** Moves the errand one step on; the wire name of the step it moves to. */
+    @POST("rider/errands/{id}/status")
+    suspend fun advance(@Path("id") id: Long, @Body body: ErrandStep): ErrandDto
 }

@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,7 +60,7 @@ fun OffersScreen(
     errand: Errand,
     offers: List<Offer>,
     onBack: () -> Unit,
-    onAccept: (Offer) -> Unit,
+    onAccept: (offer: Offer, onDone: (accepted: Boolean) -> Unit) -> Unit,
 ) {
     val colors = PatulodTheme.colors
     val ride = errand.category.isRide
@@ -67,6 +68,7 @@ fun OffersScreen(
 
     var sort by rememberSaveable { mutableIntStateOf(0) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var accepting by remember { mutableStateOf(false) }
     val sorted = when (sort) {
         0 -> offers.sortedBy { it.fee }
         1 -> offers.sortedBy { it.minutes }
@@ -142,9 +144,21 @@ fun OffersScreen(
                     .padding(horizontal = 20.dp, vertical = 12.dp),
             ) {
                 PrimaryButton(
-                    text = selected?.let { "Accept ${it.rider.firstName}'s offer · ${it.fee.peso()}" } ?: "Choose an offer",
-                    enabled = selected != null,
-                    onClick = { selected?.let(onAccept) },
+                    text = when {
+                        accepting -> "Accepting…"
+                        selected != null -> "Accept ${selected.rider.firstName}'s offer · ${selected.fee.peso()}"
+                        else -> "Choose an offer"
+                    },
+                    enabled = selected != null && !accepting,
+                    onClick = {
+                        selected?.let { offer ->
+                            accepting = true
+                            onAccept(offer) { accepted ->
+                                accepting = false
+                                if (!accepted) selectedId = null
+                            }
+                        }
+                    },
                 )
                 Text(
                     text = "You pay ${selected?.rider?.firstName ?: "your rider"} directly. Patulod takes nothing.",

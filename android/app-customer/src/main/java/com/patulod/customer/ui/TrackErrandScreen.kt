@@ -2,6 +2,14 @@ package com.patulod.customer.ui
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.patulod.core.designsystem.ReasonDialog
+import com.patulod.core.model.PurchaseFunding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -52,9 +60,11 @@ fun TrackErrandScreen(
     onBack: () -> Unit,
     onCompareOffers: () -> Unit,
     onConfirmDone: () -> Unit,
+    onCancel: (reason: String) -> Unit,
     say: (String) -> Unit,
 ) {
     val colors = PatulodTheme.colors
+    var cancelling by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val rider = errand.rider
     val category = errand.category
@@ -90,7 +100,7 @@ fun TrackErrandScreen(
                 description = "Route from ${errand.pickup.label} to ${errand.dropoff.label}",
             )
         },
-        footer = footerFor(errand, onConfirmDone, say),
+        footer = footerFor(errand, onConfirmDone, onAskToCancel = { cancelling = true }, say),
     ) {
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -126,7 +136,7 @@ fun TrackErrandScreen(
             )
         } else if (errand.status == ErrandStatus.Open) {
             HighlightBlock(
-                label = "Rider offers",
+                label = errand.openUntil?.let { "Rider offers · open until ${it.timeLabel()}" } ?: "Rider offers",
                 value = ErrandCopy.customerHeadline(errand),
                 trailing = {
                     CircleIconButton(
@@ -149,6 +159,22 @@ fun TrackErrandScreen(
             InfoRow("Notes", errand.description)
         } else {
             InfoRow("Errand", errand.description)
+        }
+
+        errand.purchaseFunding?.let {
+            InfoRow("Paid first by", if (it == PurchaseFunding.CustomerFirst) "You" else "Your rider, repaid by you")
+        }
+        if (errand.status == ErrandStatus.Cancelled) {
+            InfoRow("Cancelled by", if (errand.cancelledBy == "rider") rider?.firstName ?: "Your rider" else "You")
+            errand.cancelReason?.let { InfoRow("Reason", it) }
+        }
+        if (errand.status == ErrandStatus.Expired) {
+            Text(
+                text = "No offer was accepted in time, so riders stopped seeing it. Post it again whenever you're ready.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.inkSecondary,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.line)
@@ -174,15 +200,43 @@ fun TrackErrandScreen(
         )
         Spacer(Modifier.height(8.dp))
     }
+
+    if (cancelling) {
+        ReasonDialog(
+            title = "Cancel this $noun?",
+            message = if (rider != null) {
+                "${rider.firstName} will see your reason. Cancel only if you must: they may already be on the way."
+            } else {
+                "Riders' offers on it will close. Tell us why."
+            },
+            reasons = listOf("I don't need it any more", "I found another way", "I made a mistake in the details"),
+            confirmLabel = "Cancel $noun",
+            onConfirm = { reason ->
+                cancelling = false
+                onCancel(reason)
+            },
+            onDismiss = { cancelling = false },
+        )
+    }
 }
 
 /** The one step the customer can take from here, or null when there is none. */
 private fun footerFor(
     errand: Errand,
     onConfirmDone: () -> Unit,
+    onAskToCancel: () -> Unit,
     say: (String) -> Unit,
 ): (@Composable ColumnScope.() -> Unit)? {
     val rider = errand.rider
+    val cancelLink: @Composable ColumnScope.() -> Unit = {
+        TextButton(onClick = onAskToCancel, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "Cancel this ${ErrandCopy.noun(errand.category)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = PatulodTheme.colors.inkSecondary,
+            )
+        }
+    }
     return when {
         ErrandCopy.customerCanConfirm(errand.status) -> {
             { SlideToConfirm(text = ErrandCopy.customerConfirmAction(errand.category), onConfirmed = onConfirmDone) }
@@ -190,6 +244,9 @@ private fun footerFor(
         errand.status == ErrandStatus.Completed && rider != null -> {
             { PrimaryButton(text = "Rate ${rider.firstName}", onClick = { say("Ratings aren't built yet") }) }
         }
+        // Until the rider has the goods or the passenger, the customer can still call it off.
+        errand.status == ErrandStatus.Open || errand.status == ErrandStatus.Assigned || errand.status == ErrandStatus.OnTheWay ->
+            cancelLink
         else -> null
     }
 }
