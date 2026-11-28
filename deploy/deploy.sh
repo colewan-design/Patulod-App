@@ -37,4 +37,9 @@ echo "== Releasing"
 ssh "$HOST" "bash -s -- $RELEASE" < deploy/release.sh
 
 echo "== Checking"
-curl -fsS -o /dev/null -w "https://komyuter.com/up: %{http_code}\n" https://komyuter.com/up || echo "The health check failed: see /var/log/nginx/patulod.error.log and storage/logs on the server." >&2
+CODE=$(curl -s -o /dev/null -w '%{http_code}' https://komyuter.com/up || true)
+echo "https://komyuter.com/up: $CODE"
+if [ "$CODE" != "200" ]; then
+    echo "The health check failed: see /var/log/nginx/patulod.error.log and storage/logs on the server." >&2
+    exit 1
+fi
