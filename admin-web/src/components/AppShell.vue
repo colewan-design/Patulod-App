@@ -39,7 +39,7 @@
 
 <script>
 import { mapActions, mapState } from 'pinia'
-import { mdiAccountCheckOutline, mdiHistory, mdiMapOutline, mdiViewDashboardOutline } from '@mdi/js'
+import { mdiAccountCheckOutline, mdiClipboardTextOutline, mdiHistory, mdiMapOutline, mdiViewDashboardOutline } from '@mdi/js'
 import { useAuthStore } from '../stores/auth'
 import { useRiderStore } from '../stores/riders'
 
@@ -52,6 +52,7 @@ export default {
       nav: [
         { name: 'dashboard', label: 'Overview', icon: mdiViewDashboardOutline },
         { name: 'riders', label: 'Riders', icon: mdiAccountCheckOutline },
+        { name: 'errands', label: 'Errands', icon: mdiClipboardTextOutline },
         { name: 'service-areas', label: 'Service areas', icon: mdiMapOutline },
         { name: 'audit-log', label: 'Audit log', icon: mdiHistory },
       ],

@@ -45,3 +45,40 @@ export const riderStatus = {
   rejected: { label: 'Rejected', color: 'error', text: 'white' },
   suspended: { label: 'Suspended', color: 'error', text: 'white' },
 }
+
+/** Integer centavos as pesos: 9000 → "₱90", 28980 → "₱289.80". */
+export function peso(centavos) {
+  if (centavos === null || centavos === undefined) return '—'
+  const whole = centavos % 100 === 0
+  return `₱${(centavos / 100).toLocaleString('en-PH', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 })}`
+}
+
+export const errandStatus = {
+  open: { label: 'Open for offers', color: 'lime', text: 'black' },
+  assigned: { label: 'Rider chosen', color: 'black', text: 'lime' },
+  on_the_way: { label: 'On the way', color: 'black', text: 'lime' },
+  picked_up_or_purchased: { label: 'Picked up', color: 'black', text: 'lime' },
+  delivering_or_in_progress: { label: 'Last leg', color: 'black', text: 'lime' },
+  completed: { label: 'Done', color: 'grey-lighten-2', text: 'black' },
+  cancelled: { label: 'Cancelled', color: 'error', text: 'white' },
+  expired: { label: 'Expired', color: 'grey-lighten-2', text: 'black' },
+  reported: { label: 'Under review', color: 'error', text: 'white' },
+}
+
+export const errandCategory = {
+  parcel: 'Parcel',
+  pabili: 'Pabili',
+  food_pickup: 'Food pickup',
+  queueing: 'Queueing',
+  custom: 'Custom',
+  ride: 'Ride',
+}
+
+/** Who did something to an errand, as its timeline says it. */
+export const errandActor = {
+  customer: 'Customer',
+  rider: 'Rider',
+  admin: 'Patulod',
+  patulod: 'Patulod',
+  system: 'Patulod (automatic)',
+}

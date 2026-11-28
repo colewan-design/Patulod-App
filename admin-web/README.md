@@ -1,9 +1,10 @@
 # Patulod Admin
 
-The administrators' portal (stack.md §2): Vue 3 (Options API), Vuetify 3, Pinia and Vite. In Phase 1 it covers:
+The administrators' portal (stack.md §2): Vue 3 (Options API), Vuetify 3, Pinia and Vite. It covers:
 
-- **Overview:** counts only.
+- **Overview:** counts only: accounts, riders, and errands open, with a rider, and done, cancelled or expired in the last week. A lime card appears when riders wait for review or accounts cancel too often.
 - **Riders:** the review queue, oldest first. Each application shows its three photos and the decision to make: approve, reject with a reason, suspend with a reason, or reinstate.
+- **Errands:** find one by code, person or text, by status and category. Each shows both stops, the people, the timeline, offers, ratings and photos (each photo view is audited), and can be cancelled with a reason both sides see. The "Frequent cancellations" tab lists accounts that cancelled 3+ errands in 30 days, with their reasons.
 - **Service areas:** switch Baguio City and La Trinidad on and off, and edit their GeoJSON boundaries.
 - **Audit log:** every decision, photo view and area change.
 

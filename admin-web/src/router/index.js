@@ -14,6 +14,8 @@ const router = createRouter({
         { path: '', name: 'dashboard', component: () => import('../views/DashboardView.vue'), meta: { title: 'Overview' } },
         { path: 'riders', name: 'riders', component: () => import('../views/RiderApplicationsView.vue'), meta: { title: 'Riders' } },
         { path: 'riders/:id', name: 'rider', component: () => import('../views/RiderApplicationView.vue'), props: true, meta: { title: 'Rider application' } },
+        { path: 'errands', name: 'errands', component: () => import('../views/ErrandsView.vue'), meta: { title: 'Errands' } },
+        { path: 'errands/:id', name: 'errand', component: () => import('../views/ErrandView.vue'), props: true, meta: { title: 'Errand' } },
         { path: 'service-areas', name: 'service-areas', component: () => import('../views/ServiceAreasView.vue'), meta: { title: 'Service areas' } },
         { path: 'audit-log', name: 'audit-log', component: () => import('../views/AuditLogView.vue'), meta: { title: 'Audit log' } },
       ],
