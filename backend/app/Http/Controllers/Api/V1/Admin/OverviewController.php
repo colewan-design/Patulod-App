@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Enums\ErrandStatus;
 use App\Enums\RiderStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Admin\AuditLogResource;
 use App\Models\AdminAuditLog;
+use App\Models\Errand;
 use App\Models\RiderProfile;
 use App\Models\ServiceArea;
 use App\Models\User;
+use App\Services\CancellationReviews;
+use App\Services\Errands;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -16,15 +20,26 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 /** The dashboard numbers and the audit trail. Counts only: no personal data leaves here. */
 class OverviewController extends Controller
 {
-    public function dashboard(): JsonResponse
+    public function dashboard(Errands $errands, CancellationReviews $cancellations): JsonResponse
     {
+        $errands->expireDue();
         $riders = RiderProfile::selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+        $weekAgo = now()->subDays(7);
 
         return response()->json([
             'users' => User::count(),
-            'new_users_7d' => User::where('created_at', '>=', now()->subDays(7))->count(),
+            'new_users_7d' => User::where('created_at', '>=', $weekAgo)->count(),
             'riders' => collect(RiderStatus::cases())->mapWithKeys(fn ($s) => [$s->value => (int) ($riders[$s->value] ?? 0)]),
             'service_areas_enabled' => ServiceArea::where('enabled', true)->count(),
+            'errands' => [
+                'open' => Errand::where('status', ErrandStatus::Open->value)->count(),
+                'in_progress' => Errand::whereIn('status', ErrandStatus::inProgress())->count(),
+                'posted_7d' => Errand::where('created_at', '>=', $weekAgo)->count(),
+                'completed_7d' => Errand::where('status', ErrandStatus::Completed->value)->where('completed_at', '>=', $weekAgo)->count(),
+                'cancelled_7d' => Errand::where('status', ErrandStatus::Cancelled->value)->where('cancelled_at', '>=', $weekAgo)->count(),
+                'expired_7d' => Errand::where('status', ErrandStatus::Expired->value)->where('expires_at', '>=', $weekAgo)->count(),
+            ],
+            'cancellation_reviews' => $cancellations->due()->count(),
         ]);
     }
 

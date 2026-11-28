@@ -9,6 +9,7 @@ use App\Models\Errand;
 use App\Services\Errands;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -16,6 +17,19 @@ use Illuminate\Validation\Rule;
 /** The errand a rider is carrying (plan §5.2, "Perform errands"). */
 class RiderErrandController extends Controller
 {
+    /**
+     * Errands this rider was chosen for, most recently assigned first: the 50
+     * latest. The way back to a finished errand's conversation and photos.
+     */
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $rider = $request->user();
+
+        return ErrandResource::collection(
+            $rider->riddenErrands()->presentableTo($rider)->latest('assigned_at')->latest('id')->limit(50)->get(),
+        );
+    }
+
     /** The errand this rider is carrying now, or 204 when there is none. */
     public function active(Request $request): Response|JsonResponse
     {

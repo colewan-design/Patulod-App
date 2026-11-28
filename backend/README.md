@@ -98,7 +98,27 @@ Riders browsing see what to do, the fees and the areas. The pickup street shows 
 
 Once an errand is done, the customer and the rider rate each other once (1–5 stars, optional comment). Customers' ratings of a rider become the average and count shown on that rider's offers. A rider's own ratings of customers are kept but not shown anywhere yet.
 
-The customer and the assigned rider message each other about the errand. Nobody else can read or write. Sending stays open while the errand runs and for 24 hours after it ends (`patulod.messages.open_hours_after`); after that the conversation is read-only. The apps re-read new messages every few seconds until Reverb arrives.
+The customer and the assigned rider message each other about the errand. Nobody else can read or write. Sending stays open while the errand runs and for 24 hours after it ends (`patulod.messages.open_hours_after`); after that the conversation is read-only. Each errand keeps how far each side has read (`PUT /api/v1/errands/{id}/messages/read {message_id}`; the marker only moves forward), and shows each side `unread_messages`: the other side's messages after it.
+
+A customer can open the profile of a rider who offered on, or is carrying, one of their errands (`GET /api/v1/riders/{id}`): first name, verified, vehicle type (no plate), errands done, rating average and breakdown, and the latest 20 customer reviews without the reviewers' names. Anyone else gets a 404. Riders list the errands they carried at `GET /api/v1/rider/errands`, the way back to a finished errand's conversation.
+
+## Photos (Phase 3)
+
+`POST /api/v1/errands/{id}/photos` (multipart: `kind`, `photo`; JPEG, PNG or WebP up to 8 MB) answers with the errand. Rides take no photos.
+
+| Kind | Who adds it | When | Who sees it |
+|---|---|---|---|
+| `reference` | the customer | while it's open (and removes it, `DELETE …/photos/{photo}`) | anyone who may see the errand, so riders browsing the feed |
+| `pickup` | the assigned rider | from `on_the_way` until it's done | the customer and the rider |
+| `completion` | the assigned rider | on the last leg, or within an hour of finishing | the customer and the rider |
+
+At most three of each kind (`config/patulod.php` → `photos`). Files sit on the private disk and come only through `GET /api/v1/errands/{id}/photos/{photo}` with the person's token. Proof photos can't be removed. A new proof photo pushes the customer. Administrators open photos through ten-minute signed links, and each view is written to the audit log.
+
+## Moderation (Phase 3)
+
+Administrators browse errands (`GET /api/v1/admin/errands`, filtered by `status` (or `active`, `in_progress`), `category`, `area`, and `search` over code, text, and the customer's or rider's name or email), read one with its timeline, offers, ratings and photos, and can call off any unfinished errand with a reason (`POST …/errands/{id}/cancel`). That writes `cancelled_by: patulod`, closes waiting offers, pushes both sides the reason, and goes in the audit log. Conversations stay private; they wait for reports in Phase 4.
+
+**Repeated cancellations** (plan §15.5, defaults in `config/patulod.php` → `cancellations`): an account that cancels 3 or more errands within 30 days lands on `GET /api/v1/admin/cancellation-reviews`, and the dashboard counts it. A rider counts the errands they were carrying and cancelled; a customer counts the ones they cancelled after choosing a rider. Cancelling an open errand nobody was chosen for doesn't count. Nothing happens to the account by itself: an administrator reads the reasons and decides, for example suspending a rider.
 
 ## Security baseline (stack.md §9)
 
@@ -131,6 +151,14 @@ The customer and the assigned rider message each other about the errand. Nobody 
 | POST | `/api/v1/errands/{id}/offers/{offer}/accept` | token: the customer, with the `fee` they saw |
 | POST | `/api/v1/errands/{id}/review` | token: either side, once, after completion (`rating` 1–5, `comment`) |
 | GET, POST | `/api/v1/errands/{id}/messages` | token: the customer and the assigned rider (`?after=` the last id) |
+| PUT | `/api/v1/errands/{id}/messages/read` | token: the customer and the assigned rider (`message_id`) |
+| POST | `/api/v1/errands/{id}/photos` | token: the customer (`reference`) or the assigned rider (`pickup`, `completion`) |
+| GET, DELETE | `/api/v1/errands/{id}/photos/{photo}` | token: see Photos (DELETE: the customer's own reference, while open) |
+| GET | `/api/v1/riders/{id}` | token: a customer the rider offered on or works for |
+| GET | `/api/v1/rider/errands` | token + `rider` |
+| GET | `/api/v1/admin/errands[/{id}]`, `/api/v1/admin/cancellation-reviews` | admin session |
+| POST | `/api/v1/admin/errands/{id}/cancel` | admin session, with `reason` |
+| GET | `/api/v1/admin/errand-photos/{id}` | admin session + signature |
 | GET | `/api/v1/rider/feed`, `/api/v1/rider/offers`, `/api/v1/rider/active` | token + `rider` |
 | PUT, DELETE | `/api/v1/rider/errands/{id}/offer` | token + `rider` |
 | POST | `/api/v1/rider/errands/{id}/status` | token + `rider`, the assigned one |

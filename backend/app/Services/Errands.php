@@ -8,6 +8,7 @@ use App\Enums\RiderStatus;
 use App\Events\ErrandChanged;
 use App\Events\OfferChanged;
 use App\Exceptions\ErrandConflict;
+use App\Models\AdminAuditLog;
 use App\Models\Errand;
 use App\Models\Offer;
 use App\Models\RiderProfile;
@@ -278,6 +279,32 @@ class Errands
             ->update(['status' => OfferStatus::Expired->value, 'updated_at' => now()]);
 
         return $errand;
+    }
+
+    /**
+     * An administrator calls the errand off (plan §5.3, moderating listings):
+     * a prohibited item, a fake post, a safety problem. Possible at any point
+     * before it is finished, with a reason both sides see, and written to the
+     * audit log in the same transaction.
+     */
+    public function cancelAsPatulod(User $admin, Errand $errand, string $reason): Errand
+    {
+        if (! in_array($errand->status, ErrandStatus::active(), true)) {
+            throw new ErrandConflict("This errand is {$this->describe($errand->status)} already.");
+        }
+
+        return DB::transaction(function () use ($admin, $errand, $reason): Errand {
+            $was = $errand->status;
+            $errand = $this->transition($errand, ErrandStatus::active(), ErrandStatus::Cancelled,
+                ['cancelled_at' => now(), 'cancelled_by' => 'patulod', 'cancel_reason' => $reason],
+                $admin, 'admin', $reason, 'This errand changed. Refresh to see where it is.');
+
+            $errand->offers()->where('status', OfferStatus::Pending->value)
+                ->update(['status' => OfferStatus::Expired->value, 'updated_at' => now()]);
+            AdminAuditLog::record($admin, 'errand.cancelled', $errand, $reason, ['from' => $was->value]);
+
+            return $errand;
+        });
     }
 
     /**

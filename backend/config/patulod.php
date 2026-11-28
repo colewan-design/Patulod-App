@@ -41,6 +41,29 @@ return [
         'open_hours_after' => 24,
     ],
 
+    'photos' => [
+        /*
+         * Photos of each kind one errand may carry: the customer's reference
+         * photos, the rider's proof of pickup, and their proof of completion.
+         */
+        'max_per_kind' => 3,
+
+        /* Minutes after an errand is done that its rider can still add a completion photo. */
+        'completion_minutes_after' => 60,
+    ],
+
+    'cancellations' => [
+        /*
+         * An account goes on the administrators' review list when it calls
+         * off this many errands within window_days: a rider cancelling an
+         * errand they carry, or a customer cancelling once a rider was chosen.
+         * Cancelling an open errand before choosing anyone doesn't count.
+         * Nothing happens to the account by itself; an administrator decides.
+         */
+        'review_after' => 3,
+        'window_days' => 30,
+    ],
+
     /*
      * Where the apps connect for live updates (Laravel Reverb). REVERB_HOST
      * is where this server publishes, often "localhost"; the apps need the

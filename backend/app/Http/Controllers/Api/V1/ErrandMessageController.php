@@ -11,12 +11,13 @@ use App\Models\Errand;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 
 /**
  * The conversation between an errand's customer and its rider (plan §5).
- * Until Reverb arrives the apps ask for what's new with `after`, the id of
- * the last message they have.
+ * The apps ask for what's new with `after`, the id of the last message they
+ * have, and say how far they have read so the errand can show an unread count.
  */
 class ErrandMessageController extends Controller
 {
@@ -35,6 +36,26 @@ class ErrandMessageController extends Controller
             ->values();
 
         return MessageResource::collection($messages);
+    }
+
+    /**
+     * This person has seen the conversation up to `message_id`. The marker
+     * only moves forward, and never past the newest message, so the unread
+     * count on the errand stays honest.
+     */
+    public function read(Request $request, Errand $errand): Response
+    {
+        Gate::authorize('converse', $errand);
+        $data = $request->validate(['message_id' => ['required', 'integer', 'min:1']]);
+
+        $upTo = min($data['message_id'], (int) $errand->messages()->max('id'));
+        $column = $errand->readMarkerColumnFor($request->user());
+        Errand::whereKey($errand->id)
+            ->where(fn ($marker) => $marker->whereNull($column)->orWhere($column, '<', $upTo))
+            ->toBase()
+            ->update([$column => $upTo]);
+
+        return response()->noContent();
     }
 
     public function store(SendMessageRequest $request, Errand $errand): JsonResponse

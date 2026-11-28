@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Enums\ErrandStatus;
 use App\Models\Errand;
+use App\Models\ErrandPhoto;
 use App\Models\ErrandStatusEvent;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -13,9 +14,10 @@ use Illuminate\Http\Resources\Json\JsonResource;
  *
  * - Its customer and its assigned rider see everything, including the other
  *   side's first name and mobile number.
- * - A rider browsing open errands sees what to do, the fees, the areas, and
- *   the pickup's street only for stores and restaurants. Never the
- *   customer's name or number, the drop-off street, a landmark or a pin.
+ * - A rider browsing open errands sees what to do, the fees, the areas, the
+ *   customer's reference photos, and the pickup's street only for stores and
+ *   restaurants. Never the customer's name or number, the drop-off street, a
+ *   landmark, a pin, or the rider's proof photos.
  *
  * Load it with Errand::presentableTo($viewer) so nothing is queried per row.
  *
@@ -66,6 +68,16 @@ class ErrandResource extends JsonResource
             'my_review' => $myReview === null ? null : ['rating' => $myReview->rating, 'comment' => $myReview->comment],
             'can_review' => $isParty && $this->rider_id !== null && $this->status === ErrandStatus::Completed && $myReview === null,
             'can_message' => $isParty && $this->acceptsMessages(),
+            // The other side's messages this person hasn't opened yet.
+            'unread_messages' => $isParty ? (int) ($this->unread_messages_count ?? 0) : 0,
+            'photos' => $this->whenLoaded('photos', fn () => $this->photos
+                ->filter(fn (ErrandPhoto $photo): bool => $isParty || ! $photo->kind->isProof())
+                ->map(fn (ErrandPhoto $photo): array => [
+                    'id' => $photo->id,
+                    'kind' => $photo->kind->value,
+                    'added_at' => $photo->created_at->toIso8601String(),
+                ])
+                ->values(), []),
             'events' => $this->when($isParty && $this->relationLoaded('statusEvents'), fn () => $this->statusEvents->map(
                 fn (ErrandStatusEvent $event): array => [
                     'status' => $event->to_status->value,

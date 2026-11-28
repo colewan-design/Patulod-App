@@ -10,9 +10,11 @@ use App\Notifications\PushNotice;
 use Database\Seeders\ServiceAreaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -156,5 +158,28 @@ class PushTest extends TestCase
         Notification::assertSentTo($rider, PushNotice::class, fn (PushNotice $n) => $n->title === "{$errand->code} is done"
             && str_starts_with($n->body, '₱100 is yours in full.'));
         Notification::assertNotSentTo($errand->customer, PushNotice::class);
+    }
+
+    public function test_proof_photos_and_patulod_cancellations_reach_the_customer(): void
+    {
+        $this->configureFirebase();
+        Notification::fake();
+        Storage::fake('local');
+        $jun = User::factory()->rider()->create(['name' => 'Jun Dela Cruz']);
+        $errand = Errand::factory()->assignedTo($jun, ErrandStatus::OnTheWay)->create();
+
+        $this->actingAs($jun, 'sanctum')->post("/api/v1/errands/{$errand->id}/photos", [
+            'kind' => 'pickup',
+            'photo' => UploadedFile::fake()->image('receipt.jpg'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        Notification::assertSentTo($errand->customer, PushNotice::class, fn (PushNotice $n) => $n->title === 'Jun added a photo'
+            && $n->body === "Proof of pickup for {$errand->code}.");
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin, 'web')->postJson("/api/v1/admin/errands/{$errand->id}/cancel", ['reason' => 'Safety report from the rider.'])->assertOk();
+        foreach ([$errand->customer, $jun] as $party) {
+            Notification::assertSentTo($party, PushNotice::class, fn (PushNotice $n) => $n->title === "Patulod cancelled {$errand->code}"
+                && $n->body === 'Safety report from the rider.');
+        }
     }
 }

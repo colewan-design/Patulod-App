@@ -80,4 +80,51 @@ class MessageTest extends TestCase
         $this->read($rider, $errand)->assertOk()->assertJsonCount(1);
         $this->actingAs($rider, 'sanctum')->getJson("/api/v1/errands/{$errand->id}")->assertJsonPath('can_message', false);
     }
+
+    public function test_each_side_sees_how_many_of_the_others_messages_are_unread(): void
+    {
+        $rider = User::factory()->rider()->create();
+        $errand = Errand::factory()->assignedTo($rider)->create();
+        $unread = fn (User $who) => $this->actingAs($who, 'sanctum')->getJson("/api/v1/errands/{$errand->id}")->json('unread_messages');
+        $markRead = fn (User $who, int $upTo) => $this->actingAs($who, 'sanctum')
+            ->putJson("/api/v1/errands/{$errand->id}/messages/read", ['message_id' => $upTo]);
+
+        $first = $this->send($rider, $errand, 'Nasa Puregold na ako.')->json('id');
+        $this->send($rider, $errand, 'Walang 5 kg, 2 kg x 3 na lang?')->assertCreated();
+        $this->send($errand->customer, $errand, 'Sige!')->assertCreated();
+
+        $this->assertSame(2, $unread($errand->customer));
+        $this->assertSame(1, $unread($rider), 'Only messages from the customer count for the rider.');
+        $this->actingAs($errand->customer, 'sanctum')->getJson('/api/v1/errands')->assertJsonPath('0.unread_messages', 2);
+
+        $markRead($errand->customer, $first)->assertNoContent();
+        $this->assertSame(1, $unread($errand->customer));
+        // Past the newest message, the marker stops at the newest; and it never moves back.
+        $markRead($errand->customer, 999_999)->assertNoContent();
+        $markRead($errand->customer, $first)->assertNoContent();
+        $this->assertSame(0, $unread($errand->customer));
+        $this->send($rider, $errand, 'Papunta na.')->assertCreated();
+        $this->assertSame(1, $unread($errand->customer));
+
+        $markRead(User::factory()->create(), $first)->assertNotFound();
+    }
+
+    public function test_a_rider_finds_finished_errands_and_their_conversations(): void
+    {
+        $rider = User::factory()->rider()->create();
+        $done = Errand::factory()->assignedTo($rider, ErrandStatus::Completed)->create(['completed_at' => now()]);
+        $this->travel(1)->minutes();
+        $current = Errand::factory()->assignedTo($rider, ErrandStatus::OnTheWay)->create();
+        Errand::factory()->assignedTo(User::factory()->rider()->create())->create();
+        $this->send($done->customer, $done, 'Salamat!')->assertCreated();
+
+        $this->actingAs($rider, 'sanctum')->getJson('/api/v1/rider/errands')->assertOk()
+            ->assertJsonCount(2)
+            ->assertJsonPath('0.id', $current->id)
+            ->assertJsonPath('1.id', $done->id)
+            ->assertJsonPath('1.unread_messages', 1)
+            ->assertJsonPath('1.can_message', true);
+
+        $this->actingAs(User::factory()->create(), 'sanctum')->getJson('/api/v1/rider/errands')->assertForbidden();
+    }
 }

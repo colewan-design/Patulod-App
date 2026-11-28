@@ -7,7 +7,8 @@ namespace App\Enums;
  *
  *   Open → Assigned → OnTheWay → PickedUpOrPurchased → DeliveringOrInProgress → Completed
  *   Open → Expired                (nobody chosen in time)
- *   Open, Assigned, OnTheWay → Cancelled   (with a reason)
+ *   Open, Assigned, OnTheWay → Cancelled   (by its customer or rider, with a reason)
+ *   any of the above, unfinished → Cancelled   (by Patulod, moderating: Errands::cancelAsPatulod)
  *
  * Every category walks the same steps; the apps word them per category
  * ("Bought" for pabili, "Arrived" for a ride). Reported arrives with

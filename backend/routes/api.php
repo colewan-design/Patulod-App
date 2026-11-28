@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\DeviceTokenController;
 use App\Http\Controllers\Api\V1\ErrandController;
 use App\Http\Controllers\Api\V1\ErrandMessageController;
 use App\Http\Controllers\Api\V1\ErrandOfferController;
+use App\Http\Controllers\Api\V1\ErrandPhotoController;
 use App\Http\Controllers\Api\V1\ErrandReviewController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\RealtimeController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\Api\V1\RiderAvailabilityController;
 use App\Http\Controllers\Api\V1\RiderErrandController;
 use App\Http\Controllers\Api\V1\RiderFeedController;
 use App\Http\Controllers\Api\V1\RiderOfferController;
+use App\Http\Controllers\Api\V1\RiderProfileController;
 use App\Http\Controllers\Api\V1\ServiceAreaController;
 use Illuminate\Support\Facades\Route;
 
@@ -52,6 +54,12 @@ Route::prefix('v1')->group(function () {
         Route::post('errands/{errand}/review', [ErrandReviewController::class, 'store']);
         Route::get('errands/{errand}/messages', [ErrandMessageController::class, 'index']);
         Route::post('errands/{errand}/messages', [ErrandMessageController::class, 'store'])->middleware('throttle:messages');
+        Route::put('errands/{errand}/messages/read', [ErrandMessageController::class, 'read']);
+        Route::post('errands/{errand}/photos', [ErrandPhotoController::class, 'store'])->middleware('throttle:photos');
+        Route::get('errands/{errand}/photos/{photo}', [ErrandPhotoController::class, 'show'])->scopeBindings();
+        Route::delete('errands/{errand}/photos/{photo}', [ErrandPhotoController::class, 'destroy'])->scopeBindings();
+        // A rider's profile, for customers they offered on or carry an errand for.
+        Route::get('riders/{rider}', [RiderProfileController::class, 'show']);
 
         Route::middleware('role:rider')->group(function () {
             Route::put('rider/availability', RiderAvailabilityController::class);
@@ -59,6 +67,7 @@ Route::prefix('v1')->group(function () {
             Route::get('rider/offers', [RiderOfferController::class, 'index']);
             Route::put('rider/errands/{errand}/offer', [RiderOfferController::class, 'update'])->middleware('throttle:offers');
             Route::delete('rider/errands/{errand}/offer', [RiderOfferController::class, 'destroy']);
+            Route::get('rider/errands', [RiderErrandController::class, 'index']);
             Route::get('rider/active', [RiderErrandController::class, 'active']);
             Route::post('rider/errands/{errand}/status', [RiderErrandController::class, 'advance']);
         });
@@ -82,6 +91,13 @@ Route::prefix('v1')->group(function () {
             Route::post('rider-applications/{riderProfile}/reinstate', [Admin\RiderApplicationController::class, 'reinstate']);
             Route::get('rider-documents/{riderDocument}', [Admin\RiderDocumentController::class, 'show'])
                 ->middleware('signed:relative')->name('rider-documents.show');
+
+            Route::get('errands', [Admin\ErrandController::class, 'index']);
+            Route::get('errands/{errand}', [Admin\ErrandController::class, 'show']);
+            Route::post('errands/{errand}/cancel', [Admin\ErrandController::class, 'cancel']);
+            Route::get('cancellation-reviews', [Admin\ErrandController::class, 'cancellationReviews']);
+            Route::get('errand-photos/{errandPhoto}', [Admin\ErrandPhotoController::class, 'show'])
+                ->middleware('signed:relative')->name('errand-photos.show');
 
             Route::get('service-areas', [Admin\ServiceAreaController::class, 'index']);
             Route::patch('service-areas/{serviceArea}', [Admin\ServiceAreaController::class, 'update']);

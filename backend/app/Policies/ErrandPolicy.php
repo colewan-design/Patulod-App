@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Enums\ErrandStatus;
 use App\Enums\Role;
 use App\Models\Errand;
+use App\Models\ErrandPhoto;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
 
@@ -70,6 +71,25 @@ class ErrandPolicy
         return $this->isParty($user, $errand) && $errand->rider_id !== null
             ? Response::allow()
             : Response::denyAsNotFound();
+    }
+
+    /** Its customer or its rider adds (and the customer removes) photos. Which kind, and when, is up to ErrandPhotos. */
+    public function photograph(User $user, Errand $errand): Response
+    {
+        return $this->isParty($user, $errand) ? Response::allow() : Response::denyAsNotFound();
+    }
+
+    /**
+     * Reference photos are part of the listing: whoever may see the errand
+     * sees them. Proof of pickup and completion is for the two sides only.
+     */
+    public function viewPhoto(User $user, Errand $errand, ErrandPhoto $photo): Response
+    {
+        if ($photo->kind->isProof()) {
+            return $this->isParty($user, $errand) ? Response::allow() : Response::denyAsNotFound();
+        }
+
+        return $this->view($user, $errand);
     }
 
     private function isParty(User $user, Errand $errand): bool

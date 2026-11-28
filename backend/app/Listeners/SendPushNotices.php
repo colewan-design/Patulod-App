@@ -3,9 +3,11 @@
 namespace App\Listeners;
 
 use App\Enums\ErrandCategory;
+use App\Enums\ErrandPhotoKind;
 use App\Enums\ErrandStatus;
 use App\Enums\OfferStatus;
 use App\Events\ErrandChanged;
+use App\Events\ErrandPhotosChanged;
 use App\Events\MessageSent;
 use App\Events\OfferChanged;
 use App\Models\Errand;
@@ -23,7 +25,7 @@ class SendPushNotices
 {
     public function __construct(private Fcm $fcm) {}
 
-    public function handle(ErrandChanged|OfferChanged|MessageSent $event): void
+    public function handle(ErrandChanged|OfferChanged|MessageSent|ErrandPhotosChanged $event): void
     {
         if (! $this->fcm->isConfigured()) {
             return;
@@ -33,6 +35,7 @@ class SendPushNotices
             $event instanceof ErrandChanged => $this->errandChanged($event),
             $event instanceof OfferChanged => $this->offerChanged($event),
             $event instanceof MessageSent => $this->messageSent($event),
+            $event instanceof ErrandPhotosChanged => $this->photoAdded($event),
         };
     }
 
@@ -59,9 +62,11 @@ class SendPushNotices
             ErrandStatus::Completed => $byCustomer
                 ? $this->push($rider, 'rider', "{$code} is done", "{$this->peso($errand->agreed_fee)} is yours in full. Rate {$customer->firstName()} when you have a moment.", $errand)
                 : $this->push($customer, 'customer', "{$code} is done", "Rate {$riderName} when you have a moment.", $errand),
-            ErrandStatus::Cancelled => $byCustomer
-                ? $this->push($rider, 'rider', "{$code} was cancelled", (string) $errand->cancel_reason, $errand)
-                : $this->push($customer, 'customer', "{$riderName} cancelled {$code}", (string) $errand->cancel_reason, $errand),
+            ErrandStatus::Cancelled => match (true) {
+                $errand->cancelled_by === 'patulod' => $this->cancelledByPatulod($errand),
+                $byCustomer => $this->push($rider, 'rider', "{$code} was cancelled", (string) $errand->cancel_reason, $errand),
+                default => $this->push($customer, 'customer', "{$riderName} cancelled {$code}", (string) $errand->cancel_reason, $errand),
+            },
             ErrandStatus::Expired => $this->push($customer, 'customer', "No rider was chosen for {$code}", "It has closed. Post it again whenever you're ready.", $errand),
             default => null,
         };
@@ -76,6 +81,27 @@ class SendPushNotices
         $errand->offers()->where('status', OfferStatus::Declined->value)->with('rider')->get()
             ->each(fn ($offer) => $this->push($offer->rider, 'rider', 'Another rider was chosen',
                 "{$errand->code} went to someone else. New errands keep coming in the feed.", $errand));
+    }
+
+    /** Moderation: both sides hear it, with the reason. */
+    private function cancelledByPatulod(Errand $errand): void
+    {
+        $title = "Patulod cancelled {$errand->code}";
+        $this->push($errand->customer, 'customer', $title, (string) $errand->cancel_reason, $errand);
+        $this->push($errand->rider, 'rider', $title, (string) $errand->cancel_reason, $errand);
+    }
+
+    /** The rider's proof reaches the customer; reference photos are the customer's own. */
+    private function photoAdded(ErrandPhotosChanged $event): void
+    {
+        if ($event->added === null || ! $event->kind->isProof()) {
+            return;
+        }
+
+        $errand = $event->errand->fresh(['customer', 'rider']);
+        $riderName = $errand->rider?->firstName() ?: 'Your rider';
+        $this->push($errand->customer, 'customer', "{$riderName} added a photo",
+            ($event->kind === ErrandPhotoKind::Pickup ? 'Proof of pickup' : 'Proof of completion')." for {$errand->code}.", $errand);
     }
 
     private function offerChanged(OfferChanged $event): void

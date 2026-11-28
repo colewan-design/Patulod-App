@@ -111,6 +111,12 @@ class Errand extends Model
         return $this->hasMany(Message::class);
     }
 
+    /** @return HasMany<ErrandPhoto, $this> The customer's references and the rider's proof, oldest first. */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(ErrandPhoto::class)->orderBy('id');
+    }
+
     /** Open, and still inside its time to find a rider. */
     #[Scope]
     protected function openForOffers(Builder $query): void
@@ -120,8 +126,10 @@ class Errand extends Model
 
     /**
      * Loads what ErrandResource shows to $viewer: the areas, both parties, the
-     * pending-offer count, and $viewer's own offer and own review as the only
-     * loaded `offers` and `reviews`. With $history, the status timeline too.
+     * photos, the pending-offer count, how many of the other side's messages
+     * $viewer hasn't read (unread_messages_count), and $viewer's own offer and
+     * own review as the only loaded `offers` and `reviews`. With $history, the
+     * status timeline too.
      */
     #[Scope]
     protected function presentableTo(Builder $query, User $viewer, bool $history = false): void
@@ -133,8 +141,17 @@ class Errand extends Model
             'rider' => fn (BelongsTo $rider) => $rider->withRiderRecord(),
             'offers' => fn (HasMany $offers) => $offers->where('rider_id', $viewer->id),
             'reviews' => fn (HasMany $reviews) => $reviews->where('reviewer_id', $viewer->id),
+            'photos',
             ...($history ? ['statusEvents'] : []),
-        ])->withCount('pendingOffers');
+        ])->withCount([
+            'pendingOffers',
+            'messages as unread_messages_count' => fn (Builder $messages) => $messages
+                ->where('sender_id', '!=', $viewer->id)
+                ->whereRaw(
+                    'messages.id > coalesce(case when errands.customer_id = ? then errands.customer_read_message_id else errands.rider_read_message_id end, 0)',
+                    [$viewer->id],
+                ),
+        ]);
     }
 
     public function isOpenForOffers(): bool
@@ -159,6 +176,12 @@ class Errand extends Model
         $endedAt = $this->completed_at ?? $this->cancelled_at;
 
         return $endedAt !== null && $endedAt->copy()->addHours(config('patulod.messages.open_hours_after'))->isFuture();
+    }
+
+    /** The column holding the last message $user has read here: they are the customer or the rider. */
+    public function readMarkerColumnFor(User $user): string
+    {
+        return $this->customer_id === $user->id ? 'customer_read_message_id' : 'rider_read_message_id';
     }
 
     /** "PT-1001": short enough to read out over the phone, never reused. */
