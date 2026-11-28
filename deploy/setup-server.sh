@@ -6,8 +6,8 @@
 #
 # It installs PHP 8.4's PostgreSQL driver, makes the database and the
 # /var/www/patulod layout, writes shared/.env with fresh secrets (only if there
-# isn't one), and installs the FPM pool, systemd units, cron entry and log
-# rotation. It never touches nginx: switching komyuter.com over is a separate,
+# isn't one), and installs the FPM pool, systemd units, cron entry, log
+# rotation and the nightly backup scripts. It never touches nginx: switching komyuter.com over is a separate,
 # deliberate step (see the end of this file).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -68,6 +68,12 @@ systemctl daemon-reload
 systemctl enable patulod-queue.service patulod-reverb.service
 install -m 644 cron/patulod /etc/cron.d/patulod
 install -m 644 logrotate/patulod /etc/logrotate.d/patulod
+
+echo "== Nightly backups (run at 03:15 PHT; copy them off with deploy/pull-backups.sh)"
+install -m 755 backup/patulod-backup.sh /usr/local/bin/patulod-backup
+install -m 755 backup/patulod-restore-check.sh /usr/local/bin/patulod-restore-check
+install -d -m 700 /var/backups/patulod
+touch /var/log/patulod-backup.log
 
 echo "Done. Ship a release with deploy/deploy.sh, then switch the site over."
 

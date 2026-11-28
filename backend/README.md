@@ -33,6 +33,10 @@ Patulod runs on the shared VPS behind komyuter.com, on one host split by path: t
 
 - `deploy/setup-server.sh`: one-time server setup. It writes `/var/www/patulod/shared/.env` with fresh secrets from `deploy/env.production`; that server file is the real configuration from then on.
 - `deploy/deploy.sh`: run from Git Bash to ship the committed HEAD as a new release under `/var/www/patulod/releases/`, then switch `current` to it. Keeps the last five releases.
+- Backups: `patulod-backup` runs nightly at 03:15 PHT and writes the database (`pg_dump` custom format), `storage/app` (rider documents and photos) and their checksums to `/var/backups/patulod`, root-only, keeping 14 nights. `patulod-restore-check` restores the newest into a scratch database every Sunday and compares it with the live one; run it by hand with a stamp to check any night. Both log to `/var/log/patulod-backup.log`. The shared `.env` isn't in the backups, so keep your own copy of it somewhere safe.
+- `deploy/pull-backups.sh`: copies the backups off the server to `~/Backups/patulod` on the dev machine, checking each against its checksums and keeping 30 nights. The Windows task "Patulod backup copy" runs it daily at 10:00 (or at the next logon after a missed run) and logs to `pull.log` there.
+
+To restore a night onto the server: `runuser -u postgres -- pg_restore --clean --if-exists --no-owner --role=patulod -d patulod < patulod-db-<stamp>.dump` with the queue and Reverb stopped, then `tar --zstd -xf patulod-files-<stamp>.tar.zst -C /var/www/patulod/shared/storage` and `chown -R www-data:www-data` that folder.
 
 Until SMTP is filled in on the server (`MAIL_*` in the shared `.env`), sign-in codes are written to `storage/logs` there, not emailed.
 

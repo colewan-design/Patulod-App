@@ -1,5 +1,5 @@
-# The scheduler's output. Laravel rotates its own logs (LOG_STACK=daily).
-/var/log/patulod-schedule.log {
+# The scheduler's and the backups' output. Laravel rotates its own logs (LOG_STACK=daily).
+/var/log/patulod-schedule.log /var/log/patulod-backup.log {
     weekly
     rotate 4
     compress
