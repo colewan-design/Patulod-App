@@ -6,6 +6,7 @@ use App\Events\ErrandChanged;
 use App\Events\MessageSent;
 use App\Events\OfferChanged;
 use App\Models\Errand;
+use App\Models\ServiceArea;
 use App\Models\User;
 use Database\Seeders\ServiceAreaSeeder;
 use Illuminate\Broadcasting\PrivateChannel;
@@ -95,11 +96,12 @@ class RealtimeTest extends TestCase
         $jun = User::factory()->rider()->create();
         $rose = User::factory()->rider()->create();
 
+        $baguio = ServiceArea::where('slug', 'baguio-city')->value('id');
         $errandId = $this->actingAs($customer, 'sanctum')->postJson('/api/v1/errands', [
             'category' => 'parcel',
             'description' => 'Signed documents in a brown envelope',
-            'pickup' => ['label' => 'Office', 'address' => 'Session Rd', 'service_area_id' => 1],
-            'dropoff' => ['label' => 'Home', 'address' => 'Kayang St', 'service_area_id' => 1],
+            'pickup' => ['label' => 'Office', 'address' => 'Session Rd', 'service_area_id' => $baguio],
+            'dropoff' => ['label' => 'Home', 'address' => 'Kayang St', 'service_area_id' => $baguio],
             'payment_method' => 'cash',
         ], ['Idempotency-Key' => (string) Str::uuid()])->assertCreated()->json('id');
         Event::assertDispatched(ErrandChanged::class, fn (ErrandChanged $e) => $e->feedChanged

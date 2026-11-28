@@ -1,0 +1,7 @@
+# Patulod - Laravel scheduler. Installed as /etc/cron.d/patulod.
+# Ticks every minute; routes/console.php decides what is due: expiring errands
+# every minute, pruning spent codes and expired tokens daily.
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+* * * * * www-data cd /var/www/patulod/current/backend && /usr/bin/php8.4 artisan schedule:run >> /var/log/patulod-schedule.log 2>&1

@@ -22,7 +22,7 @@ The API must be running (`php artisan serve --port=8100` in `../backend`). Sign 
 
 ## How it authenticates
 
-Sign-in sets a Laravel session cookie, and the portal sends Laravel's CSRF token back on every write. Both only work same-origin. In development the Vite proxy provides that. In production, serve the built `dist/` from the same host as the API, or set `SESSION_DOMAIN` so the API and the portal share a cookie domain.
+Sign-in sets a Laravel session cookie, and the portal sends Laravel's CSRF token back on every write. Both only work same-origin. In development the Vite proxy provides that. In production the built `dist/` is served at `/admin/` on the API's own host (komyuter.com/admin/; `vite build` uses that base), so the cookie is same-origin. See `deploy/`.
 
 ## Optional: boundary previews
 

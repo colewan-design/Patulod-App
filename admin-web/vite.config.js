@@ -6,7 +6,10 @@ import vuetify from 'vite-plugin-vuetify'
 // this proxy, so the session cookie and CSRF token work without CORS.
 const api = process.env.PATULOD_API ?? 'http://localhost:8100'
 
-export default defineConfig({
+// In production the portal lives under /admin/ on the API's own host
+// (deploy/nginx/komyuter.com.conf), so the session cookie stays same-origin.
+export default defineConfig(({ command }) => ({
+  base: command === 'build' ? '/admin/' : '/',
   plugins: [vue(), vuetify({ autoImport: true })],
   server: {
     port: 5180,
@@ -16,4 +19,4 @@ export default defineConfig({
       '/sanctum': api,
     },
   },
-})
+}))

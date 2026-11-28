@@ -1,0 +1,9 @@
+# The scheduler's output. Laravel rotates its own logs (LOG_STACK=daily).
+/var/log/patulod-schedule.log {
+    weekly
+    rotate 4
+    compress
+    missingok
+    notifempty
+    copytruncate
+}

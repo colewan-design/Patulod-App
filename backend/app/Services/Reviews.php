@@ -8,6 +8,7 @@ use App\Models\Errand;
 use App\Models\Review;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Ratings after an errand (plan §4, step 10): the customer rates their rider
@@ -25,13 +26,15 @@ class Reviews
 
         $isCustomer = $errand->customer_id === $by->id;
         try {
-            return $errand->reviews()->create([
+            // Its own transaction: on PostgreSQL a failed insert aborts the
+            // transaction around it, so the duplicate must fail on its own.
+            return DB::transaction(fn (): Review => $errand->reviews()->create([
                 'reviewer_id' => $by->id,
                 'reviewee_id' => $isCustomer ? $errand->rider_id : $errand->customer_id,
                 'reviewer_role' => $isCustomer ? 'customer' : 'rider',
                 'rating' => $rating,
                 'comment' => filled($comment) ? $comment : null,
-            ]);
+            ]));
         } catch (UniqueConstraintViolationException) {
             throw new ErrandConflict('You already rated this errand.');
         }

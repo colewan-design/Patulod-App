@@ -1,0 +1,24 @@
+# Sends Patulod's live updates and push notifications (queued broadcasts and
+# notifications). Installed in /etc/systemd/system.
+[Unit]
+Description=Patulod Laravel queue worker
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/patulod/current/backend
+# --max-time makes it restart hourly, picking up a new release; deploys restart it too.
+ExecStart=/usr/bin/php8.4 /var/www/patulod/current/backend/artisan queue:work database --sleep=3 --tries=3 --backoff=10 --max-time=3600
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=patulod-queue
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

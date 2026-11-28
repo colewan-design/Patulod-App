@@ -27,6 +27,17 @@ php artisan queue:work                         # sends the live updates, and pus
 php artisan test
 ```
 
+### Production (komyuter.com)
+
+Patulod runs on the shared VPS behind komyuter.com, on one host split by path: the website at `/`, the admin portal at `/admin/`, the API at `/api/`, and Reverb WebSockets at `/app/`. It uses PHP 8.4 (its own FPM pool), PostgreSQL 16, the database queue, and systemd units `patulod-queue` and `patulod-reverb`, with the scheduler in `/etc/cron.d/patulod`. Everything is in `../deploy/`:
+
+- `deploy/setup-server.sh`: one-time server setup. It writes `/var/www/patulod/shared/.env` with fresh secrets from `deploy/env.production`; that server file is the real configuration from then on.
+- `deploy/deploy.sh`: run from Git Bash to ship the committed HEAD as a new release under `/var/www/patulod/releases/`, then switch `current` to it. Keeps the last five releases.
+
+Until SMTP is filled in on the server (`MAIL_*` in the shared `.env`), sign-in codes are written to `storage/logs` there, not emailed.
+
+The test suite also passes against PostgreSQL. Run it with `DB_CONNECTION=pgsql` and the `DB_*` settings of an empty database.
+
 ### Email
 
 Sign-in codes are emailed. With `MAIL_MAILER=log` (the default) they land in `storage/logs/laravel.log`, which is enough for development. To send real mail through Gmail, see the comment above `MAIL_MAILER` in `.env.example`: it needs an App Password, not the account password.
