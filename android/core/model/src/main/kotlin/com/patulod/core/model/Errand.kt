@@ -77,6 +77,8 @@ data class Place(
 )
 
 data class Rider(
+    /** The account id, for opening their profile; null where the API didn't say. */
+    val id: String? = null,
     val name: String,
     val phone: String?,
     val ratingAverage: Double?,
@@ -106,6 +108,8 @@ data class Errand(
     val dropoff: Place,
     val postedAt: LocalDateTime,
     val estimatedDoneAt: LocalDateTime? = null,
+    /** When it was finished: the rider's last step or the customer's confirmation. */
+    val completedAt: LocalDateTime? = null,
     /** The customer's optional suggestion. Riders still quote their own fee. */
     val suggestedBudget: Money? = null,
     /** The accepted offer's fee, recorded as an agreement snapshot. Null until a rider is chosen. */
@@ -124,7 +128,7 @@ data class Errand(
     val paymentMethod: String? = null,
     /** While open: when it closes if no offer has been accepted. */
     val openUntil: LocalDateTime? = null,
-    /** Why it was cancelled, and by whom: "customer" or "rider". */
+    /** Why it was cancelled, and by whom: "customer", "rider", or "patulod" (an administrator, moderating). */
     val cancelReason: String? = null,
     val cancelledBy: String? = null,
     /** Done, and this person hasn't rated the other side yet. */
@@ -133,7 +137,20 @@ data class Errand(
     val myRating: Int? = null,
     /** The conversation with the other side takes new messages. */
     val canMessage: Boolean = false,
+    /** The other side's messages this person hasn't opened yet. */
+    val unreadMessages: Int = 0,
+    /** The customer's reference photos and, for its two sides, the rider's proof. Oldest first. */
+    val photos: List<ErrandPhoto> = emptyList(),
 ) {
+    /** What the customer showed riders: the item, the shelf, the queue. */
+    val referencePhotos: List<ErrandPhoto> get() = photos.filter { it.kind == PhotoKind.Reference }
+
+    /** The rider's proof of pickup and of completion. */
+    val proofPhotos: List<ErrandPhoto> get() = photos.filter { it.kind != PhotoKind.Reference }
+
+    /** Patulod's administrators called it off, moderating. */
+    val cancelledByPatulod: Boolean get() = status == ErrandStatus.Cancelled && cancelledBy == "patulod"
+
     /** Always zero. Patulod takes no commission, booking fee or service fee. */
     val platformFee: Money get() = Money.Zero
 

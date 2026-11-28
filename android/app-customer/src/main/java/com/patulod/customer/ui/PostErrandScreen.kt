@@ -74,6 +74,13 @@ import com.patulod.core.network.NewErrand
 import com.patulod.core.network.NewStop
 import com.patulod.core.network.ServiceAreaDto
 import com.patulod.core.network.toApiTime
+import com.patulod.core.model.MAX_PHOTOS_PER_KIND
+import com.patulod.feature.photos.DraftPhotoStrip
+import com.patulod.feature.photos.Photo
+import com.patulod.feature.photos.PhotoAdd
+import com.patulod.feature.photos.PhotoSourceDialog
+import com.patulod.feature.photos.rememberPhotoTaker
+import android.net.Uri
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -86,7 +93,8 @@ private val PaymentMethods = listOf("cash" to "Cash", "gcash" to "GCash")
  * Posting an errand or a ride (plan §5.1, "Post an errand"): the category,
  * what to do, the pickup and the drop-off with a landmark and an area, when,
  * a fee suggestion, and for pabili the purchase budget and who pays for the
- * goods first. Then a review step, then post.
+ * goods first, and up to three optional reference photos (not for rides).
+ * Then a review step, then post.
  *
  * Places are searched with Mapbox as the customer types, and picking one sets
  * its map pin and area. Without a Mapbox token in the build they are typed,
@@ -100,8 +108,18 @@ fun PostErrandScreen(
     onPost: (body: NewErrand, key: String, onResult: (Result<String>) -> Unit) -> Unit,
     onPosted: (errandId: String) -> Unit,
     say: (String) -> Unit,
+    photos: List<Photo> = emptyList(),
+    preparingPhoto: Boolean = false,
+    onAddPhoto: (Uri) -> Unit = {},
+    onRemovePhoto: (index: Int) -> Unit = {},
 ) {
     val colors = PatulodTheme.colors
+    var choosingPhoto by rememberSaveable { mutableStateOf(false) }
+    val photoTaker = rememberPhotoTaker(
+        name = "reference",
+        onPicked = onAddPhoto,
+        onNoCamera = { say("There's no camera app on this phone.") },
+    )
 
     var categoryWire by rememberSaveable { mutableStateOf(initialCategory.wire) }
     val category = ErrandCategory.fromWire(categoryWire) ?: initialCategory
@@ -196,6 +214,7 @@ fun PostErrandScreen(
                         budget = budget,
                         funding = PurchaseFunding.entries[fundingIndex],
                         payment = PaymentMethods[paymentIndex].second,
+                        photoCount = if (ride) 0 else photos.size,
                     )
                 } else {
                     Text(copy.heading, style = MaterialTheme.typography.headlineMedium, color = colors.ink)
@@ -215,6 +234,25 @@ fun PostErrandScreen(
                         minLines = 2,
                         error = errors["description"],
                     )
+
+                    if (!ride) {
+                        FieldLabel("Photos")
+                        Text(
+                            text = "Optional: the item, the shelf, the queue. Riders who browse see these, so leave out faces, IDs and addresses.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.inkSecondary,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                        DraftPhotoStrip(
+                            photos = photos,
+                            onRemove = onRemovePhoto,
+                            add = if (photos.size < MAX_PHOTOS_PER_KIND) {
+                                PhotoAdd(label = "Add photo", busy = preparingPhoto, onClick = { choosingPhoto = true })
+                            } else {
+                                null
+                            },
+                        )
+                    }
 
                     if (category.isPurchase) {
                         FieldLabel("Spend up to")
@@ -315,7 +353,7 @@ fun PostErrandScreen(
                 if (reviewing) {
                     PrimaryButton(
                         text = if (busy) "Posting…" else if (ride) "Find riders" else "Post errand",
-                        enabled = !busy,
+                        enabled = !busy && !preparingPhoto,
                         onClick = ::submit,
                     )
                     TextButton(onClick = { reviewing = false }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
@@ -334,6 +372,21 @@ fun PostErrandScreen(
             }
         }
     }
+
+    if (choosingPhoto) {
+        PhotoSourceDialog(
+            title = "Add a photo",
+            onCamera = {
+                choosingPhoto = false
+                photoTaker.take()
+            },
+            onGallery = {
+                choosingPhoto = false
+                photoTaker.choose()
+            },
+            onDismiss = { choosingPhoto = false },
+        )
+    }
 }
 
 /** What the customer is about to post, and who will see what. */
@@ -349,6 +402,7 @@ private fun Review(
     budget: Money?,
     funding: PurchaseFunding,
     payment: String,
+    photoCount: Int,
 ) {
     val colors = PatulodTheme.colors
     Text("Check it over", style = MaterialTheme.typography.headlineMedium, color = colors.ink)
@@ -363,6 +417,7 @@ private fun Review(
     InfoRow("Pickup", pickup.summary(areas))
     InfoRow(ErrandCopy.dropoffLabel(category), dropoff.summary(areas))
     InfoRow("When", timing)
+    if (photoCount > 0) InfoRow("Photos", "$photoCount, seen by riders nearby")
     HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.line)
     InfoRow("Your suggestion", fee?.peso() ?: "None: riders quote")
     if (category.isPurchase && budget != null) {

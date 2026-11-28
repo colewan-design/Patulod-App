@@ -2,6 +2,7 @@ package com.patulod.customer.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.patulod.core.designsystem.Avatar
 import com.patulod.core.designsystem.ChipTone
@@ -53,7 +55,8 @@ import com.patulod.core.model.Offer
 /**
  * Comparing riders' quotes (plan §5.1): price, rating, completed count,
  * verified status and their note. Tapping a card selects it; the one filled
- * button at the bottom accepts the selected offer.
+ * button at the bottom accepts the selected offer. Each card links to the
+ * rider's profile and reviews.
  */
 @Composable
 fun OffersScreen(
@@ -61,6 +64,7 @@ fun OffersScreen(
     offers: List<Offer>,
     onBack: () -> Unit,
     onAccept: (offer: Offer, onDone: (accepted: Boolean) -> Unit) -> Unit,
+    onOpenRider: (riderId: String) -> Unit = {},
 ) {
     val colors = PatulodTheme.colors
     val ride = errand.category.isRide
@@ -133,6 +137,7 @@ fun OffersScreen(
                         ride = ride,
                         selected = offer.id == selectedId,
                         onSelect = { selectedId = offer.id },
+                        onOpenRider = offer.rider.id?.let { id -> { onOpenRider(id) } },
                     )
                 }
             }
@@ -175,7 +180,7 @@ fun OffersScreen(
 }
 
 @Composable
-private fun OfferCard(offer: Offer, ride: Boolean, selected: Boolean, onSelect: () -> Unit) {
+private fun OfferCard(offer: Offer, ride: Boolean, selected: Boolean, onSelect: () -> Unit, onOpenRider: (() -> Unit)?) {
     val colors = PatulodTheme.colors
     val rider = offer.rider
     val shape = RoundedCornerShape(Radii.tile)
@@ -222,6 +227,19 @@ private fun OfferCard(offer: Offer, ride: Boolean, selected: Boolean, onSelect: 
         offer.note?.let {
             Spacer(Modifier.height(10.dp))
             Text("“$it”", style = MaterialTheme.typography.bodyMedium, color = colors.ink)
+        }
+        if (onOpenRider != null) {
+            Text(
+                text = "See ${rider.firstName}'s profile and reviews",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.ink,
+                textDecoration = TextDecoration.Underline,
+                modifier = Modifier
+                    .padding(top = 10.dp)
+                    .clip(RoundedCornerShape(Radii.chip))
+                    .clickable(role = Role.Button, onClick = onOpenRider)
+                    .padding(vertical = 4.dp),
+            )
         }
     }
 }

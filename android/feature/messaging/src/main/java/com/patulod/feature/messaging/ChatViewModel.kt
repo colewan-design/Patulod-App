@@ -6,6 +6,7 @@ import com.patulod.core.auth.Session
 import com.patulod.core.network.ApiException
 import com.patulod.core.network.MessageDto
 import com.patulod.core.network.NewMessage
+import com.patulod.core.network.ReadUpTo
 import com.patulod.core.network.apiCall
 import com.patulod.core.network.parseApiTime
 import com.patulod.core.realtime.Live
@@ -35,6 +36,8 @@ data class ChatUiState(
  * One errand's conversation. A live "message sent" event makes it fetch
  * anything newer than the last message it has; a timer asks too, every few
  * seconds while the live connection is down and rarely while it is up.
+ * Whatever it shows counts as read, and it tells the API so the errand's
+ * unread count clears.
  */
 class ChatViewModel(private val session: Session, private val live: Live, private val errandId: Long) : ViewModel() {
 
@@ -42,6 +45,9 @@ class ChatViewModel(private val session: Session, private val live: Live, privat
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
 
     private var polling: Job? = null
+
+    /** The newest message the API has been told this person read. */
+    private var markedRead = 0L
 
     init {
         viewModelScope.launch {
@@ -87,8 +93,21 @@ class ChatViewModel(private val session: Session, private val live: Live, privat
             val after = _state.value.messages.lastOrNull()?.id
             val fresh = apiCall { session.api.messages(errandId, after) }.map { it.toChat() }
             _state.update { state -> state.copy(messages = merge(state.messages, fresh), loading = false, problem = null) }
+            markRead()
         } catch (e: ApiException) {
             _state.update { it.copy(loading = false, problem = if (it.messages.isEmpty()) e.message else null) }
+        }
+    }
+
+    /** Only while the conversation is on screen: a live event in the background isn't reading. */
+    private suspend fun markRead() {
+        val newest = _state.value.messages.lastOrNull()?.id ?: return
+        if (newest <= markedRead || polling?.isActive != true) return
+        try {
+            apiCall { session.api.markRead(errandId, ReadUpTo(newest)) }
+            markedRead = newest
+        } catch (_: ApiException) {
+            // The next read tries again.
         }
     }
 

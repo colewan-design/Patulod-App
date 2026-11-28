@@ -84,6 +84,7 @@ dependencies {
     implementation(project(":core:maps"))
     implementation(project(":core:realtime"))
     implementation(project(":feature:messaging"))
+    implementation(project(":feature:photos"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

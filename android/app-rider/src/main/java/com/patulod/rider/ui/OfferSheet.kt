@@ -32,6 +32,10 @@ import com.patulod.core.model.Errand
 import com.patulod.core.model.ErrandCopy
 import com.patulod.core.model.Money
 import com.patulod.rider.SentOffer
+import com.patulod.core.model.ErrandPhoto
+import com.patulod.feature.photos.PhotoStrip
+import com.patulod.feature.photos.PhotoViewer
+import androidx.compose.runtime.remember
 
 /** How long an errand will take. */
 private val ErrandMinutes = listOf(20, 30, 45, 60)
@@ -67,6 +71,7 @@ fun OfferSheet(
         mutableIntStateOf(choices.indexOf(existing?.minutes).takeIf { it >= 0 } ?: 1)
     }
     var note by rememberSaveable(errand.id) { mutableStateOf(existing?.note.orEmpty()) }
+    var viewing by remember { mutableStateOf<ErrandPhoto?>(null) }
     val fee = feeText.toLongOrNull()?.takeIf { it in 1..99_999 }?.let(Money::pesos)
     val from = errand.pickup.address?.let { errand.pickup.label } ?: errand.pickup.area
 
@@ -95,6 +100,15 @@ fun OfferSheet(
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.inkSecondary,
             )
+            if (errand.referencePhotos.isNotEmpty()) {
+                PhotoStrip(
+                    errandId = errand.id,
+                    photos = errand.referencePhotos,
+                    onOpen = { viewing = it },
+                    size = 72.dp,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
 
             Spacer(Modifier.height(18.dp))
             Text("Your $feeWord", style = MaterialTheme.typography.titleSmall, color = colors.ink)
@@ -177,5 +191,9 @@ fun OfferSheet(
                     .padding(top = 10.dp),
             )
         }
+    }
+
+    viewing?.let { photo ->
+        PhotoViewer(errandId = errand.id, photo = photo, title = "The customer's photo", onDismiss = { viewing = null })
     }
 }

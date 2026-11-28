@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +37,8 @@ import com.patulod.core.auth.SignInScreen
 import com.patulod.core.model.ErrandCopy
 import com.patulod.core.model.ErrandStatus
 import com.patulod.feature.messaging.ErrandChat
+import com.patulod.feature.photos.ErrandPhotoLoader
+import com.patulod.feature.photos.LocalErrandPhotoLoader
 import com.patulod.core.network.UserDto
 import com.patulod.core.realtime.Live
 import com.patulod.core.realtime.PatulodPush
@@ -42,6 +46,7 @@ import com.patulod.rider.application.RiderApplicationFlow
 import com.patulod.rider.ui.ActiveErrandScreen
 import com.patulod.rider.ui.MyOffersScreen
 import com.patulod.rider.ui.OfferSheet
+import com.patulod.rider.ui.RecentErrandsScreen
 import com.patulod.rider.ui.RiderHomeScreen
 import kotlinx.coroutines.launch
 
@@ -49,7 +54,10 @@ private object Routes {
     const val HOME = "home"
     const val ACTIVE = "active"
     const val OFFERS = "offers"
-    const val CHAT = "chat"
+    const val RECENT = "recent"
+    const val CHAT = "chat/{id}"
+
+    fun chat(errandId: String) = "chat/$errandId"
 }
 
 /**
@@ -98,6 +106,8 @@ private fun RiderHome(
     var sending by remember { mutableStateOf(false) }
     var stepping by remember { mutableStateOf(false) }
     var accountOpen by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val photoLoader = remember(session) { ErrandPhotoLoader(session) }
 
     val say: (String) -> Unit = { message ->
         scope.launch {
@@ -118,128 +128,146 @@ private fun RiderHome(
     }
     PushSetup(session, app = "rider", userId = user.id)
 
-    Box(Modifier.fillMaxSize()) {
-        NavHost(navController = nav, startDestination = Routes.HOME) {
-            composable(Routes.HOME) {
-                RiderHomeScreen(
-                    state = state.copy(riderName = user.name ?: state.riderName),
-                    onOpenMenu = { accountOpen = true },
-                    onOpenActive = { nav.navigate(Routes.ACTIVE) },
-                    onSetAvailable = viewModel::setAvailable,
-                    onMakeOffer = { offerFor = it.id },
-                    onOpenOffers = {
-                        viewModel.loadMyOffers()
-                        nav.navigate(Routes.OFFERS)
-                    },
-                    onFilter = viewModel::setFilter,
-                    onOpenMessages = {
-                        if (state.active?.customerName != null) {
-                            nav.navigate(Routes.CHAT)
-                        } else {
-                            say("Messages open once a customer chooses your offer.")
-                        }
-                    },
-                )
-            }
-            composable(Routes.ACTIVE) {
-                val active = state.active
-                if (active == null) {
-                    LaunchedEffect(Unit) { nav.popBackStack() }
-                } else {
-                    ActiveErrandScreen(
-                        errand = active,
-                        onBack = {
-                            viewModel.clearFinished()
-                            nav.popBackStack()
+    CompositionLocalProvider(LocalErrandPhotoLoader provides photoLoader) {
+        Box(Modifier.fillMaxSize()) {
+            NavHost(navController = nav, startDestination = Routes.HOME) {
+                composable(Routes.HOME) {
+                    RiderHomeScreen(
+                        state = state.copy(riderName = user.name ?: state.riderName),
+                        onOpenMenu = { accountOpen = true },
+                        onOpenActive = { nav.navigate(Routes.ACTIVE) },
+                        onSetAvailable = viewModel::setAvailable,
+                        onMakeOffer = { offerFor = it.id },
+                        onOpenOffers = {
+                            viewModel.loadMyOffers()
+                            nav.navigate(Routes.OFFERS)
                         },
-                        onAdvance = {
-                            val finishing = active.status.next == ErrandStatus.Completed
-                            stepping = true
-                            viewModel.advanceActive { moved ->
-                                stepping = false
-                                if (moved && finishing) {
-                                    val noun = if (active.category.isRide) "Ride" else "Errand"
-                                    active.agreedFee?.let { say("$noun done. The whole ${it.peso()} is yours.") }
+                        onFilter = viewModel::setFilter,
+                        onOpenMessages = {
+                            viewModel.loadRecent()
+                            nav.navigate(Routes.RECENT)
+                        },
+                    )
+                }
+                composable(Routes.ACTIVE) {
+                    val active = state.active
+                    if (active == null) {
+                        LaunchedEffect(Unit) { nav.popBackStack() }
+                    } else {
+                        ActiveErrandScreen(
+                            errand = active,
+                            onBack = {
+                                viewModel.clearFinished()
+                                nav.popBackStack()
+                            },
+                            onAdvance = {
+                                val finishing = active.status.next == ErrandStatus.Completed
+                                stepping = true
+                                viewModel.advanceActive { moved ->
+                                    stepping = false
+                                    if (moved && finishing) {
+                                        val noun = if (active.category.isRide) "Ride" else "Errand"
+                                        active.agreedFee?.let { say("$noun done. The whole ${it.peso()} is yours.") }
+                                    }
                                 }
-                            }
-                        },
-                        onCancel = { reason ->
-                            viewModel.cancelActive(reason) { done -> if (done) say("Cancelled. The customer can post it again.") }
-                        },
-                        onMessage = { nav.navigate(Routes.CHAT) },
-                        onRate = { stars, comment, onDone ->
-                            viewModel.reviewActive(stars, comment) { done ->
-                                onDone(done)
-                                if (done) say("Thanks for rating ${active.customerName ?: "the customer"}.")
-                            }
-                        },
-                        say = say,
-                        stepping = stepping,
-                    )
+                            },
+                            onCancel = { reason ->
+                                viewModel.cancelActive(reason) { done -> if (done) say("Cancelled. The customer can post it again.") }
+                            },
+                            onMessage = { nav.navigate(Routes.chat(active.id)) },
+                            onRate = { stars, comment, onDone ->
+                                viewModel.reviewActive(stars, comment) { done ->
+                                    onDone(done)
+                                    if (done) say("Thanks for rating ${active.customerName ?: "the customer"}.")
+                                }
+                            },
+                            say = say,
+                            stepping = stepping,
+                            now = state.now,
+                            onAddProof = { uri -> viewModel.addProof(context, uri) },
+                            uploadingProof = state.uploadingProof,
+                        )
+                    }
                 }
-            }
-            composable(Routes.CHAT) {
-                val active = state.active
-                val customer = active?.customerName
-                if (active == null || customer == null) {
-                    LaunchedEffect(Unit) { nav.popBackStack() }
-                } else {
-                    ErrandChat(
-                        session = session,
-                        live = live,
-                        errandId = active.id,
-                        otherName = customer,
-                        errandTitle = ErrandCopy.title(active),
-                        canMessage = active.canMessage,
+                composable(Routes.RECENT) {
+                    RecentErrandsScreen(
+                        errands = state.recent,
+                        loading = !state.recentLoaded,
                         onBack = { nav.popBackStack() },
+                        onOpenChat = { nav.navigate(Routes.chat(it)) },
+                    )
+                }
+                composable(Routes.CHAT) { entry ->
+                    val errand = state.findCarried(entry.arguments?.getString("id"))
+                    val customer = errand?.customerName
+                    if (errand == null || customer == null) {
+                        LaunchedEffect(Unit) { nav.popBackStack() }
+                    } else {
+                        // Open counts as read here at once; on leaving, re-read the counts the chat left on the server.
+                        DisposableEffect(errand.id) {
+                            viewModel.clearUnread(errand.id)
+                            onDispose {
+                                viewModel.clearUnread(errand.id)
+                                viewModel.refreshNow()
+                            }
+                        }
+                        ErrandChat(
+                            session = session,
+                            live = live,
+                            errandId = errand.id,
+                            otherName = customer.substringBefore(' '),
+                            errandTitle = ErrandCopy.title(errand),
+                            canMessage = errand.canMessage,
+                            onBack = { nav.popBackStack() },
+                        )
+                    }
+                }
+                composable(Routes.OFFERS) {
+                    MyOffersScreen(
+                        offers = state.myOffers,
+                        onBack = { nav.popBackStack() },
+                        onWithdraw = { id -> viewModel.withdrawOffer(id) { done -> if (done) say("Offer withdrawn.") } },
                     )
                 }
             }
-            composable(Routes.OFFERS) {
-                MyOffersScreen(
-                    offers = state.myOffers,
-                    onBack = { nav.popBackStack() },
-                    onWithdraw = { id -> viewModel.withdrawOffer(id) { done -> if (done) say("Offer withdrawn.") } },
+
+            state.findOpen(offerFor)?.let { errand ->
+                OfferSheet(
+                    errand = errand,
+                    existing = state.offers[errand.id]?.takeIf { it.isPending },
+                    onDismiss = { offerFor = null },
+                    onSend = { fee, minutes, note ->
+                        sending = true
+                        viewModel.sendOffer(errand.id, fee, minutes, note) { sent ->
+                            sending = false
+                            if (sent) {
+                                offerFor = null
+                                say(if (errand.category.isRide) "Offer sent. The passenger can accept it now." else "Offer sent. The customer can accept it now.")
+                            }
+                        }
+                    },
+                    onWithdraw = {
+                        sending = true
+                        viewModel.withdrawOffer(errand.id) { done ->
+                            sending = false
+                            if (done) {
+                                offerFor = null
+                                say("Offer withdrawn.")
+                            }
+                        }
+                    },
+                    sending = sending,
                 )
             }
-        }
 
-        state.findOpen(offerFor)?.let { errand ->
-            OfferSheet(
-                errand = errand,
-                existing = state.offers[errand.id]?.takeIf { it.isPending },
-                onDismiss = { offerFor = null },
-                onSend = { fee, minutes, note ->
-                    sending = true
-                    viewModel.sendOffer(errand.id, fee, minutes, note) { sent ->
-                        sending = false
-                        if (sent) {
-                            offerFor = null
-                            say(if (errand.category.isRide) "Offer sent. The passenger can accept it now." else "Offer sent. The customer can accept it now.")
-                        }
-                    }
-                },
-                onWithdraw = {
-                    sending = true
-                    viewModel.withdrawOffer(errand.id) { done ->
-                        sending = false
-                        if (done) {
-                            offerFor = null
-                            say("Offer withdrawn.")
-                        }
-                    }
-                },
-                sending = sending,
+            SnackbarHost(
+                hostState = snackbar,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(16.dp),
             )
         }
-
-        SnackbarHost(
-            hostState = snackbar,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(16.dp),
-        )
     }
 
     if (accountOpen) {

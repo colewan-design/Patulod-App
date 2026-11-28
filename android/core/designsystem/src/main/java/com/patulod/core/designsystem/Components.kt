@@ -96,7 +96,11 @@ enum class CircleButtonStyle {
     Lime,
 }
 
-/** A round icon button, 44 dp, inside a 48 dp touch target. */
+/**
+ * A round icon button, 44 dp, inside a 48 dp touch target. [badge] puts a
+ * small dot on its shoulder: something new behind it, such as unread messages.
+ * Say so in [description] too, for people who can't see the dot.
+ */
 @Composable
 fun CircleIconButton(
     icon: ImageVector,
@@ -105,6 +109,7 @@ fun CircleIconButton(
     modifier: Modifier = Modifier,
     style: CircleButtonStyle = CircleButtonStyle.OnFrame,
     size: Dp = 44.dp,
+    badge: Boolean = false,
 ) {
     val colors = PatulodTheme.colors
     val (container, content, border) = when (style) {
@@ -112,17 +117,32 @@ fun CircleIconButton(
         CircleButtonStyle.Paper -> Triple(White, Black, Color.Transparent)
         CircleButtonStyle.Lime -> Triple(colors.lime, colors.onLime, Color.Transparent)
     }
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(container)
-            .border(1.dp, border, CircleShape)
-            .clickable(role = Role.Button, onClickLabel = description, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = description, tint = content, modifier = Modifier.size(size * 0.48f))
+    Box(modifier = modifier.size(size)) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(container)
+                .border(1.dp, border, CircleShape)
+                .clickable(role = Role.Button, onClickLabel = description, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = description, tint = content, modifier = Modifier.size(size * 0.48f))
+        }
+        if (badge) BadgeDot(Modifier.align(Alignment.TopEnd))
     }
+}
+
+/** The "something new" dot: lime, ringed in black so it reads on the frame, on lime and on white. */
+@Composable
+fun BadgeDot(modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(12.dp)
+            .clip(CircleShape)
+            .background(PatulodTheme.colors.lime)
+            .border(2.dp, Black, CircleShape),
+    )
 }
 
 /**
@@ -287,13 +307,14 @@ fun StatusChip(text: String, tone: ChipTone, modifier: Modifier = Modifier) {
     )
 }
 
-/** A square-ish shortcut on mist: an icon over a word. Used three to a row. */
+/** A square-ish shortcut on mist: an icon over a word. Used three to a row. [badge] dots the icon. */
 @Composable
 fun ActionTile(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    badge: Boolean = false,
 ) {
     val colors = PatulodTheme.colors
     Column(
@@ -304,7 +325,10 @@ fun ActionTile(
             .padding(vertical = 18.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, tint = colors.ink, modifier = Modifier.size(34.dp))
+        Box {
+            Icon(icon, contentDescription = null, tint = colors.ink, modifier = Modifier.size(34.dp))
+            if (badge) BadgeDot(Modifier.align(Alignment.TopEnd))
+        }
         Spacer(Modifier.height(10.dp))
         Text(
             text = label,

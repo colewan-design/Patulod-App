@@ -3,13 +3,17 @@ package com.patulod.core.network
 import com.patulod.core.model.Errand
 import com.patulod.core.model.ErrandCategory
 import com.patulod.core.model.ErrandCopy
+import com.patulod.core.model.ErrandPhoto
 import com.patulod.core.model.ErrandStatus
 import com.patulod.core.model.GeoPoint
 import com.patulod.core.model.Money
 import com.patulod.core.model.Offer
+import com.patulod.core.model.PhotoKind
 import com.patulod.core.model.Place
 import com.patulod.core.model.PurchaseFunding
 import com.patulod.core.model.Rider
+import com.patulod.core.model.RiderProfile
+import com.patulod.core.model.RiderReview
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -40,6 +44,7 @@ fun ErrandDto.toErrand(): Errand {
         dropoff = dropoff.toPlace(fallbackLabel = ErrandCopy.dropoffLabel(category)),
         postedAt = parseApiTime(postedAt) ?: LocalDateTime.now(),
         estimatedDoneAt = parseApiTime(estimatedDoneAt),
+        completedAt = parseApiTime(completedAt),
         suggestedBudget = suggestedFee?.let { Money(it) },
         agreedFee = agreedFee?.let { Money(it) },
         purchaseBudget = purchaseBudget?.let { Money(it) },
@@ -55,7 +60,14 @@ fun ErrandDto.toErrand(): Errand {
         canReview = canReview,
         myRating = myReview?.rating,
         canMessage = canMessage,
+        unreadMessages = unreadMessages,
+        photos = photos.mapNotNull { it.toPhoto() },
     )
+}
+
+/** Null for a kind this build doesn't know, so a newer API can't break the screen. */
+fun PhotoDto.toPhoto(): ErrandPhoto? = PhotoKind.fromWire(kind)?.let {
+    ErrandPhoto(id = id.toString(), kind = it, addedAt = parseApiTime(addedAt) ?: LocalDateTime.now())
 }
 
 /** A withheld stop keeps its area and gets a generic label: "Pickup", "Drop-off". */
@@ -68,6 +80,7 @@ fun StopDto.toPlace(fallbackLabel: String): Place = Place(
 )
 
 fun PublicRiderDto.toRider(): Rider = Rider(
+    id = id.toString(),
     name = name,
     phone = mobile,
     ratingAverage = ratingAverage,
@@ -77,10 +90,33 @@ fun PublicRiderDto.toRider(): Rider = Rider(
     vehicle = vehicle,
 )
 
+fun RiderProfileDto.toProfile(): RiderProfile = RiderProfile(
+    rider = Rider(
+        id = id.toString(),
+        name = name,
+        phone = null,
+        ratingAverage = ratingAverage,
+        ratingCount = ratingCount,
+        completedErrands = completedErrands,
+        verified = verified,
+        vehicle = vehicle,
+    ),
+    ridingSince = parseApiTime(ridingSince),
+    breakdown = (1..5).associateWith { stars -> ratingBreakdown[stars.toString()] ?: 0 },
+    reviews = reviews.map { review ->
+        RiderReview(
+            rating = review.rating,
+            comment = review.comment,
+            category = ErrandCategory.fromWire(review.category),
+            at = parseApiTime(review.at) ?: LocalDateTime.now(),
+        )
+    },
+)
+
 fun OfferDto.toOffer(): Offer = Offer(
     id = id.toString(),
     errandId = errandId.toString(),
-    rider = rider?.toRider() ?: Rider("Rider", null, null, 0, 0, verified = false),
+    rider = rider?.toRider() ?: Rider(name = "Rider", phone = null, ratingAverage = null, ratingCount = 0, completedErrands = 0, verified = false),
     fee = Money(fee),
     minutes = minutes,
     note = note,

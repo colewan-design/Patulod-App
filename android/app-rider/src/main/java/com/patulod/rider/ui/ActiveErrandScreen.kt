@@ -47,11 +47,22 @@ import com.patulod.core.model.Errand
 import com.patulod.core.model.ErrandCopy
 import com.patulod.core.model.ErrandStatus
 import com.patulod.core.model.mapsQuery
+import com.patulod.core.model.ErrandPhoto
+import com.patulod.core.model.PhotoKind
+import com.patulod.core.model.proofKindNow
+import com.patulod.feature.photos.PhotoAdd
+import com.patulod.feature.photos.PhotoStrip
+import com.patulod.feature.photos.PhotoViewer
+import com.patulod.feature.photos.rememberPhotoTaker
+import android.net.Uri
+import java.time.LocalDateTime
 
 /**
  * The errand a rider is carrying: where to go next, what it pays, who it is
  * for, and the one slide that moves it on. "Navigate" hands the trip to the
- * maps app the rider already uses (plan §5.2).
+ * maps app the rider already uses (plan §5.2). Optional proof photos, from
+ * the camera only: of the goods or receipt at pickup, of the hand-over at the
+ * drop-off (plan §4, step 7).
  */
 @Composable
 fun ActiveErrandScreen(
@@ -63,9 +74,18 @@ fun ActiveErrandScreen(
     onRate: (rating: Int, comment: String, onDone: (Boolean) -> Unit) -> Unit,
     say: (String) -> Unit,
     stepping: Boolean = false,
+    now: LocalDateTime = LocalDateTime.now(),
+    onAddProof: (Uri) -> Unit = {},
+    uploadingProof: Boolean = false,
 ) {
     val colors = PatulodTheme.colors
     var cancelling by rememberSaveable { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf<ErrandPhoto?>(null) }
+    val camera = rememberPhotoTaker(
+        name = "proof",
+        onPicked = onAddProof,
+        onNoCamera = { say("There's no camera app on this phone.") },
+    )
     var rating by rememberSaveable { mutableStateOf(false) }
     var sendingRating by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -80,10 +100,12 @@ fun ActiveErrandScreen(
                 start = { CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
                 end = {
                     if (customerFirst != null) {
+                        val unread = errand.unreadMessages
                         CircleIconButton(
                             icon = Icons.Outlined.ChatBubbleOutline,
-                            description = "Message $customerFirst",
+                            description = if (unread > 0) "Message $customerFirst, $unread unread" else "Message $customerFirst",
                             onClick = onMessage,
+                            badge = unread > 0,
                         )
                     }
                 },
@@ -191,10 +213,59 @@ fun ActiveErrandScreen(
             modifier = Modifier.padding(top = 4.dp),
         )
         if (errand.status == ErrandStatus.Cancelled) {
-            InfoRow("Cancelled by", if (errand.cancelledBy == "rider") "You" else customerFirst ?: "The customer")
+            InfoRow(
+                "Cancelled by",
+                when (errand.cancelledBy) {
+                    "rider" -> "You"
+                    "patulod" -> "Patulod"
+                    else -> customerFirst ?: "The customer"
+                },
+            )
             errand.cancelReason?.let { InfoRow("Reason", it) }
         }
+
+        if (errand.referencePhotos.isNotEmpty()) {
+            SectionLabel("${customerFirst ?: "The customer"}'s photos")
+            PhotoStrip(
+                errandId = errand.id,
+                photos = errand.referencePhotos,
+                onOpen = { viewing = it },
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        val proofKind = errand.proofKindNow(now)
+        if (errand.proofPhotos.isNotEmpty() || proofKind != null) {
+            SectionLabel("Your photos")
+            Text(
+                text = "Optional: the goods or the receipt at pickup, the hand-over at the drop-off. " +
+                    "Only ${customerFirst ?: "the customer"} sees them. Leave people's faces out.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkSecondary,
+            )
+            PhotoStrip(
+                errandId = errand.id,
+                photos = errand.proofPhotos,
+                onOpen = { viewing = it },
+                add = proofKind?.let { kind ->
+                    PhotoAdd(
+                        label = if (kind == PhotoKind.Pickup) "Pickup photo" else "Completion photo",
+                        busy = uploadingProof,
+                        onClick = camera::take,
+                    )
+                },
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
         Spacer(Modifier.height(8.dp))
+    }
+
+    viewing?.let { photo ->
+        PhotoViewer(
+            errandId = errand.id,
+            photo = photo,
+            title = if (photo.kind == PhotoKind.Reference) "${customerFirst ?: "Customer"}'s photo" else photo.kind.label,
+            onDismiss = { viewing = null },
+        )
     }
 
     if (rating) {
@@ -217,7 +288,8 @@ fun ActiveErrandScreen(
     if (cancelling) {
         ReasonDialog(
             title = "Cancel this $noun?",
-            message = "${customerFirst ?: "The customer"} will see your reason. Cancel only if you can't do it: they are counting on you.",
+            message = "${customerFirst ?: "The customer"} will see your reason. Cancel only if you can't do it: they are counting on you. " +
+                "Cancelling often puts your account up for review.",
             reasons = listOf("My motorcycle broke down", "I can't reach the pickup in time", "The details don't match what was posted"),
             confirmLabel = "Cancel $noun",
             onConfirm = { reason ->
@@ -227,6 +299,16 @@ fun ActiveErrandScreen(
             onDismiss = { cancelling = false },
         )
     }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = PatulodTheme.colors.ink,
+        modifier = Modifier.padding(top = 14.dp),
+    )
 }
 
 /**

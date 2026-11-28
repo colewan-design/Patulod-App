@@ -77,6 +77,8 @@ import com.patulod.core.designsystem.StatusChip
 import com.patulod.core.network.RiderApplicationDto
 import com.patulod.core.network.RiderStatus
 import com.patulod.core.network.UserDto
+import com.patulod.feature.photos.Photo
+import com.patulod.feature.photos.Photos
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,12 +40,15 @@ import com.patulod.core.network.UserDto
 import com.patulod.core.realtime.Live
 import com.patulod.core.realtime.PatulodPush
 import com.patulod.feature.messaging.ErrandChat
+import com.patulod.feature.photos.ErrandPhotoLoader
+import com.patulod.feature.photos.LocalErrandPhotoLoader
 import com.patulod.customer.ui.EnsureAreas
 import com.patulod.customer.ui.HomeScreen
 import com.patulod.customer.ui.MyErrandsScreen
 import com.patulod.customer.ui.OffersScreen
 import com.patulod.customer.ui.OnboardingScreen
 import com.patulod.customer.ui.PostErrandScreen
+import com.patulod.customer.ui.RiderProfileScreen
 import com.patulod.customer.ui.TrackErrandScreen
 import kotlinx.coroutines.launch
 
@@ -55,12 +59,14 @@ private object Routes {
     const val ERRAND = "errand/{id}"
     const val OFFERS = "errand/{id}/offers"
     const val CHAT = "errand/{id}/chat"
+    const val RIDER = "rider/{id}"
 
     fun post(category: ErrandCategory) = "post/${category.wire}"
     fun chat(id: String) = "errand/$id/chat"
     fun errands(history: Boolean) = "errands/${if (history) "history" else "going"}"
     fun errand(id: String) = "errand/$id"
     fun offers(id: String) = "errand/$id/offers"
+    fun rider(id: String) = "rider/$id"
 }
 
 /**
@@ -108,6 +114,8 @@ private fun SignedIn(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var accountOpen by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val photoLoader = remember(session) { ErrandPhotoLoader(session) }
 
     // One place for every short message: failures, confirmations, features not built yet.
     val say: (String) -> Unit = { message ->
@@ -129,124 +137,157 @@ private fun SignedIn(
     }
     PushSetup(session, app = "customer", userId = user.id)
 
-    Box(Modifier.fillMaxSize()) {
-        NavHost(navController = nav, startDestination = Routes.HOME) {
-            composable(Routes.HOME) {
-                HomeScreen(
-                    state = state.copy(customerName = user.name ?: state.customerName),
-                    onOpenMenu = { accountOpen = true },
-                    onOpenErrand = { nav.navigate(Routes.errand(it)) },
-                    onBookRide = { nav.navigate(Routes.post(ErrandCategory.Ride)) },
-                    onPost = { nav.navigate(Routes.post(it)) },
-                    onOpenErrands = { history -> nav.navigate(Routes.errands(history)) },
-                )
-            }
-            composable(Routes.POST) { entry ->
-                val category = ErrandCategory.fromWire(entry.arguments?.getString("category"))
-                    ?.takeIf { !it.isRide || state.ridesEnabled }
-                if (category == null) {
-                    LaunchedEffect(Unit) { nav.popBackStack() }
-                } else {
-                    EnsureAreas(state.areas, viewModel::ensureAreas)
-                    PostErrandScreen(
-                        initialCategory = category,
-                        areas = state.areas,
-                        onBack = { nav.popBackStack() },
-                        onPost = viewModel::post,
-                        onPosted = { id ->
-                            nav.navigate(Routes.errand(id)) { popUpTo(Routes.HOME) }
-                            say(if (category.isRide) "Ride requested. Riders nearby can offer now." else "Errand posted. Riders nearby can offer now.")
+    CompositionLocalProvider(LocalErrandPhotoLoader provides photoLoader) {
+        Box(Modifier.fillMaxSize()) {
+            NavHost(navController = nav, startDestination = Routes.HOME) {
+                composable(Routes.HOME) {
+                    HomeScreen(
+                        state = state.copy(customerName = user.name ?: state.customerName),
+                        onOpenMenu = { accountOpen = true },
+                        onOpenErrand = { nav.navigate(Routes.errand(it)) },
+                        onBookRide = { nav.navigate(Routes.post(ErrandCategory.Ride)) },
+                        onPost = {
+                            viewModel.clearDraftPhotos()
+                            nav.navigate(Routes.post(it))
                         },
-                        say = say,
+                        onOpenErrands = { history -> nav.navigate(Routes.errands(history)) },
                     )
                 }
-            }
-            composable(Routes.ERRANDS) { entry ->
-                MyErrandsScreen(
-                    state = state,
-                    startOnHistory = entry.arguments?.getString("tab") == "history",
-                    onBack = { nav.popBackStack() },
-                    onOpenErrand = { nav.navigate(Routes.errand(it)) },
-                )
-            }
-            composable(Routes.ERRAND) { entry ->
-                val errand = state.find(entry.arguments?.getString("id"))
-                if (errand == null) {
-                    if (!state.loading) LaunchedEffect(Unit) { nav.popBackStack() }
-                } else {
-                    TrackErrandScreen(
-                        errand = errand,
-                        now = state.now,
-                        onBack = { nav.popBackStack() },
-                        onCompareOffers = { nav.navigate(Routes.offers(errand.id)) },
-                        onConfirmDone = { viewModel.confirmDone(errand.id) },
-                        onCancel = { reason ->
-                            viewModel.cancel(errand.id, reason) { done ->
-                                if (done) say("${if (errand.category.isRide) "Ride" else "Errand"} cancelled.")
-                            }
-                        },
-                        onMessage = { nav.navigate(Routes.chat(errand.id)) },
-                        onRate = { stars, comment, onDone ->
-                            viewModel.review(errand.id, stars, comment) { done ->
-                                onDone(done)
-                                if (done) say("Thanks for rating ${errand.rider?.firstName ?: "your rider"}.")
-                            }
-                        },
-                        say = say,
-                    )
-                }
-            }
-            composable(Routes.CHAT) { entry ->
-                val errand = state.find(entry.arguments?.getString("id"))
-                val rider = errand?.rider
-                if (errand == null || rider == null) {
-                    if (!state.loading) LaunchedEffect(Unit) { nav.popBackStack() }
-                } else {
-                    ErrandChat(
-                        session = session,
-                        live = live,
-                        errandId = errand.id,
-                        otherName = rider.firstName,
-                        errandTitle = ErrandCopy.title(errand),
-                        canMessage = errand.canMessage,
-                        onBack = { nav.popBackStack() },
-                    )
-                }
-            }
-            composable(Routes.OFFERS) { entry ->
-                val errand = state.find(entry.arguments?.getString("id"))
-                if (errand == null) {
-                    if (!state.loading) LaunchedEffect(Unit) { nav.popBackStack() }
-                } else {
-                    DisposableEffect(errand.id) {
-                        viewModel.watchOffers(errand.id)
-                        onDispose { viewModel.watchOffers(null) }
+                composable(Routes.POST) { entry ->
+                    val category = ErrandCategory.fromWire(entry.arguments?.getString("category"))
+                        ?.takeIf { !it.isRide || state.ridesEnabled }
+                    if (category == null) {
+                        LaunchedEffect(Unit) { nav.popBackStack() }
+                    } else {
+                        EnsureAreas(state.areas, viewModel::ensureAreas)
+                        PostErrandScreen(
+                            initialCategory = category,
+                            areas = state.areas,
+                            onBack = {
+                                viewModel.clearDraftPhotos()
+                                nav.popBackStack()
+                            },
+                            onPost = viewModel::post,
+                            onPosted = { id ->
+                                nav.navigate(Routes.errand(id)) { popUpTo(Routes.HOME) }
+                                say(if (category.isRide) "Ride requested. Riders nearby can offer now." else "Errand posted. Riders nearby can offer now.")
+                            },
+                            say = say,
+                            photos = state.draftPhotos,
+                            preparingPhoto = state.preparingPhoto,
+                            onAddPhoto = { uri -> viewModel.addDraftPhoto(context, uri) },
+                            onRemovePhoto = viewModel::removeDraftPhoto,
+                        )
                     }
-                    OffersScreen(
-                        errand = errand,
-                        offers = state.offersFor(errand.id),
+                }
+                composable(Routes.ERRANDS) { entry ->
+                    MyErrandsScreen(
+                        state = state,
+                        startOnHistory = entry.arguments?.getString("tab") == "history",
                         onBack = { nav.popBackStack() },
-                        onAccept = { offer, onDone ->
-                            viewModel.acceptOffer(errand.id, offer) { accepted ->
-                                onDone(accepted)
-                                if (accepted) {
-                                    nav.popBackStack()
-                                    say("${offer.rider.firstName} is taking your ${if (errand.category.isRide) "ride" else "errand"}.")
-                                }
-                            }
-                        },
+                        onOpenErrand = { nav.navigate(Routes.errand(it)) },
                     )
                 }
+                composable(Routes.ERRAND) { entry ->
+                    val errand = state.find(entry.arguments?.getString("id"))
+                    if (errand == null) {
+                        if (!state.loading) LaunchedEffect(Unit) { nav.popBackStack() }
+                    } else {
+                        TrackErrandScreen(
+                            errand = errand,
+                            now = state.now,
+                            onBack = { nav.popBackStack() },
+                            onCompareOffers = { nav.navigate(Routes.offers(errand.id)) },
+                            onConfirmDone = { viewModel.confirmDone(errand.id) },
+                            onCancel = { reason ->
+                                viewModel.cancel(errand.id, reason) { done ->
+                                    if (done) say("${if (errand.category.isRide) "Ride" else "Errand"} cancelled.")
+                                }
+                            },
+                            onMessage = { nav.navigate(Routes.chat(errand.id)) },
+                            onRate = { stars, comment, onDone ->
+                                viewModel.review(errand.id, stars, comment) { done ->
+                                    onDone(done)
+                                    if (done) say("Thanks for rating ${errand.rider?.firstName ?: "your rider"}.")
+                                }
+                            },
+                            say = say,
+                            onAddPhoto = { uri -> viewModel.addReferencePhoto(context, errand.id, uri) },
+                            onRemovePhoto = { photoId -> viewModel.removePhoto(errand.id, photoId) { done -> if (done) say("Photo removed.") } },
+                            uploadingPhoto = state.uploadingTo == errand.id,
+                        )
+                    }
+                }
+                composable(Routes.CHAT) { entry ->
+                    val errand = state.find(entry.arguments?.getString("id"))
+                    val rider = errand?.rider
+                    if (errand == null || rider == null) {
+                        if (!state.loading) LaunchedEffect(Unit) { nav.popBackStack() }
+                    } else {
+                        // Open counts as read here at once; on leaving, re-read the count the chat left on the server.
+                        DisposableEffect(errand.id) {
+                            viewModel.clearUnread(errand.id)
+                            onDispose {
+                                viewModel.clearUnread(errand.id)
+                                viewModel.refreshNow()
+                            }
+                        }
+                        ErrandChat(
+                            session = session,
+                            live = live,
+                            errandId = errand.id,
+                            otherName = rider.firstName,
+                            errandTitle = ErrandCopy.title(errand),
+                            canMessage = errand.canMessage,
+                            onBack = { nav.popBackStack() },
+                        )
+                    }
+                }
+                composable(Routes.OFFERS) { entry ->
+                    val errand = state.find(entry.arguments?.getString("id"))
+                    if (errand == null) {
+                        if (!state.loading) LaunchedEffect(Unit) { nav.popBackStack() }
+                    } else {
+                        DisposableEffect(errand.id) {
+                            viewModel.watchOffers(errand.id)
+                            onDispose { viewModel.watchOffers(null) }
+                        }
+                        OffersScreen(
+                            errand = errand,
+                            offers = state.offersFor(errand.id),
+                            onBack = { nav.popBackStack() },
+                            onAccept = { offer, onDone ->
+                                viewModel.acceptOffer(errand.id, offer) { accepted ->
+                                    onDone(accepted)
+                                    if (accepted) {
+                                        nav.popBackStack()
+                                        say("${offer.rider.firstName} is taking your ${if (errand.category.isRide) "ride" else "errand"}.")
+                                    }
+                                }
+                            },
+                            onOpenRider = { nav.navigate(Routes.rider(it)) },
+                        )
+                    }
+                }
+                composable(Routes.RIDER) { entry ->
+                    val riderId = entry.arguments?.getString("id")
+                    if (riderId == null) {
+                        LaunchedEffect(Unit) { nav.popBackStack() }
+                    } else {
+                        LaunchedEffect(riderId) { viewModel.loadRiderProfile(riderId) }
+                        RiderProfileScreen(profile = state.riderProfiles[riderId], onBack = { nav.popBackStack() })
+                    }
+                }
             }
-        }
 
-        SnackbarHost(
-            hostState = snackbar,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(16.dp),
-        )
+            SnackbarHost(
+                hostState = snackbar,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(16.dp),
+            )
+        }
     }
 
     if (accountOpen) {

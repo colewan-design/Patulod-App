@@ -12,6 +12,7 @@ Two apps in one Gradle build (`stack.md` §7):
 | `:core:maps` | `RouteMap`: Mapbox streets with the road route between an errand's stops, for the tracking screens. `PlaceSearch`: Mapbox place and address suggestions for the post-errand form |
 | `:core:model` | Errands, statuses, money, status wording, sample data. Plain Kotlin with JVM unit tests |
 | `:feature:messaging` | The conversation between an errand's customer and its rider, shared by both apps |
+| `:feature:photos` | Photos on errands: camera and gallery capture (its `FileProvider` is declared here for both apps), shrinking to 1920 px JPEG, upload, and showing an errand's photos, fetched with the person's token |
 | `:core:realtime` | `Live`: the Reverb connection while an app is open. `PatulodPush`: Firebase Cloud Messaging, dormant until an app has its `google-services.json` |
 
 **Phase 1** is real and runs against the Laravel API (`../backend`):
@@ -25,7 +26,12 @@ Two apps in one Gradle build (`stack.md` §7):
 - customers post errands (every category, and rides where they're on), compare offers, accept one, follow it, confirm it's done or cancel it with a reason
 - riders browse open errands by category, send, change or withdraw offers, see "My offers", and take the active errand through its steps
 
-From **Phase 3** so far: both sides rate each other after an errand (riders' averages show on their offers), and the customer and rider message each other from the tracking screens. The rider's Messages tile opens the active errand's conversation.
+From **Phase 3**:
+
+- both sides rate each other after an errand; riders' averages show on their offers, and an offer card opens the rider's profile with their star breakdown and recent reviews
+- the customer and rider message each other from the tracking screens, with a dot on the chat button for unread messages. The rider's Messages tile lists the errands they carried, so a finished errand's conversation stays reachable
+- photos: up to three optional reference photos when posting (or later, while it's open), shown to riders in the feed and the offer sheet; and the rider's optional proof of pickup and of completion, from the camera only, which only the customer sees. No photos on rides
+- a rider hears "Ana chose your offer" when it happens while the app is open
 
 While an app is on screen it holds a Reverb connection (see `../backend/README.md`). A new errand, offer, step or message makes it re-read straight away. It also re-reads on a timer, every 30 seconds while connected and every 8 (4 in a chat) while not, so the apps still work if Reverb is down. `SampleData` now only feeds the model's unit tests.
 

@@ -1,10 +1,15 @@
 package com.patulod.customer
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.patulod.core.auth.Session
 import com.patulod.core.model.Errand
+import com.patulod.core.model.MAX_PHOTOS_PER_KIND
 import com.patulod.core.model.Offer
+import com.patulod.core.model.PhotoKind
+import com.patulod.core.model.RiderProfile
 import com.patulod.core.network.AcceptOffer
 import com.patulod.core.network.ApiException
 import com.patulod.core.network.CancelErrand
@@ -15,6 +20,10 @@ import com.patulod.core.network.ServiceAreaDto
 import com.patulod.core.network.apiCall
 import com.patulod.core.network.toErrand
 import com.patulod.core.network.toOffer
+import com.patulod.core.network.toProfile
+import com.patulod.feature.photos.Photo
+import com.patulod.feature.photos.addErrandPhoto
+import com.patulod.feature.photos.preparePhoto
 import com.patulod.core.realtime.Live
 import com.patulod.core.realtime.LiveEvent
 import kotlinx.coroutines.Job
@@ -45,6 +54,14 @@ data class CustomerUiState(
     val loading: Boolean = true,
     /** Why nothing could be loaded, shown until a load works. */
     val problem: String? = null,
+    /** Photos picked in the post form, sent once the errand is posted. */
+    val draftPhotos: List<Photo> = emptyList(),
+    /** A picked photo is being read and shrunk. */
+    val preparingPhoto: Boolean = false,
+    /** The errand a photo is being sent to right now, if any. */
+    val uploadingTo: String? = null,
+    /** Riders' profiles opened from offer cards, by rider id. */
+    val riderProfiles: Map<String, RiderProfile> = emptyMap(),
 ) {
     /** The errand the home card follows: the first one a rider is working on. */
     val current: Errand? get() = errands.firstOrNull { it.status.isInProgress }
@@ -85,6 +102,13 @@ class CustomerViewModel(
 
     private var polling: Job? = null
 
+    /**
+     * Counts errands replaced from an action's answer. A re-read that began
+     * before one of them is older than what is on screen, so it is dropped;
+     * the next one catches up.
+     */
+    private var errandEdits = 0
+
     /** The errand whose offers are on screen and kept fresh, if any. */
     private var watchedOffers: String? = null
 
@@ -99,7 +123,8 @@ class CustomerViewModel(
         viewModelScope.launch {
             live.events.collect { event ->
                 when (event) {
-                    is LiveEvent.ErrandChanged, is LiveEvent.OfferChanged, LiveEvent.Reconnected -> refresh()
+                    // A message changes the errand's unread count.
+                    is LiveEvent.ErrandChanged, is LiveEvent.OfferChanged, is LiveEvent.MessageSent, LiveEvent.Reconnected -> refresh()
                     else -> Unit
                 }
             }
@@ -130,19 +155,104 @@ class CustomerViewModel(
     }
 
     /**
-     * Posts an errand. [key] stays the same for every retry of the same form,
-     * so a retry after a dropped connection never posts it twice.
-     * [onDone] gets the new errand's id, or the failure to show on the form.
+     * Posts an errand, then sends the photos picked for it. [key] stays the
+     * same for every retry of the same form, so a retry after a dropped
+     * connection never posts it twice. [onDone] gets the new errand's id, or
+     * the failure to show on the form. A photo that doesn't go up doesn't undo
+     * the post: the customer hears so and can add it from the errand.
      */
     fun post(body: NewErrand, key: String, onDone: (Result<String>) -> Unit) {
         viewModelScope.launch {
-            try {
-                val errand = apiCall { session.api.postErrand(key, body) }.toErrand()
-                _state.update { state -> state.copy(errands = listOf(errand) + state.errands.filterNot { it.id == errand.id }) }
-                onDone(Result.success(errand.id))
+            val posted = try {
+                apiCall { session.api.postErrand(key, body) }.toErrand()
             } catch (e: ApiException) {
                 onDone(Result.failure(e))
+                return@launch
             }
+            errandEdits++
+            _state.update { state -> state.copy(errands = listOf(posted) + state.errands.filterNot { it.id == posted.id }) }
+
+            val photos = _state.value.draftPhotos.take(MAX_PHOTOS_PER_KIND)
+            var failed = 0
+            for (photo in photos) {
+                try {
+                    replace(session.addErrandPhoto(posted.id, PhotoKind.Reference, photo))
+                } catch (_: ApiException) {
+                    failed++
+                }
+            }
+            _state.update { it.copy(draftPhotos = emptyList()) }
+            if (failed > 0) {
+                _messages.tryEmit(
+                    if (failed == 1) "One photo didn't go up. Add it again from the errand." else "$failed photos didn't go up. Add them again from the errand.",
+                )
+            }
+            onDone(Result.success(posted.id))
+        }
+    }
+
+    /** Adds a photo to the post form, read and shrunk off the main thread. */
+    fun addDraftPhoto(context: Context, uri: Uri) {
+        _state.update { it.copy(preparingPhoto = true) }
+        viewModelScope.launch {
+            try {
+                val photo = preparePhoto(context.applicationContext, uri)
+                _state.update { it.copy(draftPhotos = (it.draftPhotos + photo).take(MAX_PHOTOS_PER_KIND)) }
+            } catch (_: Exception) {
+                _messages.tryEmit("Couldn't read that photo. Try another one.")
+            } finally {
+                _state.update { it.copy(preparingPhoto = false) }
+            }
+        }
+    }
+
+    fun removeDraftPhoto(index: Int) {
+        _state.update { state -> state.copy(draftPhotos = state.draftPhotos.filterIndexed { i, _ -> i != index }) }
+    }
+
+    /** A new post form starts without photos. */
+    fun clearDraftPhotos() {
+        _state.update { it.copy(draftPhotos = emptyList()) }
+    }
+
+    /** Adds a reference photo to an errand still open for offers. */
+    fun addReferencePhoto(context: Context, errandId: String, uri: Uri) {
+        _state.update { it.copy(uploadingTo = errandId) }
+        viewModelScope.launch {
+            try {
+                val photo = preparePhoto(context.applicationContext, uri)
+                replace(session.addErrandPhoto(errandId, PhotoKind.Reference, photo))
+            } catch (e: ApiException) {
+                _messages.tryEmit(e.message)
+            } catch (_: Exception) {
+                _messages.tryEmit("Couldn't read that photo. Try another one.")
+            } finally {
+                _state.update { it.copy(uploadingTo = null) }
+            }
+        }
+    }
+
+    /** Takes one of the customer's reference photos back off an open errand. */
+    fun removePhoto(errandId: String, photoId: String, onDone: (Boolean) -> Unit = {}) =
+        act(onDone) { session.api.deletePhoto(errandId.toLong(), photoId.toLong()) }
+
+    /** Loads a rider's profile for the screen opened from their offer. */
+    fun loadRiderProfile(riderId: String) {
+        viewModelScope.launch {
+            try {
+                val profile = apiCall { session.api.riderProfile(riderId.toLong()) }.toProfile()
+                _state.update { it.copy(riderProfiles = it.riderProfiles + (riderId to profile)) }
+            } catch (e: ApiException) {
+                _messages.tryEmit(e.message)
+            }
+        }
+    }
+
+    /** The conversation is open: its messages count as read here at once; the chat tells the API. */
+    fun clearUnread(errandId: String) {
+        errandEdits++
+        _state.update { state ->
+            state.copy(errands = state.errands.map { if (it.id == errandId) it.copy(unreadMessages = 0) else it })
         }
     }
 
@@ -185,10 +295,12 @@ class CustomerViewModel(
     }
 
     private suspend fun refresh() {
+        val editsBefore = errandEdits
         try {
             val errands = apiCall { session.api.errands() }
                 .map { it.toErrand() }
                 .filter { ridesEnabled || !it.category.isRide }
+            if (editsBefore != errandEdits) return
             _state.update { it.copy(errands = errands, loading = false, problem = null) }
             watchedOffers?.let { loadOffers(it) }
         } catch (e: ApiException) {
@@ -239,6 +351,7 @@ class CustomerViewModel(
     }
 
     private fun replace(dto: ErrandDto) {
+        errandEdits++
         val errand = dto.toErrand()
         _state.update { state ->
             state.copy(errands = state.errands.map { if (it.id == errand.id) errand else it })

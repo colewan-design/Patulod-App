@@ -18,6 +18,7 @@ import retrofit2.http.Part
 import retrofit2.http.PartMap
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 
 /** Patulod API v1, as the mobile apps use it: Bearer-token routes only. */
 interface PatulodApi {
@@ -112,6 +113,31 @@ interface PatulodApi {
     @POST("errands/{id}/messages")
     suspend fun sendMessage(@Path("id") id: Long, @Body body: NewMessage): MessageDto
 
+    /** This person has seen the conversation up to a message id. 204. */
+    @PUT("errands/{id}/messages/read")
+    suspend fun markRead(@Path("id") id: Long, @Body body: ReadUpTo)
+
+    /**
+     * Adds a photo: [kind] is "reference" (the customer, while it is open), or
+     * "pickup" or "completion" (the assigned rider). Answers with the errand.
+     */
+    @Multipart
+    @POST("errands/{id}/photos")
+    suspend fun addPhoto(@Path("id") id: Long, @Part("kind") kind: RequestBody, @Part photo: MultipartBody.Part): ErrandDto
+
+    /** The image itself: JPEG, PNG or WebP bytes. */
+    @Streaming
+    @GET("errands/{id}/photos/{photo}")
+    suspend fun photo(@Path("id") id: Long, @Path("photo") photo: Long): ResponseBody
+
+    /** The customer removes one of their reference photos while the errand is open. */
+    @DELETE("errands/{id}/photos/{photo}")
+    suspend fun deletePhoto(@Path("id") id: Long, @Path("photo") photo: Long): ErrandDto
+
+    /** A rider who offered on, or is carrying, one of this customer's errands. 404 for anyone else. */
+    @GET("riders/{id}")
+    suspend fun riderProfile(@Path("id") id: Long): RiderProfileDto
+
     // Riders (approved only).
 
     /** Open errands, newest first. [category] is a wire name; [area] a service area's slug. */
@@ -128,6 +154,10 @@ interface PatulodApi {
 
     @DELETE("rider/errands/{id}/offer")
     suspend fun withdrawOffer(@Path("id") id: Long): OfferDto
+
+    /** Errands this rider was chosen for, most recently assigned first: the way back to old conversations. */
+    @GET("rider/errands")
+    suspend fun riderErrands(): List<ErrandDto>
 
     /** 204, so a null body, when the rider is carrying nothing. */
     @GET("rider/active")

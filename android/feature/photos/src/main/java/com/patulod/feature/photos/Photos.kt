@@ -1,4 +1,4 @@
-package com.patulod.rider.application
+package com.patulod.feature.photos
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -16,17 +16,10 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** The three photos an application carries, under the API's field names. */
-internal enum class PhotoSlot(val field: String, val label: String, val hint: String, val cameraOnly: Boolean) {
-    License("license_photo", "Driver's license", "The front, all four corners in the frame, every word readable.", cameraOnly = false),
-    Orcr("orcr_photo", "OR/CR", "The whole page, with the plate number readable.", cameraOnly = false),
-    Selfie("selfie", "Selfie with your license", "Hold your license beside your face, in good light.", cameraOnly = true),
-}
-
 /** A photo ready to send: compressed JPEG bytes, and a small copy to show. */
-internal class Photo(val bytes: ByteArray, val thumbnail: ImageBitmap)
+class Photo(val bytes: ByteArray, val thumbnail: ImageBitmap)
 
-internal object Photos {
+object Photos {
     private const val LONGEST_EDGE = 1920
     private const val QUALITY = 85
 

@@ -1,11 +1,14 @@
 package com.patulod.rider
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.patulod.core.auth.Session
 import com.patulod.core.model.Errand
 import com.patulod.core.model.ErrandCategory
 import com.patulod.core.model.Money
+import com.patulod.core.model.proofKindNow
 import com.patulod.core.network.ApiException
 import com.patulod.core.network.AvailabilityRequest
 import com.patulod.core.network.CancelErrand
@@ -18,6 +21,8 @@ import com.patulod.core.network.apiCall
 import com.patulod.core.network.toErrand
 import com.patulod.core.realtime.Live
 import com.patulod.core.realtime.LiveEvent
+import com.patulod.feature.photos.addErrandPhoto
+import com.patulod.feature.photos.preparePhoto
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -64,8 +69,20 @@ data class RiderUiState(
     val now: LocalDateTime = LocalDateTime.now(),
     /** The first load is still under way. */
     val loading: Boolean = true,
+    /** Errands this rider was chosen for, newest first: the way back to their conversations. */
+    val recent: List<Errand> = emptyList(),
+    /** [recent] has been read at least once (it may be empty). */
+    val recentLoaded: Boolean = false,
+    /** A proof photo is on its way up. */
+    val uploadingProof: Boolean = false,
 ) {
     fun findOpen(id: String?): Errand? = feed.firstOrNull { it.id == id }
+
+    /** The active errand or a recent one, for its conversation. */
+    fun findCarried(id: String?): Errand? = active?.takeIf { it.id == id } ?: recent.firstOrNull { it.id == id }
+
+    /** Some customer wrote something this rider hasn't opened. */
+    val hasUnread: Boolean get() = (active?.unreadMessages ?: 0) > 0 || recent.any { it.unreadMessages > 0 }
 }
 
 /**
@@ -100,6 +117,13 @@ class RiderViewModel(
 
     private var polling: Job? = null
 
+    /**
+     * Counts changes to [RiderUiState.active] made from an action's answer. A
+     * re-read that began before one of them is older than what is on screen,
+     * so it leaves the active errand alone.
+     */
+    private var activeEdits = 0
+
     init {
         viewModelScope.launch {
             while (isActive) {
@@ -109,13 +133,10 @@ class RiderViewModel(
         }
         viewModelScope.launch {
             live.events.collect { event ->
-                when (event) {
-                    is LiveEvent.MessageSent -> Unit
-                    else -> {
-                        refresh()
-                        if (_state.value.myOffers.isNotEmpty()) loadMyOffers()
-                    }
-                }
+                refresh()
+                // A message only changes unread counts; everything else may change offers too.
+                if (event !is LiveEvent.MessageSent && _state.value.myOffers.isNotEmpty()) loadMyOffers()
+                if (_state.value.recent.isNotEmpty()) loadRecent()
             }
         }
     }
@@ -209,6 +230,64 @@ class RiderViewModel(
         }
     }
 
+    /** Loads the errands this rider carried, for "Recent errands". */
+    fun loadRecent() {
+        viewModelScope.launch {
+            try {
+                val recent = apiCall { session.api.riderErrands() }.map { it.toErrand() }
+                _state.update { it.copy(recent = recent, recentLoaded = true) }
+            } catch (e: ApiException) {
+                _state.update { it.copy(recentLoaded = true) }
+                _messages.tryEmit(e.message)
+            }
+        }
+    }
+
+    /**
+     * Sends a proof photo for the active errand: of pickup until the last
+     * leg, then of completion. Optional, and only the customer sees it.
+     */
+    fun addProof(context: Context, uri: Uri) {
+        val active = _state.value.active
+        val kind = active?.proofKindNow(LocalDateTime.now())
+        if (active == null || kind == null) return
+        _state.update { it.copy(uploadingProof = true) }
+        viewModelScope.launch {
+            try {
+                val photo = preparePhoto(context.applicationContext, uri)
+                val updated = session.addErrandPhoto(active.id, kind, photo).toErrand()
+                activeEdits++
+                _state.update { it.copy(active = updated) }
+                _messages.tryEmit("Photo sent. ${updated.customerName?.substringBefore(' ') ?: "The customer"} can see it now.")
+            } catch (e: ApiException) {
+                _messages.tryEmit(e.message)
+            } catch (_: Exception) {
+                _messages.tryEmit("Couldn't read that photo. Try again.")
+            } finally {
+                _state.update { it.copy(uploadingProof = false) }
+            }
+        }
+    }
+
+    /** The conversation is open: it counts as read here at once; the chat tells the API. */
+    fun clearUnread(errandId: String) {
+        activeEdits++
+        _state.update { state ->
+            state.copy(
+                active = state.active?.let { if (it.id == errandId) it.copy(unreadMessages = 0) else it },
+                recent = state.recent.map { if (it.id == errandId) it.copy(unreadMessages = 0) else it },
+            )
+        }
+    }
+
+    /** Re-reads now: the active errand, the feed, and the recent list if it is loaded. */
+    fun refreshNow() {
+        viewModelScope.launch {
+            refresh()
+            if (_state.value.recent.isNotEmpty()) loadRecent()
+        }
+    }
+
     /** Moves the active errand one step along. [onDone] is told whether it worked. */
     fun advanceActive(onDone: (Boolean) -> Unit) {
         val active = _state.value.active ?: return onDone(false)
@@ -216,6 +295,7 @@ class RiderViewModel(
         viewModelScope.launch {
             try {
                 val moved = apiCall { session.api.advance(active.id.toLong(), ErrandStep(next.wire)) }.toErrand()
+                activeEdits++
                 _state.update { it.copy(active = moved) }
                 onDone(true)
             } catch (e: ApiException) {
@@ -232,6 +312,7 @@ class RiderViewModel(
         viewModelScope.launch {
             try {
                 val rated = apiCall { session.api.review(active.id.toLong(), ReviewDto(rating, comment.ifBlank { null })) }.toErrand()
+                activeEdits++
                 _state.update { it.copy(active = rated) }
                 onDone(true)
             } catch (e: ApiException) {
@@ -247,6 +328,7 @@ class RiderViewModel(
         viewModelScope.launch {
             try {
                 val cancelled = apiCall { session.api.cancelErrand(active.id.toLong(), CancelErrand(reason)) }.toErrand()
+                activeEdits++
                 _state.update { it.copy(active = cancelled) }
                 onDone(true)
             } catch (e: ApiException) {
@@ -258,10 +340,17 @@ class RiderViewModel(
     }
 
     private suspend fun refresh() {
+        val editsBefore = activeEdits
         try {
             val activeResponse = apiCall { session.api.activeErrand() }
             val active = activeResponse.body()?.toErrand()
             val current = _state.value
+            // Chosen while the app is open: say so, rather than only swapping the home card.
+            val newlyChosen = active?.takeIf { !current.loading && !it.status.isTerminal && it.id != current.active?.id }
+            newlyChosen?.let { chosen ->
+                val customer = chosen.customerName?.substringBefore(' ') ?: "A customer"
+                _messages.tryEmit("$customer chose your offer${chosen.agreedFee?.let { fee -> ": ${fee.peso()} is yours in full" }.orEmpty()}.")
+            }
             val feed = if (current.available) {
                 apiCall { session.api.feed(category = current.filter?.wire) }
                     .filter { ridesEnabled || it.category != ErrandCategory.Ride.wire }
@@ -271,7 +360,10 @@ class RiderViewModel(
             _state.update { state ->
                 state.copy(
                     // A just-finished or just-cancelled errand stays on screen until the rider leaves it.
-                    active = active ?: state.active?.takeIf { it.status.isTerminal },
+                    active = when {
+                        editsBefore != activeEdits -> state.active
+                        else -> active ?: state.active?.takeIf { it.status.isTerminal }
+                    },
                     feed = feed.map { it.toErrand() },
                     offers = feed.mapNotNull { dto -> dto.myOffer?.let { dto.id.toString() to it.toSent() } }.toMap(),
                     loading = false,

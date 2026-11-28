@@ -123,7 +123,7 @@ fun RiderHomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 ActionTile(Icons.Filled.LocalOffer, "My offers", onOpenOffers, Modifier.weight(1f))
-                ActionTile(Icons.Filled.Forum, "Messages", onOpenMessages, Modifier.weight(1f))
+                ActionTile(Icons.Filled.Forum, "Messages", onOpenMessages, Modifier.weight(1f), badge = state.hasUnread)
             }
 
             SectionHeader(
@@ -309,6 +309,7 @@ private fun FeedCard(
                     errand.itemCount > 0 -> "${errand.itemCount} item${if (errand.itemCount == 1) "" else "s"}"
                     else -> null
                 },
+                errand.referencePhotos.size.takeIf { it > 0 }?.let { "$it photo${if (it == 1) "" else "s"}" },
                 errand.openUntil?.let { "open until ${it.timeLabel()}" },
             )
             Text(

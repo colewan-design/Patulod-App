@@ -12,6 +12,8 @@ import com.patulod.core.auth.Session
 import com.patulod.core.network.ApiException
 import com.patulod.core.network.RiderApplicationDto
 import com.patulod.core.network.apiCall
+import com.patulod.feature.photos.Photo
+import com.patulod.feature.photos.Photos
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

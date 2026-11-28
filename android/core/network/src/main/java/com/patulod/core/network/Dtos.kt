@@ -156,6 +156,7 @@ data class ErrandDto(
     @SerialName("needed_by") val neededBy: String? = null,
     @SerialName("expires_at") val expiresAt: String? = null,
     @SerialName("estimated_done_at") val estimatedDoneAt: String? = null,
+    @SerialName("completed_at") val completedAt: String? = null,
     @SerialName("cancelled_by") val cancelledBy: String? = null,
     @SerialName("cancel_reason") val cancelReason: String? = null,
     /** The customer's own open errand: offers waiting for their choice. */
@@ -171,6 +172,47 @@ data class ErrandDto(
     @SerialName("can_review") val canReview: Boolean = false,
     /** The conversation with the other side is open for new messages. */
     @SerialName("can_message") val canMessage: Boolean = false,
+    /** The other side's messages this person hasn't read. */
+    @SerialName("unread_messages") val unreadMessages: Int = 0,
+    /** Reference photos, and for the two sides the rider's proof. Fetched one by one by id. */
+    val photos: List<PhotoDto> = emptyList(),
+)
+
+/** One photo on an errand: [kind] is reference, pickup or completion. */
+@Serializable
+data class PhotoDto(
+    val id: Long,
+    val kind: String,
+    @SerialName("added_at") val addedAt: String,
+)
+
+/** How far this person has read an errand's conversation. */
+@Serializable
+data class ReadUpTo(@SerialName("message_id") val messageId: Long)
+
+/** One customer's rating of a rider, anonymous. [category] is the errand's wire name. */
+@Serializable
+data class RiderReviewDto(
+    val rating: Int,
+    val comment: String? = null,
+    val category: String,
+    val at: String,
+)
+
+/** A rider's profile, as a customer they offered on sees it. No plate, no number. */
+@Serializable
+data class RiderProfileDto(
+    val id: Long,
+    val name: String,
+    val verified: Boolean = false,
+    @SerialName("completed_errands") val completedErrands: Int = 0,
+    @SerialName("rating_average") val ratingAverage: Double? = null,
+    @SerialName("rating_count") val ratingCount: Int = 0,
+    val vehicle: String? = null,
+    @SerialName("riding_since") val ridingSince: String? = null,
+    /** Reviews by stars: "5" → how many, down to "1". */
+    @SerialName("rating_breakdown") val ratingBreakdown: Map<String, Int> = emptyMap(),
+    val reviews: List<RiderReviewDto> = emptyList(),
 )
 
 @Serializable
