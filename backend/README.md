@@ -22,6 +22,8 @@ php artisan key:generate
 php artisan migrate --seed                     # SQLite at database/database.sqlite; seeds the two service areas
 php artisan patulod:admin you@example.com      # prompts for a password (12+ characters)
 php artisan serve --host=0.0.0.0 --port=8100   # the apps and the admin portal expect :8100
+php artisan reverb:start --host=0.0.0.0        # live updates for the apps, on :8080 (reverb:install once first)
+php artisan queue:work                         # sends the live updates, and pushes once Firebase is set up
 php artisan test
 ```
 
@@ -86,6 +88,18 @@ Every change is one conditional update (it only applies if the errand is still w
 
 Riders browsing see what to do, the fees and the areas. The pickup street shows only for stores and restaurants. The customer's name, number, drop-off street, landmark and pins arrive with the assignment, and only for that rider. `PATULOD_RIDES_ENABLED` turns passenger rides on (off by default).
 
+## Live updates and push notifications (Phase 3)
+
+**Reverb.** While an app is open it holds a WebSocket to Laravel Reverb and listens on two private channels: `users.{id}` for its own errands, offers and messages, and `riders` (approved riders only) for changes to the feed. Each event (`errand.changed`, `offer.changed`, `message.sent`) carries only ids and a status. The app re-reads the details from the API, so the usual privacy rules apply to everything shown. Apps join channels with their Sanctum token at `POST /api/v1/broadcasting/auth`, and learn where Reverb is from `GET /api/v1/realtime` (204 when broadcasting is off). Events are sent from the queue, so run `queue:work`. `REVERB_CLIENT_HOST` sets the address the apps use; left empty, they use the API's own host.
+
+**Push (Firebase Cloud Messaging).** Phones register at `PUT /api/v1/devices/push-token`. Each registration belongs to the sign-in that made it, so signing out stops pushes to that phone. The same three events become pushes for whoever didn't cause them: a new offer, the customer's choice (and "another rider was chosen" for the others), each rider step, done, cancelled, expired, and new messages. Pushes are queued notifications sent over FCM HTTP v1. Nothing is sent or queued until `FIREBASE_CREDENTIALS` points at a Firebase service-account JSON (Firebase console → Project settings → Service accounts).
+
+## Reviews and messages (Phase 3, first part)
+
+Once an errand is done, the customer and the rider rate each other once (1–5 stars, optional comment). Customers' ratings of a rider become the average and count shown on that rider's offers. A rider's own ratings of customers are kept but not shown anywhere yet.
+
+The customer and the assigned rider message each other about the errand. Nobody else can read or write. Sending stays open while the errand runs and for 24 hours after it ends (`patulod.messages.open_hours_after`); after that the conversation is read-only. The apps re-read new messages every few seconds until Reverb arrives.
+
 ## Security baseline (stack.md §9)
 
 - **Verification photos:** stored on the private disk (`storage/app/private`) and never served publicly. Admins open them through ten-minute signed links (`signed:relative`), and every view is written to `admin_audit_logs`.
@@ -115,6 +129,8 @@ Riders browsing see what to do, the fees and the areas. The pickup street shows 
 | POST | `/api/v1/errands/{id}/cancel` | token: the customer or the assigned rider, with `reason` |
 | GET | `/api/v1/errands/{id}/offers` | token: the customer |
 | POST | `/api/v1/errands/{id}/offers/{offer}/accept` | token: the customer, with the `fee` they saw |
+| POST | `/api/v1/errands/{id}/review` | token: either side, once, after completion (`rating` 1–5, `comment`) |
+| GET, POST | `/api/v1/errands/{id}/messages` | token: the customer and the assigned rider (`?after=` the last id) |
 | GET | `/api/v1/rider/feed`, `/api/v1/rider/offers`, `/api/v1/rider/active` | token + `rider` |
 | PUT, DELETE | `/api/v1/rider/errands/{id}/offer` | token + `rider` |
 | POST | `/api/v1/rider/errands/{id}/status` | token + `rider`, the assigned one |

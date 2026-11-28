@@ -63,16 +63,34 @@ class User extends Authenticatable
         return $this->hasMany(Offer::class, 'rider_id');
     }
 
+    /** @return HasMany<DeviceToken, $this> Phones registered for push notifications. */
+    public function deviceTokens(): HasMany
+    {
+        return $this->hasMany(DeviceToken::class);
+    }
+
+    /** @return HasMany<Review, $this> Reviews other people wrote about this user. */
+    public function reviewsReceived(): HasMany
+    {
+        return $this->hasMany(Review::class, 'reviewee_id');
+    }
+
     /**
-     * What a customer sees about a rider: their approval and vehicle, and
-     * how many errands they have completed (as completed_errands_count).
+     * What a customer sees about a rider: their approval and vehicle, how many
+     * errands they have completed (completed_errands_count), and what
+     * customers rated them (rider_rating_avg, rider_rating_count).
      */
     #[Scope]
     protected function withRiderRecord(Builder $query): void
     {
-        $query->with('riderProfile')->withCount([
-            'riddenErrands as completed_errands_count' => fn (Builder $errands) => $errands->where('status', ErrandStatus::Completed->value),
-        ]);
+        $fromCustomers = fn (Builder $reviews) => $reviews->where('reviewer_role', 'customer');
+
+        $query->with('riderProfile')
+            ->withCount([
+                'riddenErrands as completed_errands_count' => fn (Builder $errands) => $errands->where('status', ErrandStatus::Completed->value),
+                'reviewsReceived as rider_rating_count' => $fromCustomers,
+            ])
+            ->withAvg(['reviewsReceived as rider_rating_avg' => $fromCustomers], 'rating');
     }
 
     /** "Ana Marie Santos" → "Ana". The other side of an errand sees the first name only. */

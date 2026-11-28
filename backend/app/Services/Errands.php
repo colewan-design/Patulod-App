@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Enums\ErrandStatus;
 use App\Enums\OfferStatus;
 use App\Enums\RiderStatus;
+use App\Events\ErrandChanged;
+use App\Events\OfferChanged;
 use App\Exceptions\ErrandConflict;
 use App\Models\Errand;
 use App\Models\Offer;
@@ -78,6 +80,7 @@ class Errands
                 ]);
                 $errand->forceFill(['code' => Errand::codeFor($errand->id)])->save();
                 $this->record($errand, null, ErrandStatus::Open, $customer, 'customer');
+                ErrandChanged::dispatch($errand, true, $customer->id);
 
                 return $errand;
             });
@@ -117,7 +120,10 @@ class Errands
 
         $terms = ['status' => OfferStatus::Pending, 'fee' => $fee, 'minutes' => $minutes, 'note' => $note];
         if ($existing === null) {
-            return $errand->offers()->create(['rider_id' => $rider->id, ...$terms]);
+            $offer = $errand->offers()->create(['rider_id' => $rider->id, ...$terms]);
+            OfferChanged::dispatch($offer, true);
+
+            return $offer;
         }
 
         // Changed only while still pending or withdrawn: never after the customer accepted it.
@@ -128,7 +134,10 @@ class Errands
             throw new ErrandConflict('This offer can no longer be changed.');
         }
 
-        return $existing->refresh();
+        $existing->refresh();
+        OfferChanged::dispatch($existing);
+
+        return $existing;
     }
 
     public function withdrawOffer(User $rider, Errand $errand): Offer
@@ -145,7 +154,10 @@ class Errands
             throw new ErrandConflict('Only a waiting offer can be withdrawn.');
         }
 
-        return $offer->refresh();
+        $offer->refresh();
+        OfferChanged::dispatch($offer);
+
+        return $offer;
     }
 
     /**
@@ -197,8 +209,11 @@ class Errands
             $errand->offers()->where('status', OfferStatus::Pending->value)
                 ->update(['status' => OfferStatus::Declined->value, 'updated_at' => $now]);
             if ($this->activeCountFor($offer->rider) >= $limit) {
-                Offer::where('rider_id', $offer->rider_id)->where('status', OfferStatus::Pending->value)
+                $lapsing = Offer::where('rider_id', $offer->rider_id)->where('status', OfferStatus::Pending->value)->get();
+                Offer::whereKey($lapsing->modelKeys())
                     ->update(['status' => OfferStatus::Expired->value, 'updated_at' => $now]);
+                // Those customers' offer lists just lost this rider.
+                $lapsing->each(fn (Offer $lapsed) => OfferChanged::dispatch($lapsed->refresh()));
             }
 
             return $errand;
@@ -332,8 +347,11 @@ class Errands
         }
 
         $this->record($errand, $was, $to, $actor, $role, $reason);
+        $errand->refresh();
+        // Leaving open changes what riders browsing the feed see.
+        ErrandChanged::dispatch($errand, $was === ErrandStatus::Open, $actor?->id);
 
-        return $errand->refresh();
+        return $errand;
     }
 
     private function record(Errand $errand, ?ErrandStatus $from, ErrandStatus $to, ?User $actor, string $role, ?string $reason = null): void

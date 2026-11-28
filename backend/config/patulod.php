@@ -33,6 +33,26 @@ return [
         'max_pending_per_rider' => 5,
     ],
 
+    'messages' => [
+        /*
+         * Hours after an errand is done or cancelled that its customer and
+         * rider can still message each other. After that it is read-only.
+         */
+        'open_hours_after' => 24,
+    ],
+
+    /*
+     * Where the apps connect for live updates (Laravel Reverb). REVERB_HOST
+     * is where this server publishes, often "localhost"; the apps need the
+     * address they can reach. Leave REVERB_CLIENT_HOST empty and the apps use
+     * the API's own host (10.0.2.2 from the Android emulator).
+     */
+    'realtime' => [
+        'host' => env('REVERB_CLIENT_HOST') ?: null,
+        'port' => (int) env('REVERB_CLIENT_PORT', env('REVERB_PORT', 8080)),
+        'scheme' => env('REVERB_CLIENT_SCHEME', env('REVERB_SCHEME', 'https')),
+    ],
+
     'riders' => [
         /*
          * Errands one rider may carry at once. When a customer accepts an

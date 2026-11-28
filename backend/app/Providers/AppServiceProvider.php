@@ -45,5 +45,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('errands', fn (Request $request) => Limit::perHour(10)->by($request->user()?->id ?: $request->ip()));
 
         RateLimiter::for('offers', fn (Request $request) => Limit::perMinute(30)->by($request->user()?->id ?: $request->ip()));
+
+        RateLimiter::for('messages', fn (Request $request) => Limit::perMinute(20)->by($request->user()?->id ?: $request->ip()));
     }
 }

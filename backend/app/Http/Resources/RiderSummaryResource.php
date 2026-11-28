@@ -36,9 +36,9 @@ class RiderSummaryResource extends JsonResource
             'mobile' => $this->withContact ? $this->mobile : null,
             'verified' => $profile?->status === RiderStatus::Approved,
             'completed_errands' => (int) ($this->completed_errands_count ?? 0),
-            // Ratings arrive in Phase 3; until then nobody shows a misleading score.
-            'rating_average' => null,
-            'rating_count' => 0,
+            // From customers' reviews; no average at all until there is one.
+            'rating_average' => $this->rider_rating_avg === null ? null : round((float) $this->rider_rating_avg, 1),
+            'rating_count' => (int) ($this->rider_rating_count ?? 0),
             'vehicle' => $vehicle !== null && $this->withContact ? "{$vehicle} · {$profile->plate_number}" : $vehicle,
         ];
     }

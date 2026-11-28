@@ -56,6 +56,22 @@ class ErrandPolicy
             : Response::allow();
     }
 
+    /** The customer and their rider rate each other. When is up to the Reviews service. */
+    public function review(User $user, Errand $errand): Response
+    {
+        return $this->isParty($user, $errand) && $errand->rider_id !== null
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
+    /** The conversation belongs to the customer and the chosen rider, nobody else. */
+    public function converse(User $user, Errand $errand): Response
+    {
+        return $this->isParty($user, $errand) && $errand->rider_id !== null
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
     private function isParty(User $user, Errand $errand): bool
     {
         return $errand->customer_id === $user->id || ($errand->rider_id !== null && $errand->rider_id === $user->id);

@@ -1,0 +1,118 @@
+<?php
+
+namespace App\Listeners;
+
+use App\Enums\ErrandCategory;
+use App\Enums\ErrandStatus;
+use App\Enums\OfferStatus;
+use App\Events\ErrandChanged;
+use App\Events\MessageSent;
+use App\Events\OfferChanged;
+use App\Models\Errand;
+use App\Models\User;
+use App\Notifications\PushNotice;
+use App\Services\Fcm;
+use Illuminate\Support\Str;
+
+/**
+ * Turns marketplace changes into pushes for whoever isn't looking at the app
+ * (stack.md §6: FCM for background alerts; Reverb while it's open). Nobody is
+ * pushed about their own action. Does nothing until Firebase is configured.
+ */
+class SendPushNotices
+{
+    public function __construct(private Fcm $fcm) {}
+
+    public function handle(ErrandChanged|OfferChanged|MessageSent $event): void
+    {
+        if (! $this->fcm->isConfigured()) {
+            return;
+        }
+
+        match (true) {
+            $event instanceof ErrandChanged => $this->errandChanged($event),
+            $event instanceof OfferChanged => $this->offerChanged($event),
+            $event instanceof MessageSent => $this->messageSent($event),
+        };
+    }
+
+    private function errandChanged(ErrandChanged $event): void
+    {
+        $errand = $event->errand->fresh(['customer', 'rider']);
+        $code = $errand->code;
+        $customer = $errand->customer;
+        $rider = $errand->rider;
+        $riderName = $rider?->firstName() ?: 'Your rider';
+        $byCustomer = $event->actorId === $errand->customer_id;
+        $isRide = $errand->category === ErrandCategory::Ride;
+
+        match ($errand->status) {
+            ErrandStatus::Assigned => $this->assigned($errand),
+            ErrandStatus::OnTheWay => $this->push($customer, 'customer', "{$riderName} is on the way", $code, $errand),
+            ErrandStatus::PickedUpOrPurchased => $this->push($customer, 'customer', match (true) {
+                $isRide => "{$riderName} is at the pickup",
+                $errand->category->isPurchase() => "{$riderName} bought your items",
+                default => "{$riderName} has it",
+            }, $code, $errand),
+            ErrandStatus::DeliveringOrInProgress => $isRide ? null
+                : $this->push($customer, 'customer', "{$riderName} is heading to you", $code, $errand),
+            ErrandStatus::Completed => $byCustomer
+                ? $this->push($rider, 'rider', "{$code} is done", "{$this->peso($errand->agreed_fee)} is yours in full. Rate {$customer->firstName()} when you have a moment.", $errand)
+                : $this->push($customer, 'customer', "{$code} is done", "Rate {$riderName} when you have a moment.", $errand),
+            ErrandStatus::Cancelled => $byCustomer
+                ? $this->push($rider, 'rider', "{$code} was cancelled", (string) $errand->cancel_reason, $errand)
+                : $this->push($customer, 'customer', "{$riderName} cancelled {$code}", (string) $errand->cancel_reason, $errand),
+            ErrandStatus::Expired => $this->push($customer, 'customer', "No rider was chosen for {$code}", "It has closed. Post it again whenever you're ready.", $errand),
+            default => null,
+        };
+    }
+
+    /** The chosen rider hears it's theirs; the others, that someone else was chosen. */
+    private function assigned(Errand $errand): void
+    {
+        $this->push($errand->rider, 'rider', "{$errand->customer->firstName()} chose your offer",
+            "{$errand->code}: {$this->peso($errand->agreed_fee)} is yours in full. Head out when you're ready.", $errand);
+
+        $errand->offers()->where('status', OfferStatus::Declined->value)->with('rider')->get()
+            ->each(fn ($offer) => $this->push($offer->rider, 'rider', 'Another rider was chosen',
+                "{$errand->code} went to someone else. New errands keep coming in the feed.", $errand));
+    }
+
+    private function offerChanged(OfferChanged $event): void
+    {
+        $offer = $event->offer->fresh(['errand.customer', 'rider']);
+        if (! $event->isNew || $offer->status !== OfferStatus::Pending) {
+            return;
+        }
+
+        $this->push($offer->errand->customer, 'customer', "New offer on {$offer->errand->code}",
+            "{$offer->rider->firstName()} offered {$this->peso($offer->fee)}.", $offer->errand);
+    }
+
+    private function messageSent(MessageSent $event): void
+    {
+        $message = $event->message->fresh(['errand', 'sender']);
+        $errand = $message->errand;
+        $toCustomer = $message->sender_id !== $errand->customer_id;
+        $recipient = User::find($toCustomer ? $errand->customer_id : $errand->rider_id);
+
+        $this->push($recipient, $toCustomer ? 'customer' : 'rider', "Message from {$message->sender->firstName()}",
+            Str::limit($message->body, 100), $errand, channel: 'messages');
+    }
+
+    private function push(?User $to, string $app, string $title, string $body, Errand $errand, string $channel = 'errands'): void
+    {
+        $to?->notify(new PushNotice($app, $title, $body, $channel, [
+            'errand_id' => (string) $errand->id,
+            'code' => (string) $errand->code,
+        ]));
+    }
+
+    /** 9000 → "₱90", 28980 → "₱289.80". */
+    private function peso(?int $centavos): string
+    {
+        $centavos ??= 0;
+
+        return '₱'.number_format($centavos / 100, $centavos % 100 === 0 ? 0 : 2);
+    }
+}

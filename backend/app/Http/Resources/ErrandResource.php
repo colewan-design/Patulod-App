@@ -29,6 +29,7 @@ class ErrandResource extends JsonResource
         $isCustomer = $viewerId !== null && $viewerId === $this->customer_id;
         $isRider = $viewerId !== null && $viewerId === $this->rider_id;
         $isParty = $isCustomer || $isRider;
+        $myReview = $isParty && $this->relationLoaded('reviews') ? $this->reviews->firstWhere('reviewer_id', $viewerId) : null;
         $myOffer = ! $isCustomer && $this->relationLoaded('offers') ? $this->offers->firstWhere('rider_id', $viewerId) : null;
 
         return [
@@ -62,6 +63,9 @@ class ErrandResource extends JsonResource
                 'mobile' => $this->customer->mobile,
             ] : null,
             'my_offer' => $myOffer === null ? null : new OfferResource($myOffer),
+            'my_review' => $myReview === null ? null : ['rating' => $myReview->rating, 'comment' => $myReview->comment],
+            'can_review' => $isParty && $this->rider_id !== null && $this->status === ErrandStatus::Completed && $myReview === null,
+            'can_message' => $isParty && $this->acceptsMessages(),
             'events' => $this->when($isParty && $this->relationLoaded('statusEvents'), fn () => $this->statusEvents->map(
                 fn (ErrandStatusEvent $event): array => [
                     'status' => $event->to_status->value,

@@ -99,6 +99,18 @@ class Errand extends Model
         return $this->hasMany(ErrandStatusEvent::class)->orderBy('id');
     }
 
+    /** @return HasMany<Review, $this> At most one from each side. */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
+    }
+
+    /** @return HasMany<Message, $this> */
+    public function messages(): HasMany
+    {
+        return $this->hasMany(Message::class);
+    }
+
     /** Open, and still inside its time to find a rider. */
     #[Scope]
     protected function openForOffers(Builder $query): void
@@ -108,8 +120,8 @@ class Errand extends Model
 
     /**
      * Loads what ErrandResource shows to $viewer: the areas, both parties, the
-     * pending-offer count, and $viewer's own offer as the only loaded `offers`.
-     * With $history, the status timeline too.
+     * pending-offer count, and $viewer's own offer and own review as the only
+     * loaded `offers` and `reviews`. With $history, the status timeline too.
      */
     #[Scope]
     protected function presentableTo(Builder $query, User $viewer, bool $history = false): void
@@ -120,6 +132,7 @@ class Errand extends Model
             'customer',
             'rider' => fn (BelongsTo $rider) => $rider->withRiderRecord(),
             'offers' => fn (HasMany $offers) => $offers->where('rider_id', $viewer->id),
+            'reviews' => fn (HasMany $reviews) => $reviews->where('reviewer_id', $viewer->id),
             ...($history ? ['statusEvents'] : []),
         ])->withCount('pendingOffers');
     }
@@ -127,6 +140,25 @@ class Errand extends Model
     public function isOpenForOffers(): bool
     {
         return $this->status === ErrandStatus::Open && $this->expires_at->isFuture();
+    }
+
+    /**
+     * Messages can be sent once a rider is chosen, while the errand runs, and
+     * for a while after it ends (config `patulod.messages.open_hours_after`)
+     * for the last word: "left the change with the guard". Then the
+     * conversation is read-only.
+     */
+    public function acceptsMessages(): bool
+    {
+        if ($this->rider_id === null) {
+            return false;
+        }
+        if (in_array($this->status, ErrandStatus::inProgress(), true)) {
+            return true;
+        }
+        $endedAt = $this->completed_at ?? $this->cancelled_at;
+
+        return $endedAt !== null && $endedAt->copy()->addHours(config('patulod.messages.open_hours_after'))->isFuture();
     }
 
     /** "PT-1001": short enough to read out over the phone, never reused. */

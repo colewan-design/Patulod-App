@@ -2,9 +2,13 @@
 
 use App\Http\Controllers\Api\V1\Admin;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DeviceTokenController;
 use App\Http\Controllers\Api\V1\ErrandController;
+use App\Http\Controllers\Api\V1\ErrandMessageController;
 use App\Http\Controllers\Api\V1\ErrandOfferController;
+use App\Http\Controllers\Api\V1\ErrandReviewController;
 use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\RealtimeController;
 use App\Http\Controllers\Api\V1\RiderApplicationController;
 use App\Http\Controllers\Api\V1\RiderAvailabilityController;
 use App\Http\Controllers\Api\V1\RiderErrandController;
@@ -29,6 +33,9 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::get('me', [MeController::class, 'show']);
+        Route::get('realtime', RealtimeController::class);
+        Route::put('devices/push-token', [DeviceTokenController::class, 'update']);
+        Route::delete('devices/push-token', [DeviceTokenController::class, 'destroy']);
         Route::patch('me', [MeController::class, 'update']);
 
         Route::get('rider/application', [RiderApplicationController::class, 'show']);
@@ -42,6 +49,9 @@ Route::prefix('v1')->group(function () {
         Route::post('errands/{errand}/cancel', [ErrandController::class, 'cancel']);
         Route::get('errands/{errand}/offers', [ErrandOfferController::class, 'index']);
         Route::post('errands/{errand}/offers/{offer}/accept', [ErrandOfferController::class, 'accept'])->scopeBindings();
+        Route::post('errands/{errand}/review', [ErrandReviewController::class, 'store']);
+        Route::get('errands/{errand}/messages', [ErrandMessageController::class, 'index']);
+        Route::post('errands/{errand}/messages', [ErrandMessageController::class, 'store'])->middleware('throttle:messages');
 
         Route::middleware('role:rider')->group(function () {
             Route::put('rider/availability', RiderAvailabilityController::class);
