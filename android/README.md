@@ -11,6 +11,8 @@ Two apps in one Gradle build (`stack.md` §7):
 | `:core:designsystem` | Theme, Inter Tight, the component kit, the two screen layouts. See [../design.md](../design.md) |
 | `:core:maps` | `RouteMap`: Mapbox streets with the road route between an errand's stops, for the tracking screens. `PlaceSearch`: Mapbox place and address suggestions for the post-errand form |
 | `:core:model` | Errands, statuses, money, status wording, sample data. Plain Kotlin with JVM unit tests |
+| `:feature:messaging` | The conversation between an errand's customer and its rider, shared by both apps |
+| `:core:realtime` | `Live`: the Reverb connection while an app is open. `PatulodPush`: Firebase Cloud Messaging, dormant until an app has its `google-services.json` |
 
 **Phase 1** is real and runs against the Laravel API (`../backend`):
 
@@ -23,7 +25,19 @@ Two apps in one Gradle build (`stack.md` §7):
 - customers post errands (every category, and rides where they're on), compare offers, accept one, follow it, confirm it's done or cancel it with a reason
 - riders browse open errands by category, send, change or withdraw offers, see "My offers", and take the active errand through its steps
 
-There is no live channel yet (Laravel Reverb is Phase 3), so each app re-reads every 8 seconds while it is on screen. `SampleData` now only feeds the model's unit tests.
+From **Phase 3** so far: both sides rate each other after an errand (riders' averages show on their offers), and the customer and rider message each other from the tracking screens. The rider's Messages tile opens the active errand's conversation.
+
+While an app is on screen it holds a Reverb connection (see `../backend/README.md`). A new errand, offer, step or message makes it re-read straight away. It also re-reads on a timer, every 30 seconds while connected and every 8 (4 in a chat) while not, so the apps still work if Reverb is down. `SampleData` now only feeds the model's unit tests.
+
+## Push notifications (Firebase)
+
+The code is in place but dormant. To switch it on:
+
+1. Create a Firebase project. Add four Android apps to it: `com.patulod.customer`, `com.patulod.customer.debug`, `com.patulod.rider` and `com.patulod.rider.debug`.
+2. Download `google-services.json` and put a copy in `android/app-customer/` and in `android/app-rider/`. The build applies the Google services plugin only where that file exists; without it, it prints a warning and builds as before.
+3. For the backend, download a service-account key (Project settings → Service accounts) and set `FIREBASE_CREDENTIALS` in `backend/.env` to its path.
+
+Once that's done, the apps register their push token after sign-in and ask for notification permission on Android 13+ (only then, because without Firebase nothing could arrive). Notifications use two channels, "Errands and offers" and "Messages", which people can turn off separately.
 
 ## The API
 

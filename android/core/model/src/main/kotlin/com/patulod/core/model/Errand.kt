@@ -127,6 +127,12 @@ data class Errand(
     /** Why it was cancelled, and by whom: "customer" or "rider". */
     val cancelReason: String? = null,
     val cancelledBy: String? = null,
+    /** Done, and this person hasn't rated the other side yet. */
+    val canReview: Boolean = false,
+    /** The stars this person gave the other side, once they have. */
+    val myRating: Int? = null,
+    /** The conversation with the other side takes new messages. */
+    val canMessage: Boolean = false,
 ) {
     /** Always zero. Patulod takes no commission, booking fee or service fee. */
     val platformFee: Money get() = Money.Zero

@@ -8,7 +8,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.patulod.core.designsystem.RateSheet
 import com.patulod.core.designsystem.ReasonDialog
+import androidx.compose.runtime.remember
 import com.patulod.core.model.PurchaseFunding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -61,10 +63,14 @@ fun TrackErrandScreen(
     onCompareOffers: () -> Unit,
     onConfirmDone: () -> Unit,
     onCancel: (reason: String) -> Unit,
+    onMessage: () -> Unit,
+    onRate: (rating: Int, comment: String, onDone: (Boolean) -> Unit) -> Unit,
     say: (String) -> Unit,
 ) {
     val colors = PatulodTheme.colors
     var cancelling by rememberSaveable { mutableStateOf(false) }
+    var rating by rememberSaveable { mutableStateOf(false) }
+    var sendingRating by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val rider = errand.rider
     val category = errand.category
@@ -80,7 +86,7 @@ fun TrackErrandScreen(
                         CircleIconButton(
                             icon = Icons.Outlined.ChatBubbleOutline,
                             description = "Message ${rider.firstName}",
-                            onClick = { say("Messaging isn't built yet") },
+                            onClick = onMessage,
                         )
                     }
                 },
@@ -100,7 +106,7 @@ fun TrackErrandScreen(
                 description = "Route from ${errand.pickup.label} to ${errand.dropoff.label}",
             )
         },
-        footer = footerFor(errand, onConfirmDone, onAskToCancel = { cancelling = true }, say),
+        footer = footerFor(errand, onConfirmDone, onAskToCancel = { cancelling = true }, onAskToRate = { rating = true }),
     ) {
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -201,6 +207,22 @@ fun TrackErrandScreen(
         Spacer(Modifier.height(8.dp))
     }
 
+    if (rating && rider != null) {
+        RateSheet(
+            title = "Rate ${rider.firstName}",
+            message = "How did it go? Other customers see your stars when ${rider.firstName} offers on their errands.",
+            sending = sendingRating,
+            onSubmit = { stars, comment ->
+                sendingRating = true
+                onRate(stars, comment) { done ->
+                    sendingRating = false
+                    if (done) rating = false
+                }
+            },
+            onDismiss = { rating = false },
+        )
+    }
+
     if (cancelling) {
         ReasonDialog(
             title = "Cancel this $noun?",
@@ -225,7 +247,7 @@ private fun footerFor(
     errand: Errand,
     onConfirmDone: () -> Unit,
     onAskToCancel: () -> Unit,
-    say: (String) -> Unit,
+    onAskToRate: () -> Unit,
 ): (@Composable ColumnScope.() -> Unit)? {
     val rider = errand.rider
     val cancelLink: @Composable ColumnScope.() -> Unit = {
@@ -241,8 +263,20 @@ private fun footerFor(
         ErrandCopy.customerCanConfirm(errand.status) -> {
             { SlideToConfirm(text = ErrandCopy.customerConfirmAction(errand.category), onConfirmed = onConfirmDone) }
         }
-        errand.status == ErrandStatus.Completed && rider != null -> {
-            { PrimaryButton(text = "Rate ${rider.firstName}", onClick = { say("Ratings aren't built yet") }) }
+        errand.status == ErrandStatus.Completed && rider != null && errand.canReview -> {
+            { PrimaryButton(text = "Rate ${rider.firstName}", onClick = onAskToRate) }
+        }
+        errand.status == ErrandStatus.Completed && rider != null && errand.myRating != null -> {
+            {
+                Text(
+                    text = "You gave ${rider.firstName} ${"★".repeat(errand.myRating ?: 0)}. Thank you.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PatulodTheme.colors.inkSecondary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                )
+            }
         }
         // Until the rider has the goods or the passenger, the customer can still call it off.
         errand.status == ErrandStatus.Open || errand.status == ErrandStatus.Assigned || errand.status == ErrandStatus.OnTheWay ->

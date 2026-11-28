@@ -52,6 +52,9 @@ fun ErrandDto.toErrand(): Errand {
         openUntil = if (status == ErrandStatus.Open) parseApiTime(expiresAt) else null,
         cancelReason = cancelReason,
         cancelledBy = cancelledBy,
+        canReview = canReview,
+        myRating = myReview?.rating,
+        canMessage = canMessage,
     )
 }
 

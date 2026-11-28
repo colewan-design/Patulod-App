@@ -10,10 +10,13 @@ import com.patulod.core.network.ApiException
 import com.patulod.core.network.CancelErrand
 import com.patulod.core.network.ErrandDto
 import com.patulod.core.network.NewErrand
+import com.patulod.core.network.ReviewDto
 import com.patulod.core.network.ServiceAreaDto
 import com.patulod.core.network.apiCall
 import com.patulod.core.network.toErrand
 import com.patulod.core.network.toOffer
+import com.patulod.core.realtime.Live
+import com.patulod.core.realtime.LiveEvent
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -60,13 +63,14 @@ data class CustomerUiState(
 /**
  * The customer app's state, read from the Patulod API.
  *
- * There is no live channel yet (Reverb arrives in Phase 3), so while the app
- * is on screen it re-reads the errands every few seconds, and the offers of
- * whichever errand the customer is looking at. Screens read [state] and call
- * these methods only.
+ * Live events from Reverb (a new offer, a rider's step) make it re-read at
+ * once. It also re-reads on a timer, often while the live connection is down
+ * and rarely while it is up, so nothing is missed. Screens read [state] and
+ * call these methods only.
  */
 class CustomerViewModel(
     private val session: Session,
+    private val live: Live,
     private val ridesEnabled: Boolean,
     customerName: String,
 ) : ViewModel() {
@@ -92,6 +96,14 @@ class CustomerViewModel(
             }
         }
         viewModelScope.launch { loadAreas() }
+        viewModelScope.launch {
+            live.events.collect { event ->
+                when (event) {
+                    is LiveEvent.ErrandChanged, is LiveEvent.OfferChanged, LiveEvent.Reconnected -> refresh()
+                    else -> Unit
+                }
+            }
+        }
     }
 
     /** Starts re-reading while the app is on screen. Safe to call again. */
@@ -100,7 +112,7 @@ class CustomerViewModel(
         polling = viewModelScope.launch {
             while (isActive) {
                 refresh()
-                delay(POLL_MS)
+                delay(if (live.connected.value) POLL_LIVE_MS else POLL_MS)
             }
         }
     }
@@ -162,6 +174,10 @@ class CustomerViewModel(
     /** Calls the errand off with a reason. [onDone] is told whether it worked. */
     fun cancel(id: String, reason: String, onDone: (Boolean) -> Unit = {}) =
         act(onDone) { session.api.cancelErrand(id.toLong(), CancelErrand(reason)) }
+
+    /** Rates the rider of a finished errand. [onDone] is told whether it worked. */
+    fun review(id: String, rating: Int, comment: String, onDone: (Boolean) -> Unit) =
+        act(onDone) { session.api.review(id.toLong(), ReviewDto(rating, comment.ifBlank { null })) }
 
     /** Re-reads the errands now, e.g. on pull to refresh. */
     fun refreshNow() {
@@ -231,6 +247,7 @@ class CustomerViewModel(
 
     private companion object {
         const val POLL_MS = 8_000L
+        const val POLL_LIVE_MS = 30_000L
         const val CLOCK_TICK_MS = 30_000L
     }
 }

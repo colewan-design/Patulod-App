@@ -1,5 +1,9 @@
 package com.patulod.customer
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -17,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,7 +34,11 @@ import com.patulod.core.auth.Session
 import com.patulod.core.auth.SessionGate
 import com.patulod.core.auth.SignInScreen
 import com.patulod.core.model.ErrandCategory
+import com.patulod.core.model.ErrandCopy
 import com.patulod.core.network.UserDto
+import com.patulod.core.realtime.Live
+import com.patulod.core.realtime.PatulodPush
+import com.patulod.feature.messaging.ErrandChat
 import com.patulod.customer.ui.EnsureAreas
 import com.patulod.customer.ui.HomeScreen
 import com.patulod.customer.ui.MyErrandsScreen
@@ -45,8 +54,10 @@ private object Routes {
     const val ERRANDS = "errands/{tab}"
     const val ERRAND = "errand/{id}"
     const val OFFERS = "errand/{id}/offers"
+    const val CHAT = "errand/{id}/chat"
 
     fun post(category: ErrandCategory) = "post/${category.wire}"
+    fun chat(id: String) = "errand/$id/chat"
     fun errands(history: Boolean) = "errands/${if (history) "history" else "going"}"
     fun errand(id: String) = "errand/$id"
     fun offers(id: String) = "errand/$id/offers"
@@ -87,8 +98,9 @@ private fun SignedOut(session: Session) {
 private fun SignedIn(
     session: Session,
     user: UserDto,
+    live: Live = rememberLive(),
     viewModel: CustomerViewModel = viewModel(key = "customer-${user.id}") {
-        CustomerViewModel(session, ridesEnabled = BuildConfig.RIDES_ENABLED, customerName = user.name.orEmpty())
+        CustomerViewModel(session, live, ridesEnabled = BuildConfig.RIDES_ENABLED, customerName = user.name.orEmpty())
     },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -106,11 +118,16 @@ private fun SignedIn(
     }
     LaunchedEffect(viewModel) { viewModel.messages.collect(say) }
 
-    // Fresh while on screen, quiet in the background (no live channel until Phase 3).
+    // Live over Reverb while on screen; pushes (once Firebase is set up) while it isn't.
     LifecycleResumeEffect(viewModel) {
+        live.start(user.id, rider = false)
         viewModel.resume()
-        onPauseOrDispose { viewModel.pause() }
+        onPauseOrDispose {
+            viewModel.pause()
+            live.stop()
+        }
     }
+    PushSetup(session, app = "customer", userId = user.id)
 
     Box(Modifier.fillMaxSize()) {
         NavHost(navController = nav, startDestination = Routes.HOME) {
@@ -168,7 +185,31 @@ private fun SignedIn(
                                 if (done) say("${if (errand.category.isRide) "Ride" else "Errand"} cancelled.")
                             }
                         },
+                        onMessage = { nav.navigate(Routes.chat(errand.id)) },
+                        onRate = { stars, comment, onDone ->
+                            viewModel.review(errand.id, stars, comment) { done ->
+                                onDone(done)
+                                if (done) say("Thanks for rating ${errand.rider?.firstName ?: "your rider"}.")
+                            }
+                        },
                         say = say,
+                    )
+                }
+            }
+            composable(Routes.CHAT) { entry ->
+                val errand = state.find(entry.arguments?.getString("id"))
+                val rider = errand?.rider
+                if (errand == null || rider == null) {
+                    if (!state.loading) LaunchedEffect(Unit) { nav.popBackStack() }
+                } else {
+                    ErrandChat(
+                        session = session,
+                        live = live,
+                        errandId = errand.id,
+                        otherName = rider.firstName,
+                        errandTitle = ErrandCopy.title(errand),
+                        canMessage = errand.canMessage,
+                        onBack = { nav.popBackStack() },
                     )
                 }
             }
@@ -217,5 +258,21 @@ private fun SignedIn(
             },
             onDismiss = { accountOpen = false },
         )
+    }
+}
+
+/**
+ * Registers this phone for pushes, and asks for permission to show them, but
+ * only in a build with Firebase set up: asking when nothing can arrive is noise.
+ */
+@Composable
+private fun PushSetup(session: Session, app: String, userId: Long) {
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(userId) {
+        PatulodPush.register(context, session, app)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && PatulodPush.isAvailable(context) && PatulodPush.needsPermission(context)) {
+            ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 }

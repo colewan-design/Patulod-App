@@ -1,5 +1,9 @@
 package com.patulod.rider
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -16,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,8 +32,12 @@ import com.patulod.core.auth.AccountSheet
 import com.patulod.core.auth.Session
 import com.patulod.core.auth.SessionGate
 import com.patulod.core.auth.SignInScreen
+import com.patulod.core.model.ErrandCopy
 import com.patulod.core.model.ErrandStatus
+import com.patulod.feature.messaging.ErrandChat
 import com.patulod.core.network.UserDto
+import com.patulod.core.realtime.Live
+import com.patulod.core.realtime.PatulodPush
 import com.patulod.rider.application.RiderApplicationFlow
 import com.patulod.rider.ui.ActiveErrandScreen
 import com.patulod.rider.ui.MyOffersScreen
@@ -40,6 +49,7 @@ private object Routes {
     const val HOME = "home"
     const val ACTIVE = "active"
     const val OFFERS = "offers"
+    const val CHAT = "chat"
 }
 
 /**
@@ -75,8 +85,9 @@ fun RiderApp() {
 private fun RiderHome(
     session: Session,
     user: UserDto,
+    live: Live = rememberLive(),
     viewModel: RiderViewModel = viewModel(key = "rider-${user.id}") {
-        RiderViewModel(ridesEnabled = BuildConfig.RIDES_ENABLED, session = session, user = user)
+        RiderViewModel(ridesEnabled = BuildConfig.RIDES_ENABLED, session = session, live = live, user = user)
     },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -96,11 +107,16 @@ private fun RiderHome(
     }
     LaunchedEffect(viewModel) { viewModel.messages.collect(say) }
 
-    // Fresh while on screen, quiet in the background (no live channel until Phase 3).
+    // Live over Reverb while on screen, feed included; pushes (once Firebase is set up) while it isn't.
     LifecycleResumeEffect(viewModel) {
+        live.start(user.id, rider = true)
         viewModel.resume()
-        onPauseOrDispose { viewModel.pause() }
+        onPauseOrDispose {
+            viewModel.pause()
+            live.stop()
+        }
     }
+    PushSetup(session, app = "rider", userId = user.id)
 
     Box(Modifier.fillMaxSize()) {
         NavHost(navController = nav, startDestination = Routes.HOME) {
@@ -116,7 +132,13 @@ private fun RiderHome(
                         nav.navigate(Routes.OFFERS)
                     },
                     onFilter = viewModel::setFilter,
-                    say = say,
+                    onOpenMessages = {
+                        if (state.active?.customerName != null) {
+                            nav.navigate(Routes.CHAT)
+                        } else {
+                            say("Messages open once a customer chooses your offer.")
+                        }
+                    },
                 )
             }
             composable(Routes.ACTIVE) {
@@ -144,8 +166,32 @@ private fun RiderHome(
                         onCancel = { reason ->
                             viewModel.cancelActive(reason) { done -> if (done) say("Cancelled. The customer can post it again.") }
                         },
+                        onMessage = { nav.navigate(Routes.CHAT) },
+                        onRate = { stars, comment, onDone ->
+                            viewModel.reviewActive(stars, comment) { done ->
+                                onDone(done)
+                                if (done) say("Thanks for rating ${active.customerName ?: "the customer"}.")
+                            }
+                        },
                         say = say,
                         stepping = stepping,
+                    )
+                }
+            }
+            composable(Routes.CHAT) {
+                val active = state.active
+                val customer = active?.customerName
+                if (active == null || customer == null) {
+                    LaunchedEffect(Unit) { nav.popBackStack() }
+                } else {
+                    ErrandChat(
+                        session = session,
+                        live = live,
+                        errandId = active.id,
+                        otherName = customer,
+                        errandTitle = ErrandCopy.title(active),
+                        canMessage = active.canMessage,
+                        onBack = { nav.popBackStack() },
                     )
                 }
             }
@@ -205,5 +251,21 @@ private fun RiderHome(
             },
             onDismiss = { accountOpen = false },
         )
+    }
+}
+
+/**
+ * Registers this phone for pushes, and asks for permission to show them, but
+ * only in a build with Firebase set up: asking when nothing can arrive is noise.
+ */
+@Composable
+private fun PushSetup(session: Session, app: String, userId: Long) {
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(userId) {
+        PatulodPush.register(context, session, app)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && PatulodPush.isAvailable(context) && PatulodPush.needsPermission(context)) {
+            ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 }

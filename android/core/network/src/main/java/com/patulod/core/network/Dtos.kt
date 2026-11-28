@@ -165,7 +165,42 @@ data class ErrandDto(
     /** A rider's view: the offer they sent on this errand, if any. */
     @SerialName("my_offer") val myOffer: OfferDto? = null,
     val events: List<ErrandEventDto> = emptyList(),
+    /** This person's rating of the other side, once given. */
+    @SerialName("my_review") val myReview: ReviewDto? = null,
+    /** Done, with a rider, and not rated by this person yet. */
+    @SerialName("can_review") val canReview: Boolean = false,
+    /** The conversation with the other side is open for new messages. */
+    @SerialName("can_message") val canMessage: Boolean = false,
 )
+
+@Serializable
+data class ReviewDto(val rating: Int, val comment: String? = null)
+
+/** One message about an errand. [mine] says which side of the conversation it sits on. */
+@Serializable
+data class MessageDto(
+    val id: Long,
+    val body: String,
+    @SerialName("sent_at") val sentAt: String,
+    val mine: Boolean,
+)
+
+@Serializable
+data class NewMessage(val body: String)
+
+/** Where to connect for live updates (Laravel Reverb). A null [host] means the API's own host. */
+@Serializable
+data class RealtimeDto(
+    val key: String,
+    val host: String? = null,
+    val port: Int,
+    val scheme: String,
+    @SerialName("auth_path") val authPath: String = "broadcasting/auth",
+)
+
+/** This phone's Firebase Cloud Messaging token, and which app holds it: "customer" or "rider". */
+@Serializable
+data class PushToken(val token: String, val app: String)
 
 @Serializable
 data class OfferDto(

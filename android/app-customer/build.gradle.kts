@@ -7,6 +7,18 @@ plugins {
 }
 
 /*
+ * Push notifications switch on when this app's google-services.json, from the
+ * Firebase console, sits next to this file. Register both application IDs
+ * there (the release one and the ".debug" one). Without it the app builds and
+ * runs as before: live updates over Reverb while it's open, no pushes.
+ */
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.warn("Patulod: no google-services.json in ${project.name}, so push notifications are off.")
+}
+
+/*
  * Passenger rides ("Patulod" in the app) are built but stay off in release
  * builds until the transport permit and insurance are verified (stack.md §13).
  * Debug builds show them. `-Ppatulod.rides=true|false` overrides either.
@@ -70,6 +82,8 @@ dependencies {
     implementation(project(":core:auth"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:maps"))
+    implementation(project(":core:realtime"))
+    implementation(project(":feature:messaging"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

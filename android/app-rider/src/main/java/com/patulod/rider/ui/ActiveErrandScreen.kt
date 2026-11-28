@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -34,6 +35,7 @@ import com.patulod.core.designsystem.InfoRow
 import com.patulod.core.designsystem.MapSheetScaffold
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PrimaryButton
+import com.patulod.core.designsystem.RateSheet
 import com.patulod.core.designsystem.ReasonDialog
 import com.patulod.core.designsystem.SlideToConfirm
 import com.patulod.core.designsystem.dial
@@ -57,11 +59,15 @@ fun ActiveErrandScreen(
     onBack: () -> Unit,
     onAdvance: () -> Unit,
     onCancel: (reason: String) -> Unit,
+    onMessage: () -> Unit,
+    onRate: (rating: Int, comment: String, onDone: (Boolean) -> Unit) -> Unit,
     say: (String) -> Unit,
     stepping: Boolean = false,
 ) {
     val colors = PatulodTheme.colors
     var cancelling by rememberSaveable { mutableStateOf(false) }
+    var rating by rememberSaveable { mutableStateOf(false) }
+    var sendingRating by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val stop = errand.nextStop
     val customerFirst = errand.customerName?.substringBefore(' ')
@@ -77,7 +83,7 @@ fun ActiveErrandScreen(
                         CircleIconButton(
                             icon = Icons.Outlined.ChatBubbleOutline,
                             description = "Message $customerFirst",
-                            onClick = { say("Messaging isn't built yet") },
+                            onClick = onMessage,
                         )
                     }
                 },
@@ -115,7 +121,7 @@ fun ActiveErrandScreen(
                 description = "Route from ${errand.pickup.label} to ${errand.dropoff.label}",
             )
         },
-        footer = footerFor(errand, onAdvance, onBack, onAskToCancel = { cancelling = true }, stepping = stepping),
+        footer = footerFor(errand, onAdvance, onBack, onAskToCancel = { cancelling = true }, onAskToRate = { rating = true }, stepping = stepping),
     ) {
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -191,6 +197,23 @@ fun ActiveErrandScreen(
         Spacer(Modifier.height(8.dp))
     }
 
+    if (rating) {
+        val who = customerFirst ?: "the customer"
+        RateSheet(
+            title = "Rate $who",
+            message = "How was it working with $who? Your rating helps Patulod spot problems early.",
+            sending = sendingRating,
+            onSubmit = { stars, comment ->
+                sendingRating = true
+                onRate(stars, comment) { done ->
+                    sendingRating = false
+                    if (done) rating = false
+                }
+            },
+            onDismiss = { rating = false },
+        )
+    }
+
     if (cancelling) {
         ReasonDialog(
             title = "Cancel this $noun?",
@@ -215,6 +238,7 @@ private fun footerFor(
     onAdvance: () -> Unit,
     onBack: () -> Unit,
     onAskToCancel: () -> Unit,
+    onAskToRate: () -> Unit,
     stepping: Boolean,
 ): (@Composable ColumnScope.() -> Unit)? {
     val action = ErrandCopy.riderSlideAction(errand.status, errand.category)
@@ -233,6 +257,14 @@ private fun footerFor(
                             color = PatulodTheme.colors.inkSecondary,
                         )
                     }
+                }
+            }
+        }
+        errand.status == ErrandStatus.Completed && errand.canReview -> {
+            {
+                PrimaryButton(text = "Rate ${errand.customerName?.substringBefore(' ') ?: "the customer"}", onClick = onAskToRate)
+                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+                    Text("Back to home", style = MaterialTheme.typography.bodyMedium, color = PatulodTheme.colors.inkSecondary)
                 }
             }
         }

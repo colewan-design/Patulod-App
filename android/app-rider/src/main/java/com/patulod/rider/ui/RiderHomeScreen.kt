@@ -74,11 +74,10 @@ fun RiderHomeScreen(
     onSetAvailable: (Boolean) -> Unit,
     onMakeOffer: (Errand) -> Unit,
     onOpenOffers: () -> Unit,
+    onOpenMessages: () -> Unit,
     onFilter: (ErrandCategory?) -> Unit,
-    say: (String) -> Unit,
 ) {
     val colors = PatulodTheme.colors
-    val notBuilt: (String) -> Unit = { say("$it isn't built yet") }
 
     LimeCardScaffold(
         topBar = {
@@ -124,7 +123,7 @@ fun RiderHomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 ActionTile(Icons.Filled.LocalOffer, "My offers", onOpenOffers, Modifier.weight(1f))
-                ActionTile(Icons.Filled.Forum, "Messages", { notBuilt("Messaging") }, Modifier.weight(1f))
+                ActionTile(Icons.Filled.Forum, "Messages", onOpenMessages, Modifier.weight(1f))
             }
 
             SectionHeader(

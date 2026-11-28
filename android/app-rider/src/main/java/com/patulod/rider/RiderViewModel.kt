@@ -12,9 +12,12 @@ import com.patulod.core.network.CancelErrand
 import com.patulod.core.network.ErrandStep
 import com.patulod.core.network.OfferDto
 import com.patulod.core.network.OfferTerms
+import com.patulod.core.network.ReviewDto
 import com.patulod.core.network.UserDto
 import com.patulod.core.network.apiCall
 import com.patulod.core.network.toErrand
+import com.patulod.core.realtime.Live
+import com.patulod.core.realtime.LiveEvent
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -69,11 +72,17 @@ data class RiderUiState(
  * The rider app's state, read from the Patulod API: availability, the feed
  * of open errands, this rider's offers, and the errand they carry.
  *
- * There is no live channel yet (Reverb arrives in Phase 3), so while the app
- * is on screen it re-reads every few seconds. Screens read [state] and call
- * these methods only.
+ * Live events from Reverb (a new errand in the feed, the customer's choice)
+ * make it re-read at once; a timer re-reads too, often while the live
+ * connection is down and rarely while it is up. Screens read [state] and
+ * call these methods only.
  */
-class RiderViewModel(private val ridesEnabled: Boolean, private val session: Session, user: UserDto) : ViewModel() {
+class RiderViewModel(
+    private val ridesEnabled: Boolean,
+    private val session: Session,
+    private val live: Live,
+    user: UserDto,
+) : ViewModel() {
 
     private val _state = MutableStateFlow(
         RiderUiState(
@@ -98,6 +107,17 @@ class RiderViewModel(private val ridesEnabled: Boolean, private val session: Ses
                 _state.update { it.copy(now = LocalDateTime.now()) }
             }
         }
+        viewModelScope.launch {
+            live.events.collect { event ->
+                when (event) {
+                    is LiveEvent.MessageSent -> Unit
+                    else -> {
+                        refresh()
+                        if (_state.value.myOffers.isNotEmpty()) loadMyOffers()
+                    }
+                }
+            }
+        }
     }
 
     /** Starts re-reading while the app is on screen. Safe to call again. */
@@ -106,7 +126,7 @@ class RiderViewModel(private val ridesEnabled: Boolean, private val session: Ses
         polling = viewModelScope.launch {
             while (isActive) {
                 refresh()
-                delay(POLL_MS)
+                delay(if (live.connected.value) POLL_LIVE_MS else POLL_MS)
             }
         }
     }
@@ -206,6 +226,21 @@ class RiderViewModel(private val ridesEnabled: Boolean, private val session: Ses
         }
     }
 
+    /** Rates the customer of the errand just finished. [onDone] is told whether it worked. */
+    fun reviewActive(rating: Int, comment: String, onDone: (Boolean) -> Unit) {
+        val active = _state.value.active ?: return onDone(false)
+        viewModelScope.launch {
+            try {
+                val rated = apiCall { session.api.review(active.id.toLong(), ReviewDto(rating, comment.ifBlank { null })) }.toErrand()
+                _state.update { it.copy(active = rated) }
+                onDone(true)
+            } catch (e: ApiException) {
+                _messages.tryEmit(e.message)
+                onDone(false)
+            }
+        }
+    }
+
     /** Calls the active errand off with a reason, before pickup only. */
     fun cancelActive(reason: String, onDone: (Boolean) -> Unit) {
         val active = _state.value.active ?: return onDone(false)
@@ -257,6 +292,7 @@ class RiderViewModel(private val ridesEnabled: Boolean, private val session: Ses
 
     private companion object {
         const val POLL_MS = 8_000L
+        const val POLL_LIVE_MS = 30_000L
         const val CLOCK_TICK_MS = 30_000L
     }
 }

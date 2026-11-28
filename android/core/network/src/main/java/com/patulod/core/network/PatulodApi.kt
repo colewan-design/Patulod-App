@@ -2,6 +2,9 @@ package com.patulod.core.network
 
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
+import okhttp3.ResponseBody
+import retrofit2.http.Field
+import retrofit2.http.FormUrlEncoded
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -53,6 +56,19 @@ interface PatulodApi {
     @PUT("rider/availability")
     suspend fun setAvailability(@Body body: AvailabilityRequest): AvailabilityResponse
 
+    /** Where to connect for live updates; 204 (a null body) when the server doesn't broadcast. */
+    @GET("realtime")
+    suspend fun realtime(): Response<RealtimeDto>
+
+    /** Signs a Reverb private-channel subscription. The body is the JSON the socket client wants. */
+    @FormUrlEncoded
+    @POST("broadcasting/auth")
+    suspend fun authorizeChannel(@Field("socket_id") socketId: String, @Field("channel_name") channelName: String): ResponseBody
+
+    /** Registers this phone for push notifications, or moves its token to this account. */
+    @PUT("devices/push-token")
+    suspend fun registerPushToken(@Body body: PushToken)
+
     /** The areas Patulod serves. Public. */
     @GET("service-areas")
     suspend fun serviceAreas(): List<ServiceAreaDto>
@@ -84,6 +100,17 @@ interface PatulodApi {
     /** The customer, or the assigned rider, calls it off with a reason. */
     @POST("errands/{id}/cancel")
     suspend fun cancelErrand(@Path("id") id: Long, @Body body: CancelErrand): ErrandDto
+
+    /** Rates the other side of a finished errand, once: 1–5 stars and an optional comment. */
+    @POST("errands/{id}/review")
+    suspend fun review(@Path("id") id: Long, @Body body: ReviewDto): ErrandDto
+
+    /** The conversation, oldest first: all of it, or only what came [after] a message id. */
+    @GET("errands/{id}/messages")
+    suspend fun messages(@Path("id") id: Long, @Query("after") after: Long? = null): List<MessageDto>
+
+    @POST("errands/{id}/messages")
+    suspend fun sendMessage(@Path("id") id: Long, @Body body: NewMessage): MessageDto
 
     // Riders (approved only).
 
