@@ -9,6 +9,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.patulod.core.auth.Session
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
 import com.patulod.core.network.ApiException
 import com.patulod.core.network.RiderApplicationDto
 import com.patulod.core.network.apiCall
@@ -28,7 +31,11 @@ import java.time.LocalDate
  * (plan §5.2). Approval itself happens in the admin portal; the [Session]
  * learns of it the next time the account is read.
  */
-internal class RiderApplicationViewModel(private val session: Session, private val app: Context) : ViewModel() {
+@HiltViewModel
+internal class RiderApplicationViewModel @Inject constructor(
+    private val session: Session,
+    @ApplicationContext private val app: Context,
+) : ViewModel() {
 
     /** The last application sent, or null if there has never been one. */
     var application by mutableStateOf<RiderApplicationDto?>(null)

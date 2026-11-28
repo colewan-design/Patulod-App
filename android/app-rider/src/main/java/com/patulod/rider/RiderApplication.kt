@@ -4,27 +4,69 @@ import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import com.patulod.core.auth.Session
+import com.patulod.core.auth.SessionState
+import com.patulod.core.database.AppPreferences
+import com.patulod.core.database.ErrandCache
 import com.patulod.core.realtime.Live
 import com.patulod.core.realtime.PatulodPush
 import com.patulod.core.realtime.PushHost
+import com.patulod.feature.photos.ErrandPhotoLoader
+import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
+/**
+ * The process's shared pieces, built by Hilt (di/AppModule.kt): the session
+ * (the API client, the token behind it and the signed-in account), the live
+ * connection, the errand cache, preferences and the photo loader.
+ */
+@HiltAndroidApp
 class RiderApplication : Application(), PushHost {
-    /** The process's one session: the API client, the token behind it and the signed-in account. */
-    override val session: Session by lazy { Session(this, BuildConfig.API_BASE_URL, appLabel = "PatulodRider") }
+
+    @Inject
+    override lateinit var session: Session
 
     /** Live updates over Reverb while the app is on screen. */
-    val live: Live by lazy { Live(session, BuildConfig.API_BASE_URL) }
+    @Inject
+    lateinit var live: Live
+
+    @Inject
+    lateinit var cache: ErrandCache
+
+    @Inject
+    lateinit var preferences: AppPreferences
+
+    @Inject
+    lateinit var photoLoader: ErrandPhotoLoader
 
     override val pushApp: String = "rider"
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
         PatulodPush.createChannels(this)
+        // A shared phone must not show the last person's errands: signing out empties the cache.
+        scope.launch {
+            session.state.collect { if (it is SessionState.SignedOut) cache.clear() }
+        }
     }
 }
 
-@Composable
-internal fun rememberSession(): Session = (LocalContext.current.applicationContext as RiderApplication).session
+private val app: RiderApplication
+    @Composable get() = LocalContext.current.applicationContext as RiderApplication
 
 @Composable
-internal fun rememberLive(): Live = (LocalContext.current.applicationContext as RiderApplication).live
+internal fun rememberSession(): Session = app.session
+
+@Composable
+internal fun rememberLive(): Live = app.live
+
+@Composable
+internal fun rememberPreferences(): AppPreferences = app.preferences
+
+@Composable
+internal fun rememberPhotoLoader(): ErrandPhotoLoader = app.photoLoader

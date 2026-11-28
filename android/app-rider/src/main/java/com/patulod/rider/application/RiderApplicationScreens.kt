@@ -77,6 +77,7 @@ import com.patulod.core.designsystem.StatusChip
 import com.patulod.core.network.RiderApplicationDto
 import com.patulod.core.network.RiderStatus
 import com.patulod.core.network.UserDto
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.patulod.feature.photos.Photo
 import com.patulod.feature.photos.Photos
 import kotlinx.coroutines.launch
@@ -96,7 +97,7 @@ import java.util.Locale
 @Composable
 internal fun RiderApplicationFlow(session: Session, user: UserDto) {
     val context = LocalContext.current
-    val vm = viewModel { RiderApplicationViewModel(session, context.applicationContext) }
+    val vm: RiderApplicationViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
     var accountOpen by rememberSaveable { mutableStateOf(false) }
     val status = user.rider?.status

@@ -5,6 +5,12 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.patulod.core.auth.Session
+import com.patulod.core.auth.SessionState
+import com.patulod.core.database.ErrandCache
+import com.patulod.core.network.UserDto
+import com.patulod.customer.di.RidesEnabled
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import com.patulod.core.model.Errand
 import com.patulod.core.model.MAX_PHOTOS_PER_KIND
 import com.patulod.core.model.Offer
@@ -21,6 +27,9 @@ import com.patulod.core.network.apiCall
 import com.patulod.core.network.toErrand
 import com.patulod.core.network.toOffer
 import com.patulod.core.network.toProfile
+import com.patulod.core.network.toSavedPlace
+import com.patulod.core.network.NewSavedPlace
+import com.patulod.core.model.SavedPlace
 import com.patulod.feature.photos.Photo
 import com.patulod.feature.photos.addErrandPhoto
 import com.patulod.feature.photos.preparePhoto
@@ -62,6 +71,10 @@ data class CustomerUiState(
     val uploadingTo: String? = null,
     /** Riders' profiles opened from offer cards, by rider id. */
     val riderProfiles: Map<String, RiderProfile> = emptyMap(),
+    /** Entries in the in-app history the customer hasn't seen. */
+    val unreadNotices: Int = 0,
+    /** Places the customer keeps, for one-tap stops in the post form. */
+    val savedPlaces: List<SavedPlace> = emptyList(),
 ) {
     /** The errand the home card follows: the first one a rider is working on. */
     val current: Errand? get() = errands.firstOrNull { it.status.isInProgress }
@@ -85,14 +98,18 @@ data class CustomerUiState(
  * and rarely while it is up, so nothing is missed. Screens read [state] and
  * call these methods only.
  */
-class CustomerViewModel(
+@HiltViewModel
+class CustomerViewModel @Inject constructor(
     private val session: Session,
     private val live: Live,
-    private val ridesEnabled: Boolean,
-    customerName: String,
+    private val cache: ErrandCache,
+    @RidesEnabled private val ridesEnabled: Boolean,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(CustomerUiState(customerName = customerName, ridesEnabled = ridesEnabled))
+    /** The signed-in customer this view model serves; it is keyed by their id. */
+    private val user: UserDto? = (session.state.value as? SessionState.SignedIn)?.user
+
+    private val _state = MutableStateFlow(CustomerUiState(customerName = user?.name.orEmpty(), ridesEnabled = ridesEnabled))
     val state: StateFlow<CustomerUiState> = _state.asStateFlow()
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -120,6 +137,8 @@ class CustomerViewModel(
             }
         }
         viewModelScope.launch { loadAreas() }
+        viewModelScope.launch { showCached() }
+        loadSavedPlaces()
         viewModelScope.launch {
             live.events.collect { event ->
                 when (event) {
@@ -297,15 +316,66 @@ class CustomerViewModel(
     private suspend fun refresh() {
         val editsBefore = errandEdits
         try {
-            val errands = apiCall { session.api.errands() }
-                .map { it.toErrand() }
-                .filter { ridesEnabled || !it.category.isRide }
+            val dtos = apiCall { session.api.errands() }
+            val errands = dtos.map { it.toErrand() }.filter { ridesEnabled || !it.category.isRide }
+            val unread = runCatching { apiCall { session.api.unreadNotifications(APP) }.unread }.getOrNull()
             if (editsBefore != errandEdits) return
-            _state.update { it.copy(errands = errands, loading = false, problem = null) }
+            _state.update { it.copy(errands = errands, loading = false, problem = null, unreadNotices = unread ?: it.unreadNotices) }
+            user?.id?.let { cache.write(it, ErrandCache.Scope.CustomerErrands, dtos) }
             watchedOffers?.let { loadOffers(it) }
         } catch (e: ApiException) {
             // Offline with errands on screen: keep showing them rather than an error.
             _state.update { it.copy(loading = false, problem = if (it.errands.isEmpty()) e.message else null) }
+        }
+    }
+
+    /** The errands from the last visit, at once, until the API answers. */
+    private suspend fun showCached() {
+        val id = user?.id ?: return
+        val cached = cache.read(id, ErrandCache.Scope.CustomerErrands).map { it.toErrand() }.filter { ridesEnabled || !it.category.isRide }
+        if (cached.isEmpty()) return
+        _state.update { if (it.errands.isEmpty()) it.copy(errands = cached, loading = false) else it }
+    }
+
+    /** The history was opened: nothing in it is unread any more. */
+    fun clearUnreadNotices() {
+        _state.update { it.copy(unreadNotices = 0) }
+    }
+
+    fun loadSavedPlaces() {
+        viewModelScope.launch {
+            try {
+                val places = apiCall { session.api.savedPlaces() }.map { it.toSavedPlace() }
+                _state.update { it.copy(savedPlaces = places) }
+            } catch (_: ApiException) {
+                // The post form simply shows no shortcuts; the places screen asks again.
+            }
+        }
+    }
+
+    /** Keeps a place. [onDone] gets null when it worked, or the field errors and message to show. */
+    fun addSavedPlace(body: NewSavedPlace, onDone: (ApiException?) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val place = apiCall { session.api.addSavedPlace(body) }.toSavedPlace()
+                _state.update { it.copy(savedPlaces = it.savedPlaces + place) }
+                onDone(null)
+            } catch (e: ApiException) {
+                onDone(e)
+            }
+        }
+    }
+
+    fun deleteSavedPlace(id: String) {
+        val before = _state.value.savedPlaces
+        _state.update { state -> state.copy(savedPlaces = state.savedPlaces.filterNot { it.id == id }) }
+        viewModelScope.launch {
+            try {
+                apiCall { session.api.deleteSavedPlace(id.toLong()) }
+            } catch (e: ApiException) {
+                _state.update { it.copy(savedPlaces = before) }
+                _messages.tryEmit(e.message)
+            }
         }
     }
 
@@ -359,6 +429,8 @@ class CustomerViewModel(
     }
 
     private companion object {
+        /** This app's side of the in-app history. */
+        const val APP = "customer"
         const val POLL_MS = 8_000L
         const val POLL_LIVE_MS = 30_000L
         const val CLOCK_TICK_MS = 30_000L

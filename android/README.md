@@ -12,6 +12,8 @@ Two apps in one Gradle build (`stack.md` §7):
 | `:core:maps` | `RouteMap`: Mapbox streets with the road route between an errand's stops, for the tracking screens. `PlaceSearch`: Mapbox place and address suggestions for the post-errand form |
 | `:core:model` | Errands, statuses, money, status wording, sample data. Plain Kotlin with JVM unit tests |
 | `:feature:messaging` | The conversation between an errand's customer and its rider, shared by both apps |
+| `:core:database` | What the phone keeps: a Room cache of the errands last read from the API (cleared on sign-out) and DataStore preferences (onboarding seen, the rider's service area) |
+| `:feature:account` | Shared by both apps: the menu, the profile (photo, name, number, how to be reached) and the in-app notification history |
 | `:feature:photos` | Photos on errands: camera and gallery capture (its `FileProvider` is declared here for both apps), shrinking to 1920 px JPEG, upload, and showing an errand's photos, fetched with the person's token |
 | `:core:realtime` | `Live`: the Reverb connection while an app is open. `PatulodPush`: Firebase Cloud Messaging, dormant until an app has its `google-services.json` |
 
@@ -32,6 +34,12 @@ From **Phase 3**:
 - the customer and rider message each other from the tracking screens, with a dot on the chat button for unread messages. The rider's Messages tile lists the errands they carried, so a finished errand's conversation stays reachable
 - photos: up to three optional reference photos when posting (or later, while it's open), shown to riders in the feed and the offer sheet; and the rider's optional proof of pickup and of completion, from the camera only, which only the customer sees. No photos on rides
 - a rider hears "Ana chose your offer" when it happens while the app is open
+- a bell on both home screens with the in-app notification history, which works without Firebase: new offers, the customer's choice, "another rider was chosen", "your offer closed", steps and photos
+- a menu in both apps: profile with photo and "messages only" (the other side is told), customers' saved places (one tap fills a stop in the post form), riders' own profile with earnings, their errands, and service settings (the feed's area)
+- cold starts show the last known state at once, even offline: the account is kept encrypted with the token, and the errands in a Room cache
+- onboarding shows once per install
+
+Hilt builds the app-wide pieces (`di/AppModule.kt` in each app: session, live connection, database, preferences, photo loader) and the two main view models. The sign-in, chat, profile and notification view models live in library modules and keep small manual factories.
 
 While an app is on screen it holds a Reverb connection (see `../backend/README.md`). A new errand, offer, step or message makes it re-read straight away. It also re-reads on a timer, every 30 seconds while connected and every 8 (4 in a chat) while not, so the apps still work if Reverb is down. `SampleData` now only feeds the model's unit tests.
 

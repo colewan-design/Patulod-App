@@ -181,6 +181,13 @@ fun ActiveErrandScreen(
 
         Spacer(Modifier.height(10.dp))
         errand.customerName?.let { InfoRow(if (ride) "Passenger" else "Customer", it) }
+        if (errand.customerPrefersMessages && !errand.status.isTerminal) {
+            Text(
+                text = "${customerFirst ?: "They"} would rather be messaged than called.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkSecondary,
+            )
+        }
         InfoRow("Pickup", listOfNotNull(errand.pickup.label, errand.pickup.address).joinToString(", "))
         InfoRow(ErrandCopy.dropoffLabel(errand.category), errand.dropoff.address ?: errand.dropoff.area)
         errand.dropoff.landmark?.let { InfoRow("Landmark", it) }

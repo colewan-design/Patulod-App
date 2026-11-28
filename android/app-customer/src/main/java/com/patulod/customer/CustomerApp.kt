@@ -26,11 +26,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.patulod.core.auth.AccountSheet
 import com.patulod.core.auth.Session
 import com.patulod.core.auth.SessionGate
 import com.patulod.core.auth.SignInScreen
@@ -40,7 +39,6 @@ import com.patulod.core.network.UserDto
 import com.patulod.core.realtime.Live
 import com.patulod.core.realtime.PatulodPush
 import com.patulod.feature.messaging.ErrandChat
-import com.patulod.feature.photos.ErrandPhotoLoader
 import com.patulod.feature.photos.LocalErrandPhotoLoader
 import com.patulod.customer.ui.EnsureAreas
 import com.patulod.customer.ui.HomeScreen
@@ -48,7 +46,18 @@ import com.patulod.customer.ui.MyErrandsScreen
 import com.patulod.customer.ui.OffersScreen
 import com.patulod.customer.ui.OnboardingScreen
 import com.patulod.customer.ui.PostErrandScreen
-import com.patulod.customer.ui.RiderProfileScreen
+import com.patulod.core.designsystem.profile.RiderProfileScreen
+import com.patulod.customer.ui.SavedPlacesScreen
+import com.patulod.feature.account.AccountMenuScreen
+import com.patulod.feature.account.MenuEntry
+import com.patulod.feature.account.NoticesScreen
+import com.patulod.feature.account.ProfileScreen
+import com.patulod.feature.photos.UserAvatar
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
 import com.patulod.customer.ui.TrackErrandScreen
 import kotlinx.coroutines.launch
 
@@ -60,6 +69,10 @@ private object Routes {
     const val OFFERS = "errand/{id}/offers"
     const val CHAT = "errand/{id}/chat"
     const val RIDER = "rider/{id}"
+    const val MENU = "menu"
+    const val PROFILE = "profile"
+    const val PLACES = "places"
+    const val NOTICES = "notices"
 
     fun post(category: ErrandCategory) = "post/${category.wire}"
     fun chat(id: String) = "errand/$id/chat"
@@ -70,8 +83,9 @@ private object Routes {
 }
 
 /**
- * Signed out: the onboarding, then sign-in. A new account then adds its name
- * and number. Signed in with a complete profile: the app itself.
+ * Signed out: the onboarding the first time (DataStore remembers it was seen),
+ * then sign-in. A new account then adds its name and number. Signed in with a
+ * complete profile: the app itself.
  */
 @Composable
 fun CustomerApp() {
@@ -87,16 +101,25 @@ fun CustomerApp() {
 
 @Composable
 private fun SignedOut(session: Session) {
+    val preferences = rememberPreferences()
+    val seen by preferences.onboardingSeen.collectAsStateWithLifecycle(initialValue = null)
+    val scope = rememberCoroutineScope()
     var signingIn by rememberSaveable { mutableStateOf(false) }
-    if (signingIn) {
-        SignInScreen(
+    when {
+        // Still reading the flag: a blank page for a moment, not a flash of the wrong screen.
+        seen == null -> Box(Modifier.fillMaxSize())
+        signingIn || seen == true -> SignInScreen(
             session = session,
             title = "Sign in or sign up",
             intro = "Enter your email and we'll send you a code. There's no password to remember.",
-            onBack = { signingIn = false },
+            onBack = if (seen == true) null else ({ signingIn = false }),
         )
-    } else {
-        OnboardingScreen(onStart = { signingIn = true })
+        else -> OnboardingScreen(
+            onStart = {
+                signingIn = true
+                scope.launch { preferences.markOnboardingSeen() }
+            },
+        )
     }
 }
 
@@ -105,17 +128,14 @@ private fun SignedIn(
     session: Session,
     user: UserDto,
     live: Live = rememberLive(),
-    viewModel: CustomerViewModel = viewModel(key = "customer-${user.id}") {
-        CustomerViewModel(session, live, ridesEnabled = BuildConfig.RIDES_ENABLED, customerName = user.name.orEmpty())
-    },
+    viewModel: CustomerViewModel = hiltViewModel(key = "customer-${user.id}"),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var accountOpen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
-    val photoLoader = remember(session) { ErrandPhotoLoader(session) }
+    val photoLoader = rememberPhotoLoader()
 
     // One place for every short message: failures, confirmations, features not built yet.
     val say: (String) -> Unit = { message ->
@@ -143,7 +163,8 @@ private fun SignedIn(
                 composable(Routes.HOME) {
                     HomeScreen(
                         state = state.copy(customerName = user.name ?: state.customerName),
-                        onOpenMenu = { accountOpen = true },
+                        onOpenMenu = { nav.navigate(Routes.MENU) },
+                        onOpenNotices = { nav.navigate(Routes.NOTICES) },
                         onOpenErrand = { nav.navigate(Routes.errand(it)) },
                         onBookRide = { nav.navigate(Routes.post(ErrandCategory.Ride)) },
                         onPost = {
@@ -177,6 +198,7 @@ private fun SignedIn(
                             preparingPhoto = state.preparingPhoto,
                             onAddPhoto = { uri -> viewModel.addDraftPhoto(context, uri) },
                             onRemovePhoto = viewModel::removeDraftPhoto,
+                            savedPlaces = state.savedPlaces,
                         )
                     }
                 }
@@ -275,8 +297,61 @@ private fun SignedIn(
                         LaunchedEffect(Unit) { nav.popBackStack() }
                     } else {
                         LaunchedEffect(riderId) { viewModel.loadRiderProfile(riderId) }
-                        RiderProfileScreen(profile = state.riderProfiles[riderId], onBack = { nav.popBackStack() })
+                        val profile = state.riderProfiles[riderId]
+                        RiderProfileScreen(
+                            profile = profile,
+                            onBack = { nav.popBackStack() },
+                            avatar = { size -> profile?.let { UserAvatar(it.rider.name, it.rider.avatarUrl, size = size) } },
+                        )
                     }
+                }
+                composable(Routes.MENU) {
+                    AccountMenuScreen(
+                        user = user,
+                        subtitle = user.email,
+                        entries = listOf(
+                            MenuEntry(Icons.Outlined.Person, "Profile", "Photo, name, number, how to reach you") { nav.navigate(Routes.PROFILE) },
+                            MenuEntry(Icons.Outlined.Bookmarks, "Saved places", savedPlacesLabel(state.savedPlaces.size)) { nav.navigate(Routes.PLACES) },
+                            MenuEntry(Icons.AutoMirrored.Outlined.ReceiptLong, "My errands", "Going and history") { nav.navigate(Routes.errands(history = false)) },
+                            MenuEntry(
+                                icon = Icons.Outlined.Notifications,
+                                label = "Notifications",
+                                detail = if (state.unreadNotices > 0) "${state.unreadNotices} new" else "News about your errands",
+                                badge = state.unreadNotices > 0,
+                            ) { nav.navigate(Routes.NOTICES) },
+                        ),
+                        onBack = { nav.popBackStack() },
+                        onSignOut = { scope.launch { session.signOut() } },
+                    )
+                }
+                composable(Routes.PROFILE) {
+                    ProfileScreen(
+                        session = session,
+                        user = user,
+                        audience = "The rider you choose sees it, and riders whose offers you're looking at.",
+                        onBack = { nav.popBackStack() },
+                        say = say,
+                    )
+                }
+                composable(Routes.PLACES) {
+                    EnsureAreas(state.areas, viewModel::ensureAreas)
+                    LaunchedEffect(Unit) { viewModel.loadSavedPlaces() }
+                    SavedPlacesScreen(
+                        places = state.savedPlaces,
+                        areas = state.areas,
+                        onBack = { nav.popBackStack() },
+                        onAdd = viewModel::addSavedPlace,
+                        onDelete = viewModel::deleteSavedPlace,
+                    )
+                }
+                composable(Routes.NOTICES) {
+                    NoticesScreen(
+                        session = session,
+                        app = "customer",
+                        onBack = { nav.popBackStack() },
+                        onSeen = viewModel::clearUnreadNotices,
+                        onOpenErrand = { id -> if (state.find(id) != null) nav.navigate(Routes.errand(id)) else say("That errand is no longer in your list.") },
+                    )
                 }
             }
 
@@ -290,16 +365,6 @@ private fun SignedIn(
         }
     }
 
-    if (accountOpen) {
-        AccountSheet(
-            user = user,
-            onSignOut = {
-                accountOpen = false
-                scope.launch { session.signOut() }
-            },
-            onDismiss = { accountOpen = false },
-        )
-    }
 }
 
 /**
@@ -316,4 +381,10 @@ private fun PushSetup(session: Session, app: String, userId: Long) {
             ask.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
+}
+
+private fun savedPlacesLabel(count: Int): String = when (count) {
+    0 -> "Home, work: fill a stop in one tap"
+    1 -> "1 place"
+    else -> "$count places"
 }

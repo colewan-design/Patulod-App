@@ -12,9 +12,10 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Keeps the API token encrypted at rest (stack.md §9): AES-GCM under a key
- * that never leaves the Android Keystore. Both apps have backups off, so the
- * ciphertext stays on this device, where the key is.
+ * Keeps the API token, and the account as last read with it, encrypted at
+ * rest (stack.md §9): AES-GCM under a key that never leaves the Android
+ * Keystore. Both apps have backups off, so the ciphertext stays on this
+ * device, where the key is.
  */
 internal class TokenStore(context: Context) {
 
@@ -27,7 +28,15 @@ internal class TokenStore(context: Context) {
 
     fun write(token: String) = prefs.edit { putString(KEY_TOKEN, encrypt(token)) }
 
-    fun clear() = prefs.edit { remove(KEY_TOKEN) }
+    /** The account as JSON, as the API last showed it; null when none is kept or it can't be opened. */
+    fun readUser(): String? = prefs.getString(KEY_USER, null)?.let { runCatching { decrypt(it) }.getOrNull() }
+
+    fun writeUser(json: String) = prefs.edit { putString(KEY_USER, encrypt(json)) }
+
+    fun clear() = prefs.edit {
+        remove(KEY_TOKEN)
+        remove(KEY_USER)
+    }
 
     private fun encrypt(plain: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
@@ -61,6 +70,7 @@ internal class TokenStore(context: Context) {
         const val KEYSTORE = "AndroidKeyStore"
         const val ALIAS = "patulod_session_key"
         const val KEY_TOKEN = "token"
+        const val KEY_USER = "user"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV_BYTES = 12
         const val TAG_BITS = 128

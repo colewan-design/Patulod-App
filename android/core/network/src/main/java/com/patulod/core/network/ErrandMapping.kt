@@ -12,7 +12,10 @@ import com.patulod.core.model.PhotoKind
 import com.patulod.core.model.Place
 import com.patulod.core.model.PurchaseFunding
 import com.patulod.core.model.Rider
+import com.patulod.core.model.Earnings
+import com.patulod.core.model.Notice
 import com.patulod.core.model.RiderProfile
+import com.patulod.core.model.SavedPlace
 import com.patulod.core.model.RiderReview
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -53,6 +56,8 @@ fun ErrandDto.toErrand(): Errand {
         rider = rider?.toRider(),
         customerName = customer?.name,
         customerPhone = customer?.mobile,
+        customerAvatarUrl = customer?.avatarUrl,
+        customerPrefersMessages = customer?.prefersMessages ?: false,
         paymentMethod = paymentLabel(paymentMethod),
         openUntil = if (status == ErrandStatus.Open) parseApiTime(expiresAt) else null,
         cancelReason = cancelReason,
@@ -88,6 +93,8 @@ fun PublicRiderDto.toRider(): Rider = Rider(
     completedErrands = completedErrands,
     verified = verified,
     vehicle = vehicle,
+    avatarUrl = avatarUrl,
+    prefersMessages = prefersMessages ?: false,
 )
 
 fun RiderProfileDto.toProfile(): RiderProfile = RiderProfile(
@@ -100,7 +107,17 @@ fun RiderProfileDto.toProfile(): RiderProfile = RiderProfile(
         completedErrands = completedErrands,
         verified = verified,
         vehicle = vehicle,
+        avatarUrl = avatarUrl,
     ),
+    earnings = earnings?.let {
+        Earnings(
+            completed7d = it.completed7d,
+            earned7d = Money(it.earned7d),
+            completed30d = it.completed30d,
+            earned30d = Money(it.earned30d),
+            earnedTotal = Money(it.earnedTotal),
+        )
+    },
     ridingSince = parseApiTime(ridingSince),
     breakdown = (1..5).associateWith { stars -> ratingBreakdown[stars.toString()] ?: 0 },
     reviews = reviews.map { review ->
@@ -111,6 +128,28 @@ fun RiderProfileDto.toProfile(): RiderProfile = RiderProfile(
             at = parseApiTime(review.at) ?: LocalDateTime.now(),
         )
     },
+)
+
+fun NoticeDto.toNotice(): Notice = Notice(
+    id = id,
+    title = title,
+    body = body,
+    errandId = errandId?.toString(),
+    code = code,
+    read = read,
+    at = parseApiTime(at) ?: LocalDateTime.now(),
+)
+
+fun SavedPlaceDto.toSavedPlace(): SavedPlace = SavedPlace(
+    id = id.toString(),
+    name = name,
+    label = label,
+    address = address,
+    landmark = landmark,
+    locality = locality,
+    serviceAreaId = serviceAreaId,
+    area = area,
+    point = if (latitude != null && longitude != null) GeoPoint(latitude, longitude) else null,
 )
 
 fun OfferDto.toOffer(): Offer = Offer(

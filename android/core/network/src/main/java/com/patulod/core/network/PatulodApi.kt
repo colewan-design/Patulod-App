@@ -19,6 +19,7 @@ import retrofit2.http.PartMap
 import retrofit2.http.Path
 import retrofit2.http.Query
 import retrofit2.http.Streaming
+import retrofit2.http.Url
 
 /** Patulod API v1, as the mobile apps use it: Bearer-token routes only. */
 interface PatulodApi {
@@ -40,6 +41,41 @@ interface PatulodApi {
 
     @PATCH("me")
     suspend fun updateProfile(@Body body: ProfileUpdate): UserDto
+
+    /** A new profile photo (multipart `photo`). Answers with the account. */
+    @Multipart
+    @POST("me/avatar")
+    suspend fun uploadAvatar(@Part photo: MultipartBody.Part): UserDto
+
+    @DELETE("me/avatar")
+    suspend fun deleteAvatar(): UserDto
+
+    /** An image the API serves to this person, by its relative URL (a profile photo). */
+    @Streaming
+    @GET
+    suspend fun image(@Url path: String): ResponseBody
+
+    /** The customer's saved places, oldest first. */
+    @GET("me/places")
+    suspend fun savedPlaces(): List<SavedPlaceDto>
+
+    @POST("me/places")
+    suspend fun addSavedPlace(@Body body: NewSavedPlace): SavedPlaceDto
+
+    /** 204. */
+    @DELETE("me/places/{id}")
+    suspend fun deleteSavedPlace(@Path("id") id: Long): Response<Unit>
+
+    /** One app's in-app history, newest first: [app] is "customer" or "rider". */
+    @GET("notifications")
+    suspend fun notifications(@Query("app") app: String): NoticesDto
+
+    @GET("notifications/unread")
+    suspend fun unreadNotifications(@Query("app") app: String): UnreadNoticesDto
+
+    /** Marks that app's history read. 204. */
+    @POST("notifications/read")
+    suspend fun readNotifications(@Body body: NoticeApp): Response<Unit>
 
     /** 204, so a null body, when the account has never applied to ride. */
     @GET("rider/application")

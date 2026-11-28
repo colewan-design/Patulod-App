@@ -38,6 +38,10 @@ data class UserDto(
     @SerialName("profile_complete") val profileComplete: Boolean = false,
     /** Null until the account first applies to ride. */
     val rider: RiderSummaryDto? = null,
+    /** "call_or_message" or "message_only": what the other side of an errand is told. */
+    @SerialName("contact_preference") val contactPreference: String = "call_or_message",
+    /** Where to fetch the profile photo, relative to the API; null without one. */
+    @SerialName("avatar_url") val avatarUrl: String? = null,
 ) {
     /** Approved to ride right now. Only the server's rider role counts, never the app's guess. */
     val isRider: Boolean get() = "rider" in roles
@@ -65,6 +69,8 @@ data class ProfileUpdate(
     val mobile: String,
     /** Sent the first time only: agreement to the terms and privacy notice. */
     val consent: Boolean? = null,
+    /** "call_or_message" or "message_only"; left out, it stays as it is. */
+    @SerialName("contact_preference") val contactPreference: String? = null,
 )
 
 @Serializable
@@ -129,11 +135,19 @@ data class PublicRiderDto(
     @SerialName("rating_average") val ratingAverage: Double? = null,
     @SerialName("rating_count") val ratingCount: Int = 0,
     val vehicle: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    /** Only once assigned: they'd rather be messaged than called. */
+    @SerialName("prefers_messages") val prefersMessages: Boolean? = null,
 )
 
 /** The customer, as their assigned rider sees them: first name and number. */
 @Serializable
-data class ContactDto(val name: String, val mobile: String? = null)
+data class ContactDto(
+    val name: String,
+    val mobile: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("prefers_messages") val prefersMessages: Boolean = false,
+)
 
 @Serializable
 data class ErrandEventDto(val status: String, val at: String, val by: String, val reason: String? = null)
@@ -213,6 +227,67 @@ data class RiderProfileDto(
     /** Reviews by stars: "5" → how many, down to "1". */
     @SerialName("rating_breakdown") val ratingBreakdown: Map<String, Int> = emptyMap(),
     val reviews: List<RiderReviewDto> = emptyList(),
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    /** Only on the rider's own profile: the agreed fees of finished errands, in centavos. */
+    val earnings: EarningsDto? = null,
+)
+
+@Serializable
+data class EarningsDto(
+    @SerialName("completed_7d") val completed7d: Int = 0,
+    @SerialName("earned_7d") val earned7d: Long = 0,
+    @SerialName("completed_30d") val completed30d: Int = 0,
+    @SerialName("earned_30d") val earned30d: Long = 0,
+    @SerialName("earned_total") val earnedTotal: Long = 0,
+)
+
+/** One entry of the in-app history. [errandId] opens the errand it is about. */
+@Serializable
+data class NoticeDto(
+    val id: String,
+    val title: String,
+    val body: String = "",
+    @SerialName("errand_id") val errandId: Long? = null,
+    val code: String? = null,
+    val read: Boolean = false,
+    val at: String,
+)
+
+@Serializable
+data class NoticesDto(val unread: Int = 0, val notifications: List<NoticeDto> = emptyList())
+
+@Serializable
+data class UnreadNoticesDto(val unread: Int = 0)
+
+/** Which app's history: "customer" or "rider". */
+@Serializable
+data class NoticeApp(val app: String)
+
+/** A place the customer keeps, with what a stop needs. */
+@Serializable
+data class SavedPlaceDto(
+    val id: Long,
+    val name: String,
+    val label: String,
+    val address: String,
+    val landmark: String? = null,
+    val locality: String? = null,
+    @SerialName("service_area_id") val serviceAreaId: Long,
+    val area: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+)
+
+@Serializable
+data class NewSavedPlace(
+    val name: String,
+    val label: String,
+    val address: String,
+    val landmark: String? = null,
+    val locality: String? = null,
+    @SerialName("service_area_id") val serviceAreaId: Long,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
 )
 
 @Serializable

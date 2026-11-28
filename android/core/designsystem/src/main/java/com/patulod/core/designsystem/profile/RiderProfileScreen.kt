@@ -1,4 +1,4 @@
-package com.patulod.customer.ui
+package com.patulod.core.designsystem.profile
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.patulod.core.designsystem.Avatar
 import com.patulod.core.designsystem.ChipTone
@@ -48,13 +49,20 @@ private val MonthYear: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyy
 private val DayMonth: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US)
 
 /**
- * A rider's profile, opened from their offer (plan §5.1): verified or not,
- * how long they have ridden with Patulod, how many errands they finished,
- * how their stars spread, and what recent customers wrote, without names.
- * [profile] is null while it loads.
+ * A rider's profile (plan §5.1, §5.2): verified or not, how long they have
+ * ridden with Patulod, how many errands they finished, how their stars
+ * spread, and what recent customers wrote, without names. Customers open it
+ * from an offer; riders see their own, with what they earned on top.
+ * [profile] is null while it loads. [avatar] draws the photo at a size.
  */
 @Composable
-fun RiderProfileScreen(profile: RiderProfile?, onBack: () -> Unit) {
+fun RiderProfileScreen(
+    profile: RiderProfile?,
+    onBack: () -> Unit,
+    avatar: @Composable (size: Dp) -> Unit = { size -> profile?.let { Avatar(it.rider.name, size = size) } },
+    title: String = "Rider",
+    footer: String? = null,
+) {
     val colors = PatulodTheme.colors
     Column(
         Modifier
@@ -63,7 +71,7 @@ fun RiderProfileScreen(profile: RiderProfile?, onBack: () -> Unit) {
     ) {
         FrameTopBar(
             start = { CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
-        ) { FrameTitle("Rider") }
+        ) { FrameTitle(title) }
 
         LazyColumn(
             modifier = Modifier
@@ -83,7 +91,7 @@ fun RiderProfileScreen(profile: RiderProfile?, onBack: () -> Unit) {
 
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(rider.name, size = 56.dp)
+                    avatar(56.dp)
                     Column(
                         Modifier
                             .weight(1f)
@@ -101,6 +109,22 @@ fun RiderProfileScreen(profile: RiderProfile?, onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.inkSecondary,
                         )
+                    }
+                }
+            }
+
+            profile.earnings?.let { earnings ->
+                item {
+                    MistCard(Modifier.fillMaxWidth()) {
+                        Text("Your errands", style = MaterialTheme.typography.titleSmall, color = colors.ink)
+                        Text(
+                            text = "Fees you agreed with customers. Patulod takes nothing and never handles the money.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.inkSecondary,
+                        )
+                        InfoRow("Last 7 days", "${earnings.earned7d.peso()} · ${earnings.completed7d} done")
+                        InfoRow("Last 30 days", "${earnings.earned30d.peso()} · ${earnings.completed30d} done")
+                        InfoRow("All time", earnings.earnedTotal.peso(), emphasize = true)
                     }
                 }
             }
@@ -145,7 +169,11 @@ fun RiderProfileScreen(profile: RiderProfile?, onBack: () -> Unit) {
                 )
                 if (profile.reviews.isEmpty()) {
                     Text(
-                        text = "${rider.firstName} hasn't been rated yet. Every rider is checked by Patulod before their first errand.",
+                        text = if (profile.earnings != null) {
+                            "No ratings yet. Customers can rate you once an errand is done."
+                        } else {
+                            "${rider.firstName} hasn't been rated yet. Every rider is checked by Patulod before their first errand."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.inkSecondary,
                     )
@@ -155,9 +183,11 @@ fun RiderProfileScreen(profile: RiderProfile?, onBack: () -> Unit) {
 
             item {
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.line)
-                InfoRow("Plate and number", "Shown once you choose ${rider.firstName}")
+                if (footer == null) {
+                    InfoRow("Plate and number", "Shown once you choose ${rider.firstName}")
+                }
                 Text(
-                    text = "Reviews come from customers ${rider.firstName} did errands for. Their names are left out.",
+                    text = footer ?: "Reviews come from customers ${rider.firstName} did errands for. Their names are left out.",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkTertiary,
                 )

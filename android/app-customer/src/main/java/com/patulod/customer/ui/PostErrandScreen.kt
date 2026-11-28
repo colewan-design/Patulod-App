@@ -75,6 +75,7 @@ import com.patulod.core.network.NewStop
 import com.patulod.core.network.ServiceAreaDto
 import com.patulod.core.network.toApiTime
 import com.patulod.core.model.MAX_PHOTOS_PER_KIND
+import com.patulod.core.model.SavedPlace
 import com.patulod.feature.photos.DraftPhotoStrip
 import com.patulod.feature.photos.Photo
 import com.patulod.feature.photos.PhotoAdd
@@ -112,6 +113,7 @@ fun PostErrandScreen(
     preparingPhoto: Boolean = false,
     onAddPhoto: (Uri) -> Unit = {},
     onRemovePhoto: (index: Int) -> Unit = {},
+    savedPlaces: List<SavedPlace> = emptyList(),
 ) {
     val colors = PatulodTheme.colors
     var choosingPhoto by rememberSaveable { mutableStateOf(false) }
@@ -288,8 +290,8 @@ fun PostErrandScreen(
                         )
                     }
 
-                    StopFields(copy.pickupTitle, copy.pickupHint, pickup, areas, errors, "pickup", search, say)
-                    StopFields(copy.dropoffTitle, copy.dropoffHint, dropoff, areas, errors, "dropoff", search, say)
+                    StopFields(copy.pickupTitle, copy.pickupHint, pickup, areas, errors, "pickup", search, say, savedPlaces)
+                    StopFields(copy.dropoffTitle, copy.dropoffHint, dropoff, areas, errors, "dropoff", search, say, savedPlaces)
 
                     FieldLabel("When")
                     ChoiceChips(options = Timings.map { it.first }, selected = timingIndex, onSelect = { timingIndex = it })
@@ -449,6 +451,7 @@ private fun StopFields(
     errorPrefix: String,
     search: PlaceSearch?,
     say: (String) -> Unit,
+    saved: List<SavedPlace> = emptyList(),
 ) {
     val colors = PatulodTheme.colors
     val within = remember(areas) { areas.box }
@@ -458,6 +461,23 @@ private fun StopFields(
     val pickFailed = { say("Couldn't load that place. Type the address instead.") }
 
     FieldLabel(title)
+    // Saved places fill the whole stop in one tap.
+    if (saved.isNotEmpty() && areas.isNotEmpty()) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+            items(saved, key = { it.id }) { place ->
+                Text(
+                    text = place.name,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.ink,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.mist)
+                        .selectable(selected = false, role = Role.Button, onClick = { stop.fillSaved(place, areas) })
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                )
+            }
+        }
+    }
     MistCard(Modifier.fillMaxWidth()) {
         PlaceField(
             value = stop.label,
@@ -615,6 +635,17 @@ private class StopForm(
         areaIndex = areas.indexOf(area)
         pin = place.point
         return null
+    }
+
+    /** Fills every field from a saved place, its pin included. */
+    fun fillSaved(place: SavedPlace, areas: List<ServiceAreaDto>) {
+        session = UUID.randomUUID().toString()
+        label = place.label
+        address = place.address
+        locality = place.locality.orEmpty()
+        landmark = place.landmark.orEmpty()
+        areas.indexOfFirst { it.id == place.serviceAreaId }.takeIf { it >= 0 }?.let { areaIndex = it }
+        pin = place.point
     }
 
     fun toNewStop(areas: List<ServiceAreaDto>): NewStop = NewStop(

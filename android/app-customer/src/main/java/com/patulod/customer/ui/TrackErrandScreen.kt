@@ -162,6 +162,14 @@ fun TrackErrandScreen(
                     }
                 },
             )
+            if (rider.prefersMessages) {
+                Text(
+                    text = "${rider.firstName} would rather be messaged than called.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkSecondary,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
         } else if (errand.status == ErrandStatus.Open) {
             HighlightBlock(
                 label = errand.openUntil?.let { "Rider offers · open until ${it.timeLabel()}" } ?: "Rider offers",

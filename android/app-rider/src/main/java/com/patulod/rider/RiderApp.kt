@@ -26,18 +26,29 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.patulod.core.auth.AccountSheet
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Tune
+import com.patulod.core.designsystem.profile.RiderProfileScreen
+import com.patulod.feature.account.AccountMenuScreen
+import com.patulod.feature.account.MenuEntry
+import com.patulod.feature.account.NoticesScreen
+import com.patulod.feature.account.ProfileScreen
+import com.patulod.feature.photos.UserAvatar
+import com.patulod.rider.ui.ServiceSettingsScreen
 import com.patulod.core.auth.Session
 import com.patulod.core.auth.SessionGate
 import com.patulod.core.auth.SignInScreen
 import com.patulod.core.model.ErrandCopy
 import com.patulod.core.model.ErrandStatus
 import com.patulod.feature.messaging.ErrandChat
-import com.patulod.feature.photos.ErrandPhotoLoader
 import com.patulod.feature.photos.LocalErrandPhotoLoader
 import com.patulod.core.network.UserDto
 import com.patulod.core.realtime.Live
@@ -55,6 +66,11 @@ private object Routes {
     const val ACTIVE = "active"
     const val OFFERS = "offers"
     const val RECENT = "recent"
+    const val MENU = "menu"
+    const val PROFILE = "profile"
+    const val RECORD = "record"
+    const val SETTINGS = "settings"
+    const val NOTICES = "notices"
     const val CHAT = "chat/{id}"
 
     fun chat(errandId: String) = "chat/$errandId"
@@ -94,9 +110,7 @@ private fun RiderHome(
     session: Session,
     user: UserDto,
     live: Live = rememberLive(),
-    viewModel: RiderViewModel = viewModel(key = "rider-${user.id}") {
-        RiderViewModel(ridesEnabled = BuildConfig.RIDES_ENABLED, session = session, live = live, user = user)
-    },
+    viewModel: RiderViewModel = hiltViewModel(key = "rider-${user.id}"),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val nav = rememberNavController()
@@ -105,9 +119,8 @@ private fun RiderHome(
     var offerFor by rememberSaveable { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
     var stepping by remember { mutableStateOf(false) }
-    var accountOpen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
-    val photoLoader = remember(session) { ErrandPhotoLoader(session) }
+    val photoLoader = rememberPhotoLoader()
 
     val say: (String) -> Unit = { message ->
         scope.launch {
@@ -134,7 +147,9 @@ private fun RiderHome(
                 composable(Routes.HOME) {
                     RiderHomeScreen(
                         state = state.copy(riderName = user.name ?: state.riderName),
-                        onOpenMenu = { accountOpen = true },
+                        onOpenMenu = { nav.navigate(Routes.MENU) },
+                        onOpenNotices = { nav.navigate(Routes.NOTICES) },
+                        onOpenSettings = { nav.navigate(Routes.SETTINGS) },
                         onOpenActive = { nav.navigate(Routes.ACTIVE) },
                         onSetAvailable = viewModel::setAvailable,
                         onMakeOffer = { offerFor = it.id },
@@ -188,6 +203,82 @@ private fun RiderHome(
                             uploadingProof = state.uploadingProof,
                         )
                     }
+                }
+                composable(Routes.MENU) {
+                    AccountMenuScreen(
+                        user = user,
+                        subtitle = "Rider · ${user.email}",
+                        entries = listOf(
+                            MenuEntry(Icons.Outlined.StarOutline, "Your rider profile", "Stars, reviews and what you earned") {
+                                viewModel.loadOwnProfile()
+                                nav.navigate(Routes.RECORD)
+                            },
+                            MenuEntry(Icons.Outlined.Person, "Profile", "Photo, name, number, how to reach you") { nav.navigate(Routes.PROFILE) },
+                            MenuEntry(Icons.AutoMirrored.Outlined.ReceiptLong, "Your errands", "Finished errands and their conversations") {
+                                viewModel.loadRecent()
+                                nav.navigate(Routes.RECENT)
+                            },
+                            MenuEntry(Icons.Outlined.Tune, "Service settings", state.areaName ?: "Every area") { nav.navigate(Routes.SETTINGS) },
+                            MenuEntry(
+                                icon = Icons.Outlined.Notifications,
+                                label = "Notifications",
+                                detail = if (state.unreadNotices > 0) "${state.unreadNotices} new" else "Offers chosen, passed over or closed",
+                                badge = state.unreadNotices > 0,
+                            ) { nav.navigate(Routes.NOTICES) },
+                        ),
+                        onBack = { nav.popBackStack() },
+                        onSignOut = { scope.launch { session.signOut() } },
+                    )
+                }
+                composable(Routes.PROFILE) {
+                    ProfileScreen(
+                        session = session,
+                        user = user,
+                        audience = "Customers see it on your offers and while you carry their errand.",
+                        onBack = { nav.popBackStack() },
+                        say = say,
+                    )
+                }
+                composable(Routes.RECORD) {
+                    val profile = state.ownProfile
+                    RiderProfileScreen(
+                        profile = profile,
+                        onBack = { nav.popBackStack() },
+                        avatar = { size -> profile?.let { UserAvatar(it.rider.name, it.rider.avatarUrl, size = size) } },
+                        title = "Your rider profile",
+                        footer = "This is what customers see when they open your profile from an offer, without the earnings. " +
+                            "Reviews come from customers you did errands for; their names are left out.",
+                    )
+                }
+                composable(Routes.SETTINGS) {
+                    LaunchedEffect(Unit) { viewModel.loadAreas() }
+                    ServiceSettingsScreen(
+                        areas = state.areas,
+                        selected = state.area,
+                        vehicle = state.ownProfile?.rider?.vehicle,
+                        onSelect = { slug ->
+                            viewModel.setArea(slug)
+                            nav.popBackStack()
+                            say(state.areas.firstOrNull { it.slug == slug }?.let { "The feed now shows errands in ${it.name}." } ?: "The feed now shows every area.")
+                        },
+                        onBack = { nav.popBackStack() },
+                    )
+                }
+                composable(Routes.NOTICES) {
+                    NoticesScreen(
+                        session = session,
+                        app = "rider",
+                        onBack = { nav.popBackStack() },
+                        onSeen = viewModel::clearUnreadNotices,
+                        onOpenErrand = { id ->
+                            if (state.active?.id == id) {
+                                nav.navigate(Routes.ACTIVE)
+                            } else {
+                                viewModel.loadRecent()
+                                nav.navigate(Routes.RECENT)
+                            }
+                        },
+                    )
                 }
                 composable(Routes.RECENT) {
                     RecentErrandsScreen(
@@ -270,16 +361,6 @@ private fun RiderHome(
         }
     }
 
-    if (accountOpen) {
-        AccountSheet(
-            user = user,
-            onSignOut = {
-                accountOpen = false
-                scope.launch { session.signOut() }
-            },
-            onDismiss = { accountOpen = false },
-        )
-    }
 }
 
 /**

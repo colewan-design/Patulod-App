@@ -13,6 +13,7 @@ import com.patulod.core.network.apiCall
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.Json
 
 /** Where the person stands with the API. Each app draws one screen per state. */
 sealed interface SessionState {
@@ -46,7 +47,22 @@ class Session(context: Context, baseUrl: String, appLabel: String) {
         onUnauthorized = ::forget,
     )
 
-    private val _state = MutableStateFlow(if (token == null) SessionState.SignedOut else SessionState.Checking)
+    private val json = Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+    }
+
+    /**
+     * With a saved sign-in, the account as last read opens the app straight
+     * away (its cached errands too, even offline); [refresh] then checks it
+     * with the server. Without one kept, the check comes first.
+     */
+    private val _state = MutableStateFlow(
+        when {
+            token == null -> SessionState.SignedOut
+            else -> rememberedUser()?.let { SessionState.SignedIn(it) } ?: SessionState.Checking
+        },
+    )
     val state: StateFlow<SessionState> = _state.asStateFlow()
 
     /** Re-reads the account. Offline, it keeps what is on screen unless nothing is known yet. */
@@ -56,7 +72,7 @@ class Session(context: Context, baseUrl: String, appLabel: String) {
             return
         }
         try {
-            _state.value = SessionState.SignedIn(apiCall { api.me() })
+            signedIn(apiCall { api.me() })
         } catch (e: ApiException) {
             when {
                 e.status == 401 -> forget()
@@ -74,13 +90,24 @@ class Session(context: Context, baseUrl: String, appLabel: String) {
         val response = apiCall { api.verify(VerifyCodeRequest(email.trim(), code.trim(), deviceName())) }
         token = response.token
         tokens.write(response.token)
-        _state.value = SessionState.SignedIn(response.user)
+        signedIn(response.user)
     }
 
     /** Name, mobile number and, the first time, consent to the terms and privacy notice. */
     suspend fun completeProfile(name: String, mobile: String, consent: Boolean) {
         val user = apiCall { api.updateProfile(ProfileUpdate(name.trim(), mobile.trim(), consent.takeIf { it })) }
-        _state.value = SessionState.SignedIn(user)
+        signedIn(user)
+    }
+
+    /** Name, mobile number and how they like to be reached, edited after the first time. */
+    suspend fun updateProfile(name: String, mobile: String, contactPreference: String) {
+        val user = apiCall { api.updateProfile(ProfileUpdate(name.trim(), mobile.trim(), contactPreference = contactPreference)) }
+        signedIn(user)
+    }
+
+    /** The account changed through another call (a new photo): show the API's latest copy of it. */
+    fun updated(user: UserDto) {
+        if (token != null) signedIn(user)
     }
 
     /** Signs out here even when the server can't be told; the token then expires on its own. */
@@ -91,6 +118,14 @@ class Session(context: Context, baseUrl: String, appLabel: String) {
         }
         forget()
     }
+
+    private fun signedIn(user: UserDto) {
+        tokens.writeUser(json.encodeToString(UserDto.serializer(), user))
+        _state.value = SessionState.SignedIn(user)
+    }
+
+    private fun rememberedUser(): UserDto? =
+        tokens.readUser()?.let { runCatching { json.decodeFromString(UserDto.serializer(), it) }.getOrNull() }
 
     private fun forget() {
         token = null

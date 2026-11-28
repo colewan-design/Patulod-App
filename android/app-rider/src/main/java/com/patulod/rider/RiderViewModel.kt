@@ -5,6 +5,12 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.patulod.core.auth.Session
+import com.patulod.core.auth.SessionState
+import com.patulod.core.database.AppPreferences
+import com.patulod.core.database.ErrandCache
+import com.patulod.rider.di.RidesEnabled
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import com.patulod.core.model.Errand
 import com.patulod.core.model.ErrandCategory
 import com.patulod.core.model.Money
@@ -19,6 +25,9 @@ import com.patulod.core.network.ReviewDto
 import com.patulod.core.network.UserDto
 import com.patulod.core.network.apiCall
 import com.patulod.core.network.toErrand
+import com.patulod.core.network.toProfile
+import com.patulod.core.network.ServiceAreaDto
+import com.patulod.core.model.RiderProfile
 import com.patulod.core.realtime.Live
 import com.patulod.core.realtime.LiveEvent
 import com.patulod.feature.photos.addErrandPhoto
@@ -75,7 +84,18 @@ data class RiderUiState(
     val recentLoaded: Boolean = false,
     /** A proof photo is on its way up. */
     val uploadingProof: Boolean = false,
+    /** Entries in the in-app history the rider hasn't seen. */
+    val unreadNotices: Int = 0,
+    /** The service area the feed is narrowed to (a slug), from service settings; null is every area. */
+    val area: String? = null,
+    /** The areas Patulod serves, for service settings and the feed's area line. */
+    val areas: List<ServiceAreaDto> = emptyList(),
+    /** This rider's own profile: stars, reviews, and what they earned. */
+    val ownProfile: RiderProfile? = null,
 ) {
+    /** "Baguio City", the name of [area]; null for every area. */
+    val areaName: String? get() = area?.let { slug -> areas.firstOrNull { it.slug == slug }?.name ?: slug }
+
     fun findOpen(id: String?): Errand? = feed.firstOrNull { it.id == id }
 
     /** The active errand or a recent one, for its conversation. */
@@ -94,17 +114,22 @@ data class RiderUiState(
  * connection is down and rarely while it is up. Screens read [state] and
  * call these methods only.
  */
-class RiderViewModel(
-    private val ridesEnabled: Boolean,
+@HiltViewModel
+class RiderViewModel @Inject constructor(
     private val session: Session,
     private val live: Live,
-    user: UserDto,
+    private val cache: ErrandCache,
+    private val preferences: AppPreferences,
+    @RidesEnabled private val ridesEnabled: Boolean,
 ) : ViewModel() {
+
+    /** The signed-in rider this view model serves; it is keyed by their id. */
+    private val user: UserDto? = (session.state.value as? SessionState.SignedIn)?.user
 
     private val _state = MutableStateFlow(
         RiderUiState(
-            riderName = user.name.orEmpty(),
-            available = user.rider?.isAvailable ?: false,
+            riderName = user?.name.orEmpty(),
+            available = user?.rider?.isAvailable ?: false,
             ridesEnabled = ridesEnabled,
         ),
     )
@@ -129,6 +154,15 @@ class RiderViewModel(
             while (isActive) {
                 delay(CLOCK_TICK_MS)
                 _state.update { it.copy(now = LocalDateTime.now()) }
+            }
+        }
+        viewModelScope.launch { showCached() }
+        loadAreas()
+        viewModelScope.launch {
+            preferences.riderArea.collect { slug ->
+                val changed = slug != _state.value.area
+                _state.update { it.copy(area = slug) }
+                if (changed) refresh()
             }
         }
         viewModelScope.launch {
@@ -234,8 +268,9 @@ class RiderViewModel(
     fun loadRecent() {
         viewModelScope.launch {
             try {
-                val recent = apiCall { session.api.riderErrands() }.map { it.toErrand() }
-                _state.update { it.copy(recent = recent, recentLoaded = true) }
+                val dtos = apiCall { session.api.riderErrands() }
+                _state.update { it.copy(recent = dtos.map { dto -> dto.toErrand() }, recentLoaded = true) }
+                user?.id?.let { cache.write(it, ErrandCache.Scope.RiderRecent, dtos) }
             } catch (e: ApiException) {
                 _state.update { it.copy(recentLoaded = true) }
                 _messages.tryEmit(e.message)
@@ -352,13 +387,16 @@ class RiderViewModel(
                 _messages.tryEmit("$customer chose your offer${chosen.agreedFee?.let { fee -> ": ${fee.peso()} is yours in full" }.orEmpty()}.")
             }
             val feed = if (current.available) {
-                apiCall { session.api.feed(category = current.filter?.wire) }
+                apiCall { session.api.feed(category = current.filter?.wire, area = current.area) }
                     .filter { ridesEnabled || it.category != ErrandCategory.Ride.wire }
             } else {
                 emptyList()
             }
+            val unread = runCatching { apiCall { session.api.unreadNotifications(APP) }.unread }.getOrNull()
+            user?.id?.let { cache.write(it, ErrandCache.Scope.RiderActive, listOfNotNull(activeResponse.body())) }
             _state.update { state ->
                 state.copy(
+                    unreadNotices = unread ?: state.unreadNotices,
                     // A just-finished or just-cancelled errand stays on screen until the rider leaves it.
                     active = when {
                         editsBefore != activeEdits -> state.active
@@ -375,6 +413,54 @@ class RiderViewModel(
         }
     }
 
+    /** The errand being carried and the recent list from the last visit, until the API answers. */
+    private suspend fun showCached() {
+        val id = user?.id ?: return
+        val active = cache.read(id, ErrandCache.Scope.RiderActive).firstOrNull()?.toErrand()?.takeUnless { it.status.isTerminal }
+        val recent = cache.read(id, ErrandCache.Scope.RiderRecent).map { it.toErrand() }
+        _state.update { state ->
+            state.copy(
+                active = state.active ?: active,
+                recent = state.recent.ifEmpty { recent },
+            )
+        }
+    }
+
+    /** The history was opened: nothing in it is unread any more. */
+    fun clearUnreadNotices() {
+        _state.update { it.copy(unreadNotices = 0) }
+    }
+
+    fun loadAreas() {
+        if (_state.value.areas.isNotEmpty()) return
+        viewModelScope.launch {
+            try {
+                val areas = apiCall { session.api.serviceAreas() }
+                _state.update { it.copy(areas = areas) }
+            } catch (_: ApiException) {
+                // Settings asks again when it opens.
+            }
+        }
+    }
+
+    /** Loads this rider's own profile, with what they earned. */
+    fun loadOwnProfile() {
+        val id = user?.id ?: return
+        viewModelScope.launch {
+            try {
+                val profile = apiCall { session.api.riderProfile(id) }.toProfile()
+                _state.update { it.copy(ownProfile = profile) }
+            } catch (e: ApiException) {
+                _messages.tryEmit(e.message)
+            }
+        }
+    }
+
+    /** Service settings: the area whose errands the feed shows; null for every area. */
+    fun setArea(slug: String?) {
+        viewModelScope.launch { preferences.setRiderArea(slug) }
+    }
+
     /** Forgets a finished or cancelled errand once the rider has left its screen. */
     fun clearFinished() {
         _state.update { state -> state.copy(active = state.active?.takeUnless { it.status.isTerminal }) }
@@ -383,6 +469,8 @@ class RiderViewModel(
     private fun OfferDto.toSent() = SentOffer(Money(fee), minutes, note.orEmpty(), status)
 
     private companion object {
+        /** This app's side of the in-app history. */
+        const val APP = "rider"
         const val POLL_MS = 8_000L
         const val POLL_LIVE_MS = 30_000L
         const val CLOCK_TICK_MS = 30_000L

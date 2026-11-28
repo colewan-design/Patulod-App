@@ -75,6 +75,9 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.ResponseBody
+import com.patulod.core.designsystem.Avatar
+import com.patulod.core.network.UserDto
 
 /**
  * Fetches errand photos from the API with the person's token (they are never
@@ -92,13 +95,23 @@ class ErrandPhotoLoader(private val session: Session) {
     /** The photo, shrunk to fit the screen; null if it couldn't be fetched. */
     suspend fun load(errandId: String, photoId: String): ImageBitmap? {
         cached(errandId, photoId)?.let { return it }
-        return withContext(Dispatchers.IO) {
-            try {
-                val bytes = apiCall { session.api.photo(errandId.toLong(), photoId.toLong()).use { it.bytes() } }
-                decode(bytes)?.also { cache.put("$errandId/$photoId", it) }
-            } catch (_: ApiException) {
-                null
-            }
+        return fetch("$errandId/$photoId") { session.api.photo(errandId.toLong(), photoId.toLong()) }
+    }
+
+    fun cachedPath(path: String): ImageBitmap? = cache.get(path)
+
+    /** An image by the relative URL the API gave for it, such as a profile photo's `avatar_url`. */
+    suspend fun loadPath(path: String): ImageBitmap? {
+        cachedPath(path)?.let { return it }
+        return fetch(path) { session.api.image(path) }
+    }
+
+    private suspend fun fetch(key: String, call: suspend () -> ResponseBody): ImageBitmap? = withContext(Dispatchers.IO) {
+        try {
+            val bytes = apiCall { call().use { it.bytes() } }
+            decode(bytes)?.also { cache.put(key, it) }
+        } catch (_: ApiException) {
+            null
         }
     }
 
@@ -128,6 +141,36 @@ suspend fun Session.addErrandPhoto(errandId: String, kind: PhotoKind, photo: Pho
         kind = kind.wire.toRequestBody("text/plain".toMediaType()),
         photo = MultipartBody.Part.createFormData("photo", "${kind.wire}.jpg", photo.bytes.toRequestBody("image/jpeg".toMediaType())),
     )
+}
+
+/** Sends a new profile photo. Answers with the account as the API now shows it. */
+suspend fun Session.uploadAvatar(photo: Photo): UserDto = apiCall {
+    api.uploadAvatar(MultipartBody.Part.createFormData("photo", "avatar.jpg", photo.bytes.toRequestBody("image/jpeg".toMediaType())))
+}
+
+/**
+ * A person's round photo when they have one ([avatarUrl] from the API), and
+ * their initial on lime when they don't or while it loads.
+ */
+@Composable
+fun UserAvatar(name: String, avatarUrl: String?, modifier: Modifier = Modifier, size: Dp = 44.dp) {
+    val loader = LocalErrandPhotoLoader.current
+    val bitmap by produceState(avatarUrl?.let { loader?.cachedPath(it) }, loader, avatarUrl) {
+        if (value == null && avatarUrl != null) value = loader?.loadPath(avatarUrl)
+    }
+    val shown = bitmap
+    if (shown == null) {
+        Avatar(name, modifier, size)
+    } else {
+        Image(
+            bitmap = shown,
+            contentDescription = name,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+                .size(size)
+                .clip(CircleShape),
+        )
+    }
 }
 
 /** Reads and shrinks a picked photo off the main thread. A camera file is deleted once read. */

@@ -32,10 +32,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.patulod.core.designsystem.ActionTile
-import com.patulod.core.designsystem.Avatar
 import com.patulod.core.designsystem.CircleButtonStyle
 import com.patulod.core.designsystem.CircleIconButton
 import com.patulod.core.designsystem.FrameTopBar
+import androidx.compose.material.icons.outlined.Notifications
 import com.patulod.core.designsystem.IconDisc
 import com.patulod.core.designsystem.LimeCardScaffold
 import com.patulod.core.designsystem.LogoPill
@@ -60,14 +60,22 @@ fun HomeScreen(
     onBookRide: () -> Unit,
     onPost: (ErrandCategory) -> Unit,
     onOpenErrands: (history: Boolean) -> Unit,
+    onOpenNotices: () -> Unit = {},
 ) {
     val colors = PatulodTheme.colors
 
     LimeCardScaffold(
         topBar = {
             FrameTopBar(
-                start = { CircleIconButton(Icons.Filled.Menu, "Account", onClick = onOpenMenu) },
-                end = { Avatar(state.customerName) },
+                start = { CircleIconButton(Icons.Filled.Menu, "Menu", onClick = onOpenMenu) },
+                end = {
+                    CircleIconButton(
+                        icon = Icons.Outlined.Notifications,
+                        description = if (state.unreadNotices > 0) "Notifications, ${state.unreadNotices} new" else "Notifications",
+                        onClick = onOpenNotices,
+                        badge = state.unreadNotices > 0,
+                    )
+                },
             ) { LogoPill() }
         },
         card = {

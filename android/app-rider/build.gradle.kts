@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
 }
 
 /*
@@ -86,6 +88,11 @@ dependencies {
     implementation(project(":core:realtime"))
     implementation(project(":feature:messaging"))
     implementation(project(":feature:photos"))
+    implementation(project(":feature:account"))
+    implementation(project(":core:database"))
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+    implementation(libs.androidx.hilt.navigation.compose)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

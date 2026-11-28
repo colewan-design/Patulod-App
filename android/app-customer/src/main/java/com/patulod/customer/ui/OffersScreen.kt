@@ -37,7 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import com.patulod.core.designsystem.Avatar
+import com.patulod.feature.photos.UserAvatar
 import com.patulod.core.designsystem.ChipTone
 import com.patulod.core.designsystem.ChoiceChips
 import com.patulod.core.designsystem.CircleIconButton
@@ -194,7 +194,7 @@ private fun OfferCard(offer: Offer, ride: Boolean, selected: Boolean, onSelect: 
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Avatar(rider.name, size = 48.dp)
+            UserAvatar(rider.name, rider.avatarUrl, size = 48.dp)
             Column(
                 Modifier
                     .weight(1f)

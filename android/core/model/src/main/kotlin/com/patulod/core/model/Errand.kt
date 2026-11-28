@@ -86,6 +86,10 @@ data class Rider(
     val completedErrands: Int,
     val verified: Boolean,
     val vehicle: String? = null,
+    /** Where the API serves their profile photo; null without one. */
+    val avatarUrl: String? = null,
+    /** Shown once assigned: they'd rather be messaged than called. */
+    val prefersMessages: Boolean = false,
 ) {
     val firstName: String get() = name.substringBefore(' ')
 
@@ -124,6 +128,9 @@ data class Errand(
     val rider: Rider? = null,
     val customerName: String? = null,
     val customerPhone: String? = null,
+    /** The assigned rider's view: the customer's photo, and whether they'd rather be messaged. */
+    val customerAvatarUrl: String? = null,
+    val customerPrefersMessages: Boolean = false,
     /** Informational only, e.g. "Cash" or "GCash". Patulod does not verify transfers. */
     val paymentMethod: String? = null,
     /** While open: when it closes if no offer has been accepted. */

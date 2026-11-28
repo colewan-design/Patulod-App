@@ -67,12 +67,13 @@ fun SessionGate(
 ) {
     val state by session.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    // Once per launch: a saved sign-in, whether shown from memory or still unchecked, is checked with the server.
+    LaunchedEffect(session) {
+        if (session.state.value !is SessionState.SignedOut) session.refresh()
+    }
 
     when (val current = state) {
-        SessionState.Checking -> {
-            LaunchedEffect(Unit) { session.refresh() }
-            LaunchScreen()
-        }
+        SessionState.Checking -> LaunchScreen()
         is SessionState.Unreachable -> UnreachableScreen(current.message, onRetry = { scope.launch { session.refresh() } })
         SessionState.SignedOut -> signedOut()
         is SessionState.SignedIn ->

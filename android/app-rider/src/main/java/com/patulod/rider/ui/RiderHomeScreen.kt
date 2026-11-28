@@ -41,7 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.patulod.core.designsystem.ActionTile
-import com.patulod.core.designsystem.Avatar
+import androidx.compose.material.icons.outlined.Notifications
 import com.patulod.core.designsystem.ChipTone
 import com.patulod.core.designsystem.CircleIconButton
 import com.patulod.core.designsystem.FrameTopBar
@@ -76,14 +76,23 @@ fun RiderHomeScreen(
     onOpenOffers: () -> Unit,
     onOpenMessages: () -> Unit,
     onFilter: (ErrandCategory?) -> Unit,
+    onOpenNotices: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
 ) {
     val colors = PatulodTheme.colors
 
     LimeCardScaffold(
         topBar = {
             FrameTopBar(
-                start = { CircleIconButton(Icons.Filled.Menu, "Account", onClick = onOpenMenu) },
-                end = { Avatar(state.riderName) },
+                start = { CircleIconButton(Icons.Filled.Menu, "Menu", onClick = onOpenMenu) },
+                end = {
+                    CircleIconButton(
+                        icon = Icons.Outlined.Notifications,
+                        description = if (state.unreadNotices > 0) "Notifications, ${state.unreadNotices} new" else "Notifications",
+                        onClick = onOpenNotices,
+                        badge = state.unreadNotices > 0,
+                    )
+                },
             ) { LogoPill(suffix = "Rider") }
         },
         card = {
@@ -129,6 +138,8 @@ fun RiderHomeScreen(
             SectionHeader(
                 title = "Open errands nearby",
                 modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 24.dp, bottom = 10.dp),
+                action = state.areaName ?: "All areas",
+                onAction = onOpenSettings,
             )
             if (state.available) {
                 FeedFilter(
