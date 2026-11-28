@@ -40,6 +40,8 @@ class RiderSummaryResource extends JsonResource
             'rating_average' => $this->rider_rating_avg === null ? null : round((float) $this->rider_rating_avg, 1),
             'rating_count' => (int) ($this->rider_rating_count ?? 0),
             'vehicle' => $vehicle !== null && $this->withContact ? "{$vehicle} · {$profile->plate_number}" : $vehicle,
+            'avatar_url' => $this->avatarUrl(),
+            'prefers_messages' => $this->withContact ? $this->prefersMessages() : null,
         ];
     }
 }

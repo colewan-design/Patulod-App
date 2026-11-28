@@ -29,7 +29,7 @@ php artisan test
 
 ### Production (komyuter.com)
 
-Patulod runs on the shared VPS behind komyuter.com, on one host split by path: the website at `/`, the admin portal at `/admin/`, the API at `/api/`, and Reverb WebSockets at `/app/`. It uses PHP 8.4 (its own FPM pool), PostgreSQL 16, the database queue, and systemd units `patulod-queue` and `patulod-reverb`, with the scheduler in `/etc/cron.d/patulod`. Everything is in `../deploy/`:
+Patulod runs on the shared VPS behind komyuter.com, on one host split by path: the website at `/`, the admin portal at `/admin/`, the API at `/api/`, and Reverb WebSockets at `/app/`. It uses PHP 8.4 (its own FPM pool), PostgreSQL 16, Redis for the queue and cache (databases 3 and 4 of the server's shared Redis, keys prefixed `patulod_`), and systemd units `patulod-queue` and `patulod-reverb`, with the scheduler in `/etc/cron.d/patulod`. Development keeps the database queue. Everything is in `../deploy/`:
 
 - `deploy/setup-server.sh`: one-time server setup. It writes `/var/www/patulod/shared/.env` with fresh secrets from `deploy/env.production`; that server file is the real configuration from then on.
 - `deploy/deploy.sh`: run from Git Bash to ship the committed HEAD as a new release under `/var/www/patulod/releases/`, then switch `current` to it. Keeps the last five releases.
@@ -113,6 +113,16 @@ The customer and the assigned rider message each other about the errand. Nobody 
 
 A customer can open the profile of a rider who offered on, or is carrying, one of their errands (`GET /api/v1/riders/{id}`): first name, verified, vehicle type (no plate), errands done, rating average and breakdown, and the latest 20 customer reviews without the reviewers' names. Anyone else gets a 404. Riders list the errands they carried at `GET /api/v1/rider/errands`, the way back to a finished errand's conversation.
 
+## Notifications, profiles and saved places (Phase 3)
+
+**In-app history.** Every errand notice (a new offer, the customer's choice, "another rider was chosen", each step, done, cancelled, expired, a proof photo, and "your offer closed" when an open errand is cancelled or expires) is stored in Laravel's `notifications` table, whether or not Firebase is set up, and pushed as well once it is. Messages are pushed only; each conversation has its own unread count. One account can be a customer and a rider, so each entry says which app it belongs to: `GET /api/v1/notifications?app=customer|rider` (latest 50 and the unread count), `GET /api/v1/notifications/unread?app=…`, `POST /api/v1/notifications/read {app}`. Entries are pruned after 60 days (`patulod.notifications.keep_days`).
+
+**Profile.** `PATCH /api/v1/me` also takes `contact_preference` (`call_or_message` or `message_only`); the other side of an errand sees `prefers_messages`. Consent is asked only the first time. `POST /api/v1/me/avatar` (multipart `photo`) and `DELETE /api/v1/me/avatar` set the profile photo. It is served at the `avatar_url` the API gives (`users/{id}/avatar?v=…`), only to the person and to whoever shares an errand with them.
+
+**Saved places.** `GET`, `POST /api/v1/me/places` and `DELETE /api/v1/me/places/{id}`: up to 10 per customer (`patulod.saved_places.max_per_user`), with the same fields and pin check as an errand's stop.
+
+**A rider's own record.** `GET /api/v1/riders/{id}` also answers a rider about themselves, adding `earnings`: errands done and agreed fees over 7 and 30 days and in total. Patulod never handles the money; it only adds up the agreements.
+
 ## Photos (Phase 3)
 
 `POST /api/v1/errands/{id}/photos` (multipart: `kind`, `photo`; JPEG, PNG or WebP up to 8 MB) answers with the errand. Rides take no photos.
@@ -165,7 +175,12 @@ Administrators browse errands (`GET /api/v1/admin/errands`, filtered by `status`
 | PUT | `/api/v1/errands/{id}/messages/read` | token: the customer and the assigned rider (`message_id`) |
 | POST | `/api/v1/errands/{id}/photos` | token: the customer (`reference`) or the assigned rider (`pickup`, `completion`) |
 | GET, DELETE | `/api/v1/errands/{id}/photos/{photo}` | token: see Photos (DELETE: the customer's own reference, while open) |
-| GET | `/api/v1/riders/{id}` | token: a customer the rider offered on or works for |
+| GET | `/api/v1/riders/{id}` | token: the rider, or someone who shares an errand with them |
+| GET | `/api/v1/notifications`, `/api/v1/notifications/unread` | token, with `app` |
+| POST | `/api/v1/notifications/read` | token, with `app` |
+| POST, DELETE | `/api/v1/me/avatar` | token |
+| GET | `/api/v1/users/{id}/avatar` | token: the person, or someone who shares an errand with them |
+| GET, POST, DELETE | `/api/v1/me/places[/{id}]` | token: their own |
 | GET | `/api/v1/rider/errands` | token + `rider` |
 | GET | `/api/v1/admin/errands[/{id}]`, `/api/v1/admin/cancellation-reviews` | admin session |
 | POST | `/api/v1/admin/errands/{id}/cancel` | admin session, with `reason` |

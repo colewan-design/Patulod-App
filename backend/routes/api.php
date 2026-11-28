@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\Admin;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\AvatarController;
 use App\Http\Controllers\Api\V1\DeviceTokenController;
 use App\Http\Controllers\Api\V1\ErrandController;
 use App\Http\Controllers\Api\V1\ErrandMessageController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\Api\V1\ErrandOfferController;
 use App\Http\Controllers\Api\V1\ErrandPhotoController;
 use App\Http\Controllers\Api\V1\ErrandReviewController;
 use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\RealtimeController;
 use App\Http\Controllers\Api\V1\RiderApplicationController;
 use App\Http\Controllers\Api\V1\RiderAvailabilityController;
@@ -16,6 +18,7 @@ use App\Http\Controllers\Api\V1\RiderErrandController;
 use App\Http\Controllers\Api\V1\RiderFeedController;
 use App\Http\Controllers\Api\V1\RiderOfferController;
 use App\Http\Controllers\Api\V1\RiderProfileController;
+use App\Http\Controllers\Api\V1\SavedPlaceController;
 use App\Http\Controllers\Api\V1\ServiceAreaController;
 use Illuminate\Support\Facades\Route;
 
@@ -39,6 +42,17 @@ Route::prefix('v1')->group(function () {
         Route::put('devices/push-token', [DeviceTokenController::class, 'update']);
         Route::delete('devices/push-token', [DeviceTokenController::class, 'destroy']);
         Route::patch('me', [MeController::class, 'update']);
+        Route::post('me/avatar', [AvatarController::class, 'store'])->middleware('throttle:photos');
+        Route::delete('me/avatar', [AvatarController::class, 'destroy']);
+        Route::get('users/{user}/avatar', [AvatarController::class, 'show']);
+        Route::get('me/places', [SavedPlaceController::class, 'index']);
+        Route::post('me/places', [SavedPlaceController::class, 'store']);
+        Route::delete('me/places/{place}', [SavedPlaceController::class, 'destroy']);
+
+        // The in-app history, one per app (?app=customer or rider).
+        Route::get('notifications', [NotificationController::class, 'index']);
+        Route::get('notifications/unread', [NotificationController::class, 'unread']);
+        Route::post('notifications/read', [NotificationController::class, 'read']);
 
         Route::get('rider/application', [RiderApplicationController::class, 'show']);
         Route::post('rider/application', [RiderApplicationController::class, 'store'])->middleware('throttle:uploads');

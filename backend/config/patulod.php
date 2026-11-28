@@ -52,6 +52,16 @@ return [
         'completion_minutes_after' => 60,
     ],
 
+    'notifications' => [
+        /* Days the in-app history keeps a notice before the daily prune removes it. */
+        'keep_days' => 60,
+    ],
+
+    'saved_places' => [
+        /* Places one customer may keep. */
+        'max_per_user' => 10,
+    ],
+
     'cancellations' => [
         /*
          * An account goes on the administrators' review list when it calls

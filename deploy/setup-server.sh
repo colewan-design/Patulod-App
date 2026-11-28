@@ -14,13 +14,13 @@ cd "$(dirname "$0")"
 
 APP=/var/www/patulod
 
-echo "== PHP 8.4 PostgreSQL driver"
-if ! php8.4 -m | grep -qi '^pdo_pgsql$'; then
+echo "== PHP 8.4 PostgreSQL and Redis drivers"
+if ! php8.4 -m | grep -qi '^pdo_pgsql$' || ! php8.4 -m | grep -qi '^redis$'; then
     # The ondrej PPA has relabelled itself "deprecated", which makes a plain
     # apt-get update stop; the package lists already on the server are enough.
-    apt-get install -y -qq php8.4-pgsql || {
+    apt-get install -y -qq php8.4-pgsql php8.4-redis || {
         apt-get update -qq --allow-releaseinfo-change
-        apt-get install -y -qq php8.4-pgsql
+        apt-get install -y -qq php8.4-pgsql php8.4-redis
     }
 fi
 

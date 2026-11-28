@@ -13,24 +13,18 @@ use App\Events\OfferChanged;
 use App\Models\Errand;
 use App\Models\User;
 use App\Notifications\PushNotice;
-use App\Services\Fcm;
 use Illuminate\Support\Str;
 
 /**
- * Turns marketplace changes into pushes for whoever isn't looking at the app
- * (stack.md §6: FCM for background alerts; Reverb while it's open). Nobody is
- * pushed about their own action. Does nothing until Firebase is configured.
+ * Turns marketplace changes into notices for the people they concern: the
+ * in-app history always, and pushes to their phones once Firebase is set up
+ * (stack.md §6: FCM for background alerts; Reverb while the app is open).
+ * Nobody hears about their own action. PushNotice decides where each goes.
  */
 class SendPushNotices
 {
-    public function __construct(private Fcm $fcm) {}
-
     public function handle(ErrandChanged|OfferChanged|MessageSent|ErrandPhotosChanged $event): void
     {
-        if (! $this->fcm->isConfigured()) {
-            return;
-        }
-
         match (true) {
             $event instanceof ErrandChanged => $this->errandChanged($event),
             $event instanceof OfferChanged => $this->offerChanged($event),
@@ -70,6 +64,27 @@ class SendPushNotices
             ErrandStatus::Expired => $this->push($customer, 'customer', "No rider was chosen for {$code}", "It has closed. Post it again whenever you're ready.", $errand),
             default => null,
         };
+
+        // An open errand that closed takes its riders' waiting offers with it.
+        if ($event->feedChanged && in_array($errand->status, [ErrandStatus::Cancelled, ErrandStatus::Expired], true)) {
+            $this->offersClosed($errand);
+        }
+    }
+
+    /** Riders whose offers were still waiting hear that the errand is gone. */
+    private function offersClosed(Errand $errand): void
+    {
+        $why = match (true) {
+            $errand->status === ErrandStatus::Expired => 'No rider was chosen in time, so your offer closed.',
+            $errand->cancelled_by === 'patulod' => 'Patulod took it down, so your offer closed.',
+            default => 'The customer cancelled it, so your offer closed.',
+        };
+
+        $errand->offers()
+            ->whereIn('status', [OfferStatus::Pending->value, OfferStatus::Expired->value])
+            ->with('rider')
+            ->get()
+            ->each(fn ($offer) => $this->push($offer->rider, 'rider', "{$errand->code} closed", $why, $errand));
     }
 
     /** The chosen rider hears it's theirs; the others, that someone else was chosen. */

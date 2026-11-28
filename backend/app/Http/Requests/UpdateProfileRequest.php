@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -20,7 +21,9 @@ class UpdateProfileRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'min:2', 'max:100'],
             'mobile' => ['required', 'string', 'regex:/^\+639\d{9}$/'],
-            'consent' => [Rule::requiredIf(fn () => $this->user()->terms_accepted_at === null), 'accepted'],
+            // Asked once. `accepted` runs even on a missing field, so after that it is excluded outright.
+            'consent' => [Rule::excludeIf(fn () => $this->user()->terms_accepted_at !== null), 'required', 'accepted'],
+            'contact_preference' => ['sometimes', Rule::in(User::CONTACT_PREFERENCES)],
         ];
     }
 

@@ -19,6 +19,9 @@ class MeController extends Controller
     {
         $user = $request->user();
         $user->fill($request->safe()->only(['name', 'mobile']));
+        if ($request->has('contact_preference')) {
+            $user->contact_preference = $request->validated('contact_preference');
+        }
         if ($user->terms_accepted_at === null) {
             $user->terms_accepted_at = now();
         }

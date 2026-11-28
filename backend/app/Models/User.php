@@ -24,13 +24,64 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
+    public const CONTACT_PREFERENCES = ['call_or_message', 'message_only'];
+
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
+            'avatar_updated_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /** @return HasMany<SavedPlace, $this> Places this customer uses often, oldest first. */
+    public function savedPlaces(): HasMany
+    {
+        return $this->hasMany(SavedPlace::class)->orderBy('id');
+    }
+
+    /**
+     * Where the apps fetch this person's photo, relative to /api/v1; null
+     * without one. The version changes with each new photo, so caches renew.
+     */
+    public function avatarUrl(): ?string
+    {
+        return $this->avatar_path === null
+            ? null
+            : "users/{$this->id}/avatar?v={$this->avatar_updated_at?->timestamp}";
+    }
+
+    /** The other side would rather be messaged than called. */
+    public function prefersMessages(): bool
+    {
+        return $this->contact_preference === 'message_only';
+    }
+
+    /**
+     * $other has a part in one of this person's errands, or the other way
+     * round: a rider who offered on or carries their errand, or the customer
+     * whose errand they carry. That is who may see their photo and profile.
+     */
+    public function sharesAnErrandWith(User $other): bool
+    {
+        if ($other->id === $this->id) {
+            return true;
+        }
+
+        return Errand::query()
+            ->where(fn (Builder $errands) => $errands
+                ->where('customer_id', $this->id)
+                ->where(fn (Builder $theirs) => $theirs
+                    ->where('rider_id', $other->id)
+                    ->orWhereHas('offers', fn (Builder $offers) => $offers->where('rider_id', $other->id))))
+            ->orWhere(fn (Builder $errands) => $errands
+                ->where('customer_id', $other->id)
+                ->where(fn (Builder $theirs) => $theirs
+                    ->where('rider_id', $this->id)
+                    ->orWhereHas('offers', fn (Builder $offers) => $offers->where('rider_id', $this->id))))
+            ->exists();
     }
 
     /** @return HasMany<UserRole, $this> */

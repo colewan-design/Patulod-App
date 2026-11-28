@@ -20,6 +20,8 @@ class UserResource extends JsonResource
             'mobile' => $this->mobile,
             'roles' => $this->roleNames(),
             'profile_complete' => $this->isProfileComplete(),
+            'contact_preference' => $this->contact_preference ?? 'call_or_message',
+            'avatar_url' => $this->avatarUrl(),
             'rider' => $rider === null ? null : [
                 'status' => $rider->status->value,
                 'review_note' => $rider->review_note,

@@ -30,7 +30,7 @@ class AdminErrandTest extends TestCase
 
     public function test_administrators_find_errands_by_status_and_search(): void
     {
-        $ana = User::factory()->create(['name' => 'Ana Reyes']);
+        $ana = User::factory()->create(['name' => 'Ana Quintessa', 'email' => 'ana.quintessa@example.com']);
         $open = Errand::factory()->for($ana, 'customer')->create();
         $running = Errand::factory()->assignedTo(User::factory()->rider()->create(['name' => 'Jun Dela Cruz']), ErrandStatus::OnTheWay)->create();
         Errand::factory()->create(['status' => ErrandStatus::Expired]);
@@ -39,7 +39,7 @@ class AdminErrandTest extends TestCase
         $this->actingAs($this->admin, 'web')->getJson('/api/v1/admin/errands?status=active')->assertJsonCount(2, 'data');
         $this->actingAs($this->admin, 'web')->getJson('/api/v1/admin/errands?status=in_progress')
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.rider.name', 'Jun Dela Cruz');
-        $this->actingAs($this->admin, 'web')->getJson('/api/v1/admin/errands?search=ana')
+        $this->actingAs($this->admin, 'web')->getJson('/api/v1/admin/errands?search=quintessa')
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $open->id);
         $this->actingAs($this->admin, 'web')->getJson('/api/v1/admin/errands?search='.strtolower($running->code))
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.code', $running->code);

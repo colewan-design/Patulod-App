@@ -111,15 +111,18 @@ class PushTest extends TestCase
         Notification::assertNotSentTo($jun, PushNotice::class, fn (PushNotice $n) => str_contains($n->title, 'on the way') || $n->channel === 'messages');
     }
 
-    public function test_nothing_is_pushed_until_firebase_is_configured(): void
+    public function test_without_firebase_notices_reach_only_the_in_app_history(): void
     {
         Notification::fake();
         $errand = Errand::factory()->create();
         $rider = User::factory()->rider()->create();
         $offer = $this->offer($rider, $errand);
         $this->actingAs($errand->customer, 'sanctum')->postJson("/api/v1/errands/{$errand->id}/offers/{$offer}/accept", ['fee' => 9000]);
+        $this->actingAs($rider, 'sanctum')->postJson("/api/v1/errands/{$errand->id}/messages", ['body' => 'On my way'])->assertCreated();
 
-        Notification::assertNothingSent();
+        Notification::assertSentTo($rider, PushNotice::class, fn (PushNotice $n, array $channels) => $channels === ['database']);
+        // Messages have their own unread count, so without Firebase they go nowhere.
+        Notification::assertNotSentTo($errand->customer, PushNotice::class, fn (PushNotice $n, array $channels) => $n->channel === 'messages' && $channels !== []);
     }
 
     public function test_a_push_reaches_firebase_and_a_dead_token_is_forgotten(): void

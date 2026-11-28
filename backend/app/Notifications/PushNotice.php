@@ -3,17 +3,19 @@
 namespace App\Notifications;
 
 use App\Notifications\Channels\FcmChannel;
+use App\Services\Fcm;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 
 /**
- * One push to one person's phones, for one of the two apps. Queued, so a
- * slow or failing Firebase never holds up a request.
+ * One notice to one person, for one of the two apps. Queued, so a slow or
+ * failing Firebase never holds up a request.
  *
- * `channel` is the Android notification channel the apps create: "errands"
- * for offers and progress, "messages" for messages. `data` tells the app
- * which errand to open.
+ * Errand news ("errands") goes to the in-app history (the notifications
+ * table) whether or not Firebase is set up, and to the person's phones once
+ * it is. Messages ("messages") are pushed only: each conversation keeps its
+ * own unread count. `data` tells the app which errand to open.
  */
 class PushNotice extends Notification implements ShouldQueue
 {
@@ -28,10 +30,32 @@ class PushNotice extends Notification implements ShouldQueue
         public array $data = [],
     ) {}
 
-    /** @return list<class-string> */
+    /** @return list<string> */
     public function via(object $notifiable): array
     {
-        return [FcmChannel::class];
+        $channels = $this->channel === 'messages' ? [] : ['database'];
+        if (app(Fcm::class)->isConfigured()) {
+            $channels[] = FcmChannel::class;
+        }
+
+        return $channels;
+    }
+
+    /** The history entry: which app shows it, what it says, and the errand it opens. */
+    public function toDatabase(object $notifiable): array
+    {
+        return [
+            'app' => $this->app,
+            'title' => $this->title,
+            'body' => $this->body,
+            'errand_id' => isset($this->data['errand_id']) ? (int) $this->data['errand_id'] : null,
+            'code' => $this->data['code'] ?? null,
+        ];
+    }
+
+    public function databaseType(object $notifiable): string
+    {
+        return 'notice';
     }
 
     /** @return array{title: string, body: string, channel: string, data: array<string, string>} */

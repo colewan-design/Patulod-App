@@ -1,10 +1,16 @@
 <?php
 
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Schedule;
 
 // Housekeeping (data minimisation, plan §9): spent sign-in codes and expired tokens.
 Schedule::command('model:prune')->daily();
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
+
+// The in-app history keeps notices for a while (config/patulod.php).
+Schedule::call(fn () => DatabaseNotification::where('created_at', '<', now()->subDays(config('patulod.notifications.keep_days')))->delete())
+    ->daily()
+    ->name('prune-notifications');
 
 // Open errands nobody chose a rider for in time (config/patulod.php).
 Schedule::command('patulod:expire-errands')->everyMinute()->withoutOverlapping(5);

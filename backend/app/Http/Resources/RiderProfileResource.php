@@ -31,6 +31,8 @@ class RiderProfileResource extends JsonResource
             ...(new RiderSummaryResource($this->resource))->toArray($request),
             'riding_since' => ($profile->status === RiderStatus::Approved ? $profile->reviewed_at : null)?->toIso8601String(),
             'rating_breakdown' => collect([5, 4, 3, 2, 1])->mapWithKeys(fn (int $stars): array => [(string) $stars => (int) ($breakdown[$stars] ?? 0)]),
+            // Only on the rider's own profile.
+            'earnings' => $this->when($this->earnings !== null, fn () => $this->earnings),
             'reviews' => $this->recentReviews->map(fn (Review $review): array => [
                 'rating' => $review->rating,
                 'comment' => $review->comment,

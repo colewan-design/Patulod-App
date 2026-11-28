@@ -63,6 +63,8 @@ class ErrandResource extends JsonResource
             'customer' => $isRider ? [
                 'name' => $this->customer->firstName(),
                 'mobile' => $this->customer->mobile,
+                'avatar_url' => $this->customer->avatarUrl(),
+                'prefers_messages' => $this->customer->prefersMessages(),
             ] : null,
             'my_offer' => $myOffer === null ? null : new OfferResource($myOffer),
             'my_review' => $myReview === null ? null : ['rating' => $myReview->rating, 'comment' => $myReview->comment],
