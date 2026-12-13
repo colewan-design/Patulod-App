@@ -53,7 +53,11 @@ class OfferTest extends TestCase
             ->assertJsonPath('*.fee', [8000, 9000, 10500])
             ->assertJsonPath('1.rider.name', 'Jun')
             ->assertJsonPath('1.rider.mobile', null)
-            ->assertJsonPath('1.rider.vehicle', 'Motorcycle')
+            // Choosing between offers: the bike and its plate, still no number.
+            ->assertJsonPath('1.rider.vehicle', 'Motorcycle · '.$jun->riderProfile->plate_number)
+            ->assertJsonPath('1.rider.plate_number', $jun->riderProfile->plate_number)
+            ->assertJsonPath('1.rider.vehicle_model', $jun->riderProfile->vehicle_model)
+            ->assertJsonPath('1.rider.vehicle_color', $jun->riderProfile->vehicle_color)
             ->assertJsonPath('1.rider.verified', true)
             ->assertJsonPath('1.rider.completed_errands', 0)
             ->assertJsonPath('1.note', 'I can go now.');

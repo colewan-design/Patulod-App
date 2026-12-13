@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\V1\RiderErrandController;
 use App\Http\Controllers\Api\V1\RiderFeedController;
 use App\Http\Controllers\Api\V1\RiderOfferController;
 use App\Http\Controllers\Api\V1\RiderProfileController;
+use App\Http\Controllers\Api\V1\RiderVehicleController;
 use App\Http\Controllers\Api\V1\SavedPlaceController;
 use App\Http\Controllers\Api\V1\ServiceAreaController;
 use Illuminate\Support\Facades\Route;
@@ -84,6 +85,7 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware('role:rider')->group(function () {
             Route::put('rider/availability', RiderAvailabilityController::class);
+            Route::put('rider/vehicle', RiderVehicleController::class);
             Route::get('rider/feed', RiderFeedController::class);
             Route::get('rider/offers', [RiderOfferController::class, 'index']);
             Route::put('rider/errands/{errand}/offer', [RiderOfferController::class, 'update'])->middleware('throttle:offers');

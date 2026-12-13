@@ -45,6 +45,9 @@ class RiderProfileTest extends TestCase
             ->assertJsonPath('verified', true)
             ->assertJsonPath('mobile', null)
             ->assertJsonPath('vehicle', 'Motorcycle')
+            // The bike, but not its plate: that comes with an offer or the errand itself.
+            ->assertJsonPath('vehicle_model', $rider->riderProfile->vehicle_model)
+            ->assertJsonPath('plate_number', null)
             ->assertJsonPath('completed_errands', 2)
             ->assertJsonPath('rating_average', 4.5)
             ->assertJsonPath('rating_breakdown.5', 1)

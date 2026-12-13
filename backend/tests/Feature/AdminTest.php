@@ -35,6 +35,8 @@ class AdminTest extends TestCase
     {
         return app(RiderApplications::class)->submit($user ?? User::factory()->create(), [
             'vehicle_type' => 'motorcycle',
+            'vehicle_model' => 'Honda Click 125i',
+            'vehicle_color' => 'Red',
             'plate_number' => 'NBC 1234',
             'license_number' => 'N01-23-456789',
             'license_expires_on' => now()->addYear()->toDateString(),

@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
-    'status', 'vehicle_type', 'plate_number', 'license_number', 'license_expires_on',
+    'status', 'vehicle_type', 'vehicle_model', 'vehicle_color', 'plate_number', 'license_number', 'license_expires_on',
     'is_available', 'submitted_at', 'reviewed_at', 'reviewed_by', 'review_note',
 ])]
 class RiderProfile extends Model
@@ -25,6 +25,14 @@ class RiderProfile extends Model
             'submitted_at' => 'datetime',
             'reviewed_at' => 'datetime',
         ];
+    }
+
+    /** "Honda Click 125i · Red", "Honda Click 125i", or null before the rider has said. */
+    public function motorcycle(): ?string
+    {
+        $parts = array_filter([$this->vehicle_model, $this->vehicle_color], fn ($part) => filled($part));
+
+        return $parts === [] ? null : implode(' · ', $parts);
     }
 
     /** @return BelongsTo<User, $this> */

@@ -9,14 +9,26 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * A rider as a customer sees them: first name, approval, track record and
- * vehicle. The mobile number and plate are added only for the customer whose
- * errand the rider carries (withContact()). Load the user withRiderRecord().
+ * motorcycle. The plate is added where the customer is choosing between
+ * offers or riding with them (withPlate()), so they know which bike to look
+ * for; the mobile number only for the customer whose errand the rider
+ * carries (withContact(), which includes the plate). Load the user
+ * withRiderRecord().
  *
  * @mixin User
  */
 class RiderSummaryResource extends JsonResource
 {
+    private bool $withPlate = false;
+
     private bool $withContact = false;
+
+    public function withPlate(bool $withPlate = true): static
+    {
+        $this->withPlate = $withPlate;
+
+        return $this;
+    }
 
     public function withContact(bool $withContact = true): static
     {
@@ -28,7 +40,8 @@ class RiderSummaryResource extends JsonResource
     public function toArray(Request $request): array
     {
         $profile = $this->riderProfile;
-        $vehicle = $profile === null ? null : ucfirst($profile->vehicle_type->value);
+        $kind = $profile === null ? null : ucfirst($profile->vehicle_type->value);
+        $plate = $this->withPlate || $this->withContact ? $profile?->plate_number : null;
 
         return [
             'id' => $this->id,
@@ -39,7 +52,11 @@ class RiderSummaryResource extends JsonResource
             // From customers' reviews; no average at all until there is one.
             'rating_average' => $this->rider_rating_avg === null ? null : round((float) $this->rider_rating_avg, 1),
             'rating_count' => (int) ($this->rider_rating_count ?? 0),
-            'vehicle' => $vehicle !== null && $this->withContact ? "{$vehicle} · {$profile->plate_number}" : $vehicle,
+            // "Motorcycle · NBC 1234" where the plate may be shown; apps before the fields below read it from here.
+            'vehicle' => $kind !== null && $plate !== null ? "{$kind} · {$plate}" : $kind,
+            'vehicle_model' => $profile?->vehicle_model,
+            'vehicle_color' => $profile?->vehicle_color,
+            'plate_number' => $plate,
             'avatar_url' => $this->avatarUrl(),
             'prefers_messages' => $this->withContact ? $this->prefersMessages() : null,
         ];

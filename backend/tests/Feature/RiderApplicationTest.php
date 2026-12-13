@@ -29,6 +29,8 @@ class RiderApplicationTest extends TestCase
     {
         return [
             'vehicle_type' => 'motorcycle',
+            'vehicle_model' => ' Honda Click 125i ',
+            'vehicle_color' => 'Red',
             'plate_number' => 'nbc 1234',
             'license_number' => 'n01-23-456789',
             'license_expires_on' => now()->addYear()->toDateString(),
@@ -55,6 +57,8 @@ class RiderApplicationTest extends TestCase
 
         $this->apply($user)->assertCreated()
             ->assertJsonPath('status', 'pending')
+            ->assertJsonPath('vehicle_model', 'Honda Click 125i')
+            ->assertJsonPath('vehicle_color', 'Red')
             ->assertJsonPath('plate_number', 'NBC 1234')
             ->assertJsonPath('license_number', 'N01-23-456789')
             ->assertJsonPath('documents', ['license_photo', 'orcr_photo', 'selfie']);
@@ -88,8 +92,32 @@ class RiderApplicationTest extends TestCase
         $this->apply($user, ['orcr_photo' => UploadedFile::fake()->create('orcr.pdf', 100, 'application/pdf')])
             ->assertUnprocessable()->assertJsonValidationErrors('orcr_photo');
         $this->apply($user, ['vehicle_type' => 'helicopter'])->assertUnprocessable()->assertJsonValidationErrors('vehicle_type');
+        $this->apply($user, ['vehicle_model' => '  ', 'vehicle_color' => null])
+            ->assertUnprocessable()->assertJsonValidationErrors(['vehicle_model', 'vehicle_color']);
 
         $this->assertNull($user->fresh()->riderProfile);
+    }
+
+    public function test_an_approved_rider_describes_their_motorcycle_but_cannot_change_the_plate(): void
+    {
+        $rider = User::factory()->rider()->create();
+        $rider->riderProfile->update(['vehicle_model' => null, 'vehicle_color' => null]);
+        $plate = $rider->riderProfile->plate_number;
+
+        $this->actingAs($rider, 'sanctum')
+            ->putJson('/api/v1/rider/vehicle', ['vehicle_model' => ' Yamaha NMAX ', 'vehicle_color' => 'Gray', 'plate_number' => 'XYZ 9999'])
+            ->assertOk()
+            ->assertJsonPath('vehicle_model', 'Yamaha NMAX')
+            ->assertJsonPath('vehicle_color', 'Gray')
+            ->assertJsonPath('plate_number', $plate);
+        $this->assertSame($plate, $rider->riderProfile->fresh()->plate_number);
+
+        $this->actingAs($rider, 'sanctum')->putJson('/api/v1/rider/vehicle', ['vehicle_model' => ''])
+            ->assertUnprocessable()->assertJsonValidationErrors(['vehicle_model', 'vehicle_color']);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs(User::factory()->create(), 'sanctum')
+            ->putJson('/api/v1/rider/vehicle', ['vehicle_model' => 'Honda Beat', 'vehicle_color' => 'Red'])
+            ->assertForbidden();
     }
 
     public function test_a_pending_application_cannot_be_sent_again(): void

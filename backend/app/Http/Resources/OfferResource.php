@@ -26,7 +26,9 @@ class OfferResource extends JsonResource
             'note' => $this->note,
             'sent_at' => $this->created_at->toIso8601String(),
             'updated_at' => $this->updated_at->toIso8601String(),
-            'rider' => $this->whenLoaded('rider', fn () => new RiderSummaryResource($this->rider)),
+            // Offers reach only the errand's customer and the rider who sent them: the customer
+            // chooses knowing the bike and its plate.
+            'rider' => $this->whenLoaded('rider', fn () => (new RiderSummaryResource($this->rider))->withPlate()),
             'errand' => $this->whenLoaded('errand', fn () => new ErrandResource($this->errand)),
         ];
     }

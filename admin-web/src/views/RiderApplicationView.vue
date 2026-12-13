@@ -48,6 +48,8 @@
                 <span v-else-if="expiryDays < 30"> (in {{ expiryDays }} days)</span>
               </dd>
               <dt>Vehicle</dt><dd class="text-capitalize">{{ app.vehicle_type }}</dd>
+              <dt>Make and model</dt><dd>{{ app.vehicle_model || 'Not given (applied before it was asked)' }}</dd>
+              <dt>Colour</dt><dd>{{ app.vehicle_color || 'Not given' }}</dd>
               <dt>Plate</dt><dd class="tabular">{{ app.plate_number }}</dd>
             </dl>
           </v-card>

@@ -14,6 +14,8 @@ class SubmitRiderApplicationRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
+            'vehicle_model' => is_string($this->vehicle_model) ? trim($this->vehicle_model) : $this->vehicle_model,
+            'vehicle_color' => is_string($this->vehicle_color) ? trim($this->vehicle_color) : $this->vehicle_color,
             'plate_number' => is_string($this->plate_number) ? strtoupper(trim($this->plate_number)) : $this->plate_number,
             'license_number' => is_string($this->license_number) ? strtoupper(trim($this->license_number)) : $this->license_number,
         ]);
@@ -25,6 +27,8 @@ class SubmitRiderApplicationRequest extends FormRequest
 
         return [
             'vehicle_type' => ['required', Rule::enum(VehicleType::class)],
+            'vehicle_model' => ['required', 'string', 'max:60'],
+            'vehicle_color' => ['required', 'string', 'max:30'],
             'plate_number' => ['required', 'string', 'max:16', 'regex:/^[A-Z0-9][A-Z0-9 -]*$/'],
             'license_number' => ['required', 'string', 'max:32', 'regex:/^[A-Z0-9][A-Z0-9-]*$/'],
             'license_expires_on' => ['required', 'date_format:Y-m-d', 'after:today'],
@@ -41,10 +45,10 @@ class SubmitRiderApplicationRequest extends FormRequest
         ];
     }
 
-    /** @return array{vehicle_type: string, plate_number: string, license_number: string, license_expires_on: string} */
+    /** @return array{vehicle_type: string, vehicle_model: string, vehicle_color: string, plate_number: string, license_number: string, license_expires_on: string} */
     public function details(): array
     {
-        return $this->safe()->only(['vehicle_type', 'plate_number', 'license_number', 'license_expires_on']);
+        return $this->safe()->only(['vehicle_type', 'vehicle_model', 'vehicle_color', 'plate_number', 'license_number', 'license_expires_on']);
     }
 
     /** @return array<string, UploadedFile> */

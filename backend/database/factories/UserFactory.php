@@ -48,6 +48,8 @@ class UserFactory extends Factory
             $user->riderProfile()->create([
                 'status' => RiderStatus::Approved,
                 'vehicle_type' => VehicleType::Motorcycle,
+                'vehicle_model' => fake()->randomElement(['Honda Click 125i', 'Yamaha Mio i 125', 'Honda Beat', 'Suzuki Raider R150']),
+                'vehicle_color' => fake()->randomElement(['Red', 'Black', 'White', 'Blue']),
                 'plate_number' => 'NBC '.fake()->unique()->numerify('####'),
                 'license_number' => 'N01-'.fake()->numerify('##-######'),
                 'license_expires_on' => now()->addYear()->toDateString(),
