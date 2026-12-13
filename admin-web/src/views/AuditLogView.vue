@@ -1,7 +1,7 @@
 <template>
   <div>
     <h1 class="page-title">Audit log</h1>
-    <p class="muted mb-6">Every decision about a rider, every look at a verification photo, every change to an area. Newest first; nothing here can be edited.</p>
+    <p class="muted mb-6">Every decision about a person, an errand or a report, every look at private photos and conversations, every change to an area. Newest first; nothing here can be edited.</p>
 
     <v-card>
       <v-data-table-server
@@ -33,6 +33,9 @@
           <router-link v-else-if="item.subject_type === 'ServiceArea'" class="text-no-wrap text-black" :to="{ name: 'service-areas' }">
             Service area #{{ item.subject_id }}
           </router-link>
+          <router-link v-else-if="links[item.subject_type]" class="text-no-wrap text-black" :to="linkTo(item)">
+            {{ links[item.subject_type].label }} #{{ item.subject_id }}
+          </router-link>
           <span v-else class="muted">—</span>
         </template>
         <template #[`item.reason`]="{ item }">
@@ -55,7 +58,22 @@ const ACTIONS = {
   'rider.suspended': 'Suspended a rider',
   'rider.reinstated': 'Reinstated a rider',
   'service_area.updated': 'Changed a service area',
+  'errand.cancelled': 'Cancelled an errand',
+  'user.suspended': 'Suspended an account',
+  'user.reinstated': 'Let an account back in',
+  'report.resolved': 'Closed a report: acted on it',
+  'report.dismissed': 'Closed a report: no action needed',
+  'report.conversation_viewed': 'Read a reported conversation',
 }
+
+/** Where a row's subject opens, by its type. */
+const LINKS = {
+  Errand: { label: 'Errand', name: 'errand' },
+  User: { label: 'Account', name: 'user' },
+  Report: { label: 'Report', name: 'report' },
+}
+
+const ERRAND_PHOTOS = { reference: 'reference', pickup: 'proof-of-pickup', completion: 'proof-of-completion' }
 
 const DOCUMENTS = { license_photo: "driver's license", orcr_photo: 'OR/CR', selfie: 'selfie' }
 
@@ -67,6 +85,7 @@ export default {
       total: 0,
       page: 1,
       loading: false,
+      links: LINKS,
       headers: [
         { title: 'When', key: 'created_at', sortable: false },
         { title: 'Administrator', key: 'admin', sortable: false },
@@ -93,7 +112,11 @@ export default {
         this.loading = false
       }
     },
+    linkTo(item) {
+      return { name: LINKS[item.subject_type].name, params: { id: String(item.subject_id) } }
+    },
     describe(item) {
+      if (item.action === 'errand_photo.viewed') return `Viewed a ${ERRAND_PHOTOS[item.meta?.kind] ?? 'errand'} photo`
       if (item.action === 'rider_document.viewed') return `Viewed the ${DOCUMENTS[item.meta?.document] ?? 'document'} photo`
       if (item.action === 'service_area.updated' && item.meta?.changed?.length === 1 && item.meta.changed[0] === 'enabled') {
         return item.meta.enabled ? 'Switched an area on' : 'Switched an area off'

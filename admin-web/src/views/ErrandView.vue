@@ -31,15 +31,14 @@
             <dl class="facts">
               <dt>Customer</dt>
               <dd>
-                {{ errand.customer?.name || '—' }}<br />
+                <router-link v-if="errand.customer" class="text-black" :to="{ name: 'user', params: { id: String(errand.customer.id) } }">
+                  {{ errand.customer.name || errand.customer.email }}
+                </router-link><br />
                 <span class="muted text-body-2">{{ errand.customer?.email }} · {{ formatMobile(errand.customer?.mobile) }}</span>
               </dd>
               <dt>Rider</dt>
               <dd v-if="errand.rider">
-                <router-link v-if="errand.rider_profile_id" :to="{ name: 'rider', params: { id: String(errand.rider_profile_id) } }">
-                  {{ errand.rider.name }}
-                </router-link>
-                <span v-else>{{ errand.rider.name }}</span><br />
+                <router-link class="text-black" :to="{ name: 'user', params: { id: String(errand.rider.id) } }">{{ errand.rider.name }}</router-link><br />
                 <span class="muted text-body-2">{{ errand.rider.email }} · {{ formatMobile(errand.rider.mobile) }}</span>
               </dd>
               <dd v-else class="muted">None chosen</dd>
@@ -65,7 +64,7 @@
               <dt>Suggested fee</dt><dd class="tabular">{{ formatPeso(errand.suggested_fee) }}</dd>
               <dt>Agreed fee</dt><dd class="tabular">{{ formatPeso(errand.agreed_fee) }}</dd>
               <dt v-if="errand.purchase_budget">Purchase</dt><dd v-if="errand.purchase_budget" class="tabular">up to {{ formatPeso(errand.purchase_budget) }}</dd>
-              <dt>Paid with</dt><dd class="text-capitalize">{{ errand.payment_method }}, directly to the rider</dd>
+              <dt>Paid with</dt><dd>{{ paymentLabel(errand.payment_method) }}, directly to the rider</dd>
             </dl>
           </v-card>
 
@@ -176,7 +175,7 @@ import ReasonDialog from '../components/ReasonDialog.vue'
 import { useErrandStore } from '../stores/errands'
 import { useSnackbarStore } from '../stores/snackbar'
 import { fieldErrors, messageOf } from '../api/http'
-import { dateTime, errandActor, errandCategory, errandStatus, mobile, peso } from '../utils/format'
+import { dateTime, errandActor, errandCategory, errandStatus, mobile, paymentMethod, peso } from '../utils/format'
 
 const ACTIVE = ['open', 'assigned', 'on_the_way', 'picked_up_or_purchased', 'delivering_or_in_progress']
 
@@ -252,6 +251,9 @@ export default {
     },
     categoryLabel(category) {
       return errandCategory[category] ?? category
+    },
+    paymentLabel(method) {
+      return paymentMethod[method] ?? method
     },
     actorLabel(actor) {
       return errandActor[actor] ?? actor ?? '—'

@@ -7,6 +7,23 @@
 
     <template v-else>
       <v-card
+        v-if="stats.reports.open > 0"
+        color="lime"
+        class="pa-6 mb-6 d-flex align-center flex-wrap ga-4"
+        :to="{ name: 'reports', query: { status: 'open' } }"
+      >
+        <div>
+          <div class="text-overline" style="opacity: 0.6">Needs you</div>
+          <div class="text-h4 font-weight-bold tabular">
+            {{ stats.reports.open }} open {{ stats.reports.open === 1 ? 'report' : 'reports' }}
+          </div>
+          <div class="text-body-1">Something went wrong between a customer and a rider.</div>
+        </div>
+        <v-spacer />
+        <v-btn color="black" size="large" :append-icon="icons.arrow">Read</v-btn>
+      </v-card>
+
+      <v-card
         v-if="stats.riders.pending > 0"
         color="lime"
         class="pa-6 mb-6 d-flex align-center flex-wrap ga-4"
@@ -74,11 +91,13 @@ export default {
     tiles() {
       const s = this.stats
       return [
-        { label: 'Accounts', value: s.users },
+        { label: 'Accounts', value: s.users, to: { name: 'users' } },
         { label: 'New in the last 7 days', value: s.new_users_7d },
         { label: 'Approved riders', value: s.riders.approved, to: { name: 'riders', query: { status: 'approved' } } },
         { label: 'Waiting for review', value: s.riders.pending, to: { name: 'riders', query: { status: 'pending' } } },
         { label: 'Suspended riders', value: s.riders.suspended, to: { name: 'riders', query: { status: 'suspended' } } },
+        { label: 'Suspended accounts', value: s.suspended_users, to: { name: 'users', query: { filter: 'suspended' } } },
+        { label: 'Reports in the last 7 days', value: s.reports.filed_7d, to: { name: 'reports', query: { status: 'all' } } },
         { label: 'Service areas on', value: s.service_areas_enabled, to: { name: 'service-areas' } },
       ]
     },

@@ -6,10 +6,11 @@
         <p class="muted mb-4">{{ hint }}</p>
         <v-textarea
           v-model="reason"
-          label="Reason"
+          :label="label"
           rows="3"
           auto-grow
-          counter="500"
+          :counter="max"
+          :maxlength="max"
           :error-messages="error"
           autofocus
         />
@@ -17,7 +18,7 @@
       <v-card-actions class="px-4 pb-4">
         <v-spacer />
         <v-btn variant="text" @click="$emit('update:modelValue', false)">Cancel</v-btn>
-        <v-btn color="error" variant="flat" :loading="busy" :disabled="reason.trim().length < 5" @click="submit">
+        <v-btn :color="color" variant="flat" :loading="busy" :disabled="reason.trim().length < 5" @click="submit">
           {{ confirmLabel }}
         </v-btn>
       </v-card-actions>
@@ -26,7 +27,7 @@
 </template>
 
 <script>
-/** Asks for the reason a rejection or suspension needs. The rider is shown it. */
+/** Asks for the words a decision needs: a reason the person is shown, or a note for the record. */
 export default {
   name: 'ReasonDialog',
   props: {
@@ -34,6 +35,9 @@ export default {
     title: { type: String, required: true },
     hint: { type: String, default: 'The rider sees this reason in their app, so write it to them.' },
     confirmLabel: { type: String, required: true },
+    label: { type: String, default: 'Reason' },
+    color: { type: String, default: 'error' },
+    max: { type: Number, default: 500 },
     busy: { type: Boolean, default: false },
     error: { type: String, default: '' },
   },

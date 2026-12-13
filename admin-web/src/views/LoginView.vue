@@ -4,7 +4,7 @@
       <section class="login-brand">
         <span class="patulod-mark login-mark" aria-hidden="true" />
         <h1 class="mt-6">
-          <span class="logo-tag">Patulod</span>
+          <span class="logo-tag">Komyuter</span>
           <span class="text-white ml-2">Admin</span>
         </h1>
         <p class="mt-4 text-grey-lighten-1">Rider verification, service areas and the audit trail for Baguio City and La Trinidad.</p>

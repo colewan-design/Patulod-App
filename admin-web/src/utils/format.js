@@ -74,11 +74,31 @@ export const errandCategory = {
   ride: 'Ride',
 }
 
+export const paymentMethod = { cash: 'Cash', gcash: 'GCash' }
+
+/** Why someone reported the other side, in words that fit either side's report. */
+export const reportReason = {
+  unsafe: 'Unsafe or threatening',
+  harassment: 'Harassment or rudeness',
+  no_show: "Didn't show up or went silent",
+  payment: 'Payment problem',
+  items: 'Items missing, wrong or damaged',
+  prohibited: "Errand isn't allowed",
+  fake: 'Fake errand or account',
+  other: 'Something else',
+}
+
+/** Every account is a customer, so the label names the most that they are. */
+export function roleLabel(roles) {
+  if (roles.includes('admin')) return 'Administrator'
+  return roles.includes('rider') ? 'Rider' : 'Customer'
+}
+
 /** Who did something to an errand, as its timeline says it. */
 export const errandActor = {
   customer: 'Customer',
   rider: 'Rider',
-  admin: 'Patulod',
-  patulod: 'Patulod',
-  system: 'Patulod (automatic)',
+  admin: 'Komyuter',
+  patulod: 'Komyuter',
+  system: 'Komyuter (automatic)',
 }

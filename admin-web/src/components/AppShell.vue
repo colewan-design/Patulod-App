@@ -3,7 +3,7 @@
     <v-app-bar-nav-icon v-if="mobile" color="white" aria-label="Menu" @click="drawer = !drawer" />
     <router-link :to="{ name: 'dashboard' }" class="brand d-flex align-center ml-4">
       <span class="patulod-mark brand-mark" aria-hidden="true" />
-      <span class="logo-tag text-h6 ml-2">Patulod</span>
+      <span class="logo-tag text-h6 ml-2">Komyuter</span>
       <span class="text-subtitle-1 ml-2 text-white">Admin</span>
     </router-link>
     <v-spacer />
@@ -26,6 +26,9 @@
         <template v-if="item.name === 'riders' && pendingCount" #append>
           <v-chip color="lime" class="font-weight-bold">{{ pendingCount }}</v-chip>
         </template>
+        <template v-else-if="item.name === 'reports' && openCount" #append>
+          <v-chip color="lime" class="font-weight-bold">{{ openCount }}</v-chip>
+        </template>
       </v-list-item>
     </v-list>
   </v-navigation-drawer>
@@ -39,8 +42,17 @@
 
 <script>
 import { mapActions, mapState } from 'pinia'
-import { mdiAccountCheckOutline, mdiClipboardTextOutline, mdiHistory, mdiMapOutline, mdiViewDashboardOutline } from '@mdi/js'
+import {
+  mdiAccountCheckOutline,
+  mdiAccountMultipleOutline,
+  mdiClipboardTextOutline,
+  mdiFlagOutline,
+  mdiHistory,
+  mdiMapOutline,
+  mdiViewDashboardOutline,
+} from '@mdi/js'
 import { useAuthStore } from '../stores/auth'
+import { useReportStore } from '../stores/reports'
 import { useRiderStore } from '../stores/riders'
 
 export default {
@@ -53,6 +65,8 @@ export default {
         { name: 'dashboard', label: 'Overview', icon: mdiViewDashboardOutline },
         { name: 'riders', label: 'Riders', icon: mdiAccountCheckOutline },
         { name: 'errands', label: 'Errands', icon: mdiClipboardTextOutline },
+        { name: 'reports', label: 'Reports', icon: mdiFlagOutline },
+        { name: 'users', label: 'Accounts', icon: mdiAccountMultipleOutline },
         { name: 'service-areas', label: 'Service areas', icon: mdiMapOutline },
         { name: 'audit-log', label: 'Audit log', icon: mdiHistory },
       ],
@@ -61,6 +75,7 @@ export default {
   computed: {
     ...mapState(useAuthStore, ['user']),
     ...mapState(useRiderStore, ['pendingCount']),
+    ...mapState(useReportStore, ['openCount']),
     mobile() {
       return this.$vuetify.display.mdAndDown
     },
@@ -75,6 +90,7 @@ export default {
   },
   created() {
     if (this.pendingCount === null) this.fetchList({ status: 'pending' }).catch(() => {})
+    if (this.openCount === null) useReportStore().fetchOpenCount().catch(() => {})
   },
   methods: {
     ...mapActions(useAuthStore, ['logout']),

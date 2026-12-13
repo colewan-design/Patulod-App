@@ -101,7 +101,7 @@
         </template>
         <template #[`item.people`]="{ item }">
           <div>{{ item.customer?.name || item.customer?.email }}</div>
-          <div class="muted text-body-2">{{ item.rider ? `Rider: ${item.rider.name}` : `${item.offer_count} offers` }}</div>
+          <div class="muted text-body-2">{{ item.rider ? `Rider: ${item.rider.name}` : `${item.offer_count} ${item.offer_count === 1 ? 'offer' : 'offers'}` }}</div>
         </template>
         <template #[`item.status`]="{ item }">
           <errand-status-chip :status="item.status" />

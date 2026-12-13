@@ -32,7 +32,7 @@ export const useErrandStore = defineStore('errands', {
       return data
     },
 
-    /** Patulod calls it off. Both sides see the reason; it goes in the audit log. */
+    /** Komyuter calls it off. Both sides see the reason; it goes in the audit log. */
     async cancel(id, reason) {
       const { data } = await http.post(`/errands/${id}/cancel`, { reason })
       this.current = data
