@@ -33,7 +33,11 @@ data class PlaceSuggestion(
     val isPlace: Boolean,
 )
 
-/** A chosen suggestion: its pin, and the parts the form fills in. */
+/**
+ * A chosen suggestion: its pin, and the parts the form fills in. What
+ * [PlaceSearch.retrieve] returns may be stored: the street, barangay and pin
+ * come from Mapbox's permanent geocoding, not from Search Box.
+ */
 data class FoundPlace(
     val name: String,
     /** The street address: "Session Road", "12 Kayang Street". Null for a whole neighbourhood. */
@@ -48,6 +52,11 @@ data class FoundPlace(
  * Place and address search for the post-errand form: the Mapbox Search Box
  * API's suggest, then retrieve for the one the person picks. Searches stay
  * inside the box around the areas Komyuter serves, nearest first.
+ *
+ * Search Box answers are for temporary use only, and Komyuter keeps the
+ * places people choose (errands, saved places). So the spot a pick lands on
+ * is looked up once more with the Geocoding API's permanent mode, whose
+ * answers may be stored, and the street, barangay and pin come from that.
  *
  * One session token (any UUID) covers a run of typing and the retrieve that
  * ends it; Mapbox bills per session, so start a new one after each pick.
@@ -70,18 +79,41 @@ class PlaceSearch internal constructor(private val token: String) {
                     put("proximity", String.format(Locale.US, "%.5f,%.5f", within.center.longitude, within.center.latitude))
                 }
             }
-            get("suggest", params)?.let(::parseSuggestions).orEmpty()
+            get("$SEARCH_BOX/suggest", params)?.let(::parseSuggestions).orEmpty()
         }
 
-    /** The pin and address of [suggestion], or null when it can't be fetched. */
+    /**
+     * [suggestion] as a place Komyuter may keep, or null when it can't be fetched.
+     * Search Box finds the spot; a permanent reverse geocode there gives the
+     * nearest address or street (usually within a block), and its pin. A store
+     * or landmark keeps the name the person chose; anything else is named by
+     * its street.
+     */
     suspend fun retrieve(suggestion: PlaceSuggestion, session: String): FoundPlace? = withContext(Dispatchers.IO) {
-        get("retrieve/${URLEncoder.encode(suggestion.id, "UTF-8")}", mapOf("session_token" to session))?.let(::parseRetrieved)
+        val spot = get("$SEARCH_BOX/retrieve/${URLEncoder.encode(suggestion.id, "UTF-8")}", mapOf("session_token" to session))
+            ?.let(::parseRetrieved)
+            ?: return@withContext null
+        val params = mapOf(
+            "longitude" to String.format(Locale.US, "%.6f", spot.point.longitude),
+            "latitude" to String.format(Locale.US, "%.6f", spot.point.latitude),
+            "types" to "address,street,neighborhood,locality,place",
+            "language" to "en",
+            "permanent" to "true",
+        )
+        val kept = get("$GEOCODING/reverse", params)?.let(::parseKept) ?: return@withContext null
+        FoundPlace(
+            name = if (spot.isPlace) spot.name else kept.address ?: spot.name,
+            address = kept.address,
+            locality = kept.locality,
+            point = kept.point,
+            isPlace = spot.isPlace,
+        )
     }
 
-    private fun get(path: String, params: Map<String, String>): String? {
+    private fun get(url: String, params: Map<String, String>): String? {
         val query = (params + ("access_token" to token)).entries
             .joinToString("&") { (key, value) -> "$key=${URLEncoder.encode(value, "UTF-8")}" }
-        val connection = URL("$BASE/$path?$query").openConnection() as HttpURLConnection
+        val connection = URL("$url?$query").openConnection() as HttpURLConnection
         // Never log the URL: it carries the token.
         return try {
             connection.connectTimeout = 8_000
@@ -89,11 +121,11 @@ class PlaceSearch internal constructor(private val token: String) {
             if (connection.responseCode == HttpURLConnection.HTTP_OK) {
                 connection.inputStream.bufferedReader().use { it.readText() }
             } else {
-                Log.w(TAG, "Search Box answered HTTP ${connection.responseCode}")
+                Log.w(TAG, "Mapbox search answered HTTP ${connection.responseCode}")
                 null
             }
         } catch (e: IOException) {
-            Log.w(TAG, "Search Box unreachable: ${e.javaClass.simpleName}")
+            Log.w(TAG, "Mapbox search unreachable: ${e.javaClass.simpleName}")
             null
         } finally {
             connection.disconnect()
@@ -102,7 +134,8 @@ class PlaceSearch internal constructor(private val token: String) {
 
     private companion object {
         const val TAG = "PatulodPlaceSearch"
-        const val BASE = "https://api.mapbox.com/search/searchbox/v1"
+        const val SEARCH_BOX = "https://api.mapbox.com/search/searchbox/v1"
+        const val GEOCODING = "https://api.mapbox.com/search/geocode/v6"
     }
 }
 
@@ -154,6 +187,48 @@ internal fun parseRetrieved(json: String): FoundPlace? = runCatching {
         ?: name.takeIf { type == "neighborhood" || type == "locality" }
 
     FoundPlace(name = name, address = street, locality = locality, point = GeoPoint(latitude, longitude), isPlace = type == "poi")
+}.getOrNull()
+
+/** The storable part of a place: from a permanent geocode, never from Search Box. */
+internal data class KeptPlace(
+    /** "116 Session Road", "Lake Drive"; null when the nearest thing Mapbox knows is a barangay. */
+    val address: String?,
+    val locality: String?,
+    val point: GeoPoint,
+)
+
+/**
+ * A permanent reverse geocode (Geocoding API v6), most precise feature first,
+ * as the address, barangay and pin to keep. An address reads number first, as
+ * addresses are written here ("116 Session Road"), whatever order Mapbox uses.
+ */
+internal fun parseKept(json: String): KeptPlace? = runCatching {
+    val feature = (lenient.parseToJsonElement(json).obj?.get("features") as? JsonArray)?.firstOrNull()?.obj ?: return null
+    val properties = feature["properties"]?.obj ?: return null
+    val context = properties["context"]?.obj
+    val type = properties.text("feature_type")
+    val name = properties.text("name")
+
+    val lngLat = feature["geometry"]?.obj?.get("coordinates") as? JsonArray
+    val longitude = lngLat?.getOrNull(0)?.jsonPrimitive?.doubleOrNull ?: properties["coordinates"]?.obj?.number("longitude")
+    val latitude = lngLat?.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: properties["coordinates"]?.obj?.number("latitude")
+    if (latitude == null || longitude == null) return null
+
+    val address = when (type) {
+        "address" -> {
+            val parts = context?.get("address")?.obj
+            val street = parts?.text("street_name") ?: context?.get("street")?.obj?.text("name")
+            val number = parts?.text("address_number")
+            if (street != null) listOfNotNull(number, street).joinToString(" ") else name
+        }
+        "street" -> name
+        else -> null
+    }
+    val locality = context?.get("neighborhood")?.obj?.text("name")
+        ?: context?.get("locality")?.obj?.text("name")
+        ?: name.takeIf { type == "neighborhood" || type == "locality" }
+
+    KeptPlace(address = address, locality = locality, point = GeoPoint(latitude, longitude))
 }.getOrNull()
 
 private val JsonElement.obj: JsonObject? get() = this as? JsonObject

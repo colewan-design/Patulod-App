@@ -171,8 +171,10 @@ internal fun RidePlanStep(
         }
         scope.launch {
             picking = true
-            val best = suggestions.takeIf { suggestedFor == typed }?.firstOrNull()
-                ?: search.suggest(typed, stop.session, within).firstOrNull()
+            val found = suggestions.takeIf { suggestedFor == typed && it.isNotEmpty() }
+                ?: search.suggest(typed, stop.session, within)
+            // Mapbox may rank a side road named after a mall above the mall: a name that matches what was typed wins.
+            val best = found.firstOrNull { it.name.equals(typed, ignoreCase = true) } ?: found.firstOrNull()
             if (best == null) {
                 stop.useTyped(typed)
                 chosen()

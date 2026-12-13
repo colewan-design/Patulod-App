@@ -20,7 +20,7 @@ Komyuter is a local ride-booking and errand platform initially intended for Bagu
 | Queue monitoring | Laravel Horizon | Failed jobs, throughput and worker monitoring |
 | Real-time events | Laravel Reverb + Laravel Broadcasting | Private booking channels and live status updates |
 | Maps | Mapbox Maps SDK for Android + its Compose extension | Pickup/drop-off selection and map display |
-| Geocoding and routing | Mapbox Search Box / Geocoding API, Directions API | Address search, distance and estimated travel time |
+| Geocoding and routing | Mapbox Search Box / Geocoding API, Directions API | Address search (Search Box, for the moment only), the stored street and pin of each pick (Geocoding, permanent mode), distance and estimated travel time |
 | Push notifications | Firebase Cloud Messaging (FCM) | Booking offers and status updates |
 | File storage | S3-compatible private object storage | Rider documents, profile images and errand proof |
 | Hosting | Ubuntu LTS VPS, Nginx, PHP-FPM | Initial API and admin deployment |

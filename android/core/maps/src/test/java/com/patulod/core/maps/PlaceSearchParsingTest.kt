@@ -63,5 +63,48 @@ class PlaceSearchParsingTest {
         assertNull(parseRetrieved("""{"features":[{"properties":{"name":"Somewhere"}}]}"""))
         assertNull(parseRetrieved("not json"))
         assertEquals(emptyList<PlaceSuggestion>(), parseSuggestions("<html>"))
+        assertNull(parseKept("""{"features":[{"properties":{"name":"Somewhere","feature_type":"street"}}]}"""))
+        assertNull(parseKept("""{"features":[]}"""))
+        assertNull(parseKept("not json"))
+    }
+
+    // Permanent reverse geocodes (Geocoding API v6), shaped as Mapbox answered for Baguio in December 2026.
+
+    @Test
+    fun `a kept address reads number first, with its barangay and its own pin`() {
+        val kept = parseKept(
+            """
+            {"type":"FeatureCollection","features":[{"type":"Feature",
+              "geometry":{"type":"Point","coordinates":[120.595917,16.413678]},
+              "properties":{"feature_type":"address","name":"Session Road 5",
+                "context":{"address":{"address_number":"5","street_name":"Session Road","name":"Session Road 5"},
+                  "street":{"name":"Session Road"},"postcode":{"name":"2600"},
+                  "locality":{"name":"Malcolm Square-Perfecto"},"place":{"name":"Baguio"}}}},
+              {"type":"Feature","geometry":{"type":"Point","coordinates":[120.59,16.41]},
+              "properties":{"feature_type":"street","name":"Session Road"}}]}
+            """,
+        )
+
+        assertEquals(KeptPlace("5 Session Road", "Malcolm Square-Perfecto", GeoPoint(16.413678, 120.595917)), kept)
+    }
+
+    @Test
+    fun `a kept street is the address, and a barangay alone leaves the street to the person`() {
+        val street = parseKept(
+            """
+            {"features":[{"geometry":{"coordinates":[120.573485,16.38045]},
+              "properties":{"feature_type":"street","name":"Shalom Street","context":{"locality":{"name":"Dontogan"}}}}]}
+            """,
+        )
+        assertEquals(KeptPlace("Shalom Street", "Dontogan", GeoPoint(16.38045, 120.573485)), street)
+
+        val barangay = parseKept(
+            """
+            {"features":[{"geometry":{"coordinates":[120.59481,16.452648]},
+              "properties":{"feature_type":"locality","name":"Balili","context":{"place":{"name":"La Trinidad"}}}}]}
+            """,
+        )!!
+        assertNull(barangay.address)
+        assertEquals("Balili", barangay.locality)
     }
 }

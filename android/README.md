@@ -70,7 +70,11 @@ A rider who isn't approved sees their application and its status. The account is
 
 ## Mapbox token
 
-The tracking map and the place search need a Mapbox **public** token (`pk.…`). Place search is the dropdown under the post-errand form's place and street fields (Mapbox Search Box API). Picking a place fills in the street, barangay and area and sets the map pin. Put the token in `android/local.properties`, which git ignores:
+The tracking map and the place search need a Mapbox **public** token (`pk.…`). Place search is the dropdown under the post-errand form's place and street fields and in the ride planner (Mapbox Search Box API). Picking a place fills in the street, barangay and area and sets the map pin.
+
+Search Box answers may only be used for the moment, and Komyuter keeps the places people pick (errands, saved places). So `PlaceSearch.retrieve` looks the picked spot up once more with the Geocoding API's permanent mode (`permanent=true`), whose answers may be stored, and the street, barangay and pin come from that: the nearest address or street, usually within a block of the place. A store or landmark keeps its name. Permanent lookups are billed per request and need a card on the Mapbox account; there is one per pick. Never store anything taken straight from a Search Box answer.
+
+Put the token in `android/local.properties`, which git ignores:
 
 ```properties
 MAPBOX_ACCESS_TOKEN=pk.your-token
