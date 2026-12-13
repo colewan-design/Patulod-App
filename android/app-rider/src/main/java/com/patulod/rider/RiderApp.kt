@@ -6,8 +6,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHost
@@ -33,9 +38,14 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.patulod.core.designsystem.BottomBar
+import com.patulod.core.designsystem.BottomBarItem
+import com.patulod.core.designsystem.PatulodGlyphs
 import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodMotion
+import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PushedScreen
 import com.patulod.core.designsystem.profile.RiderProfileScreen
 import com.patulod.feature.account.AccountMenuScreen
@@ -62,6 +72,7 @@ import com.patulod.core.realtime.Live
 import com.patulod.core.realtime.PatulodPush
 import com.patulod.rider.application.RiderApplicationFlow
 import com.patulod.rider.ui.ActiveErrandScreen
+import com.patulod.rider.ui.MessagesScreen
 import com.patulod.rider.ui.MyOffersScreen
 import com.patulod.rider.ui.OfferSheet
 import com.patulod.rider.ui.RecentErrandsScreen
@@ -72,6 +83,7 @@ private object Routes {
     const val HOME = "home"
     const val ACTIVE = "active"
     const val OFFERS = "offers"
+    const val MESSAGES = "messages"
     const val RECENT = "recent"
     const val MENU = "menu"
     const val PROFILE = "profile"
@@ -154,6 +166,45 @@ private fun RiderHome(
     }
     PushSetup(session, app = "rider", userId = user.id)
 
+    // The four tabs, as in the customer app: each switch keeps one copy of each tab, with Home always at the bottom.
+    val goTab: (String) -> Unit = { route ->
+        if (route == Routes.HOME) {
+            nav.popBackStack(Routes.HOME, inclusive = false)
+        } else {
+            nav.navigate(route) {
+                popUpTo(Routes.HOME)
+                launchSingleTop = true
+            }
+        }
+    }
+    val tabs = listOf(
+        BottomBarItem(PatulodGlyphs.Home, "Home"),
+        BottomBarItem(PatulodIcons.Offers, "Offers"),
+        BottomBarItem(PatulodIcons.Messages, "Messages", badge = state.hasUnread),
+        BottomBarItem(PatulodIcons.Profile, "Account"),
+    )
+    val tabRoutes = listOf(Routes.HOME, Routes.OFFERS, Routes.MESSAGES, Routes.MENU)
+    val current by nav.currentBackStackEntryAsState()
+    val onTab = current?.destination?.route in tabRoutes
+
+    /** A tab's screen with the tab bar under it. Tabs swap in place rather than sliding. */
+    fun NavGraphBuilder.tab(route: String, index: Int, content: @Composable (NavBackStackEntry) -> Unit) {
+        composable(route) { entry ->
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(PatulodTheme.colors.page),
+            ) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .consumeWindowInsets(WindowInsets.navigationBars),
+                ) { content(entry) }
+                BottomBar(items = tabs, selected = index, onSelect = { goTab(tabRoutes[it]) })
+            }
+        }
+    }
+
     CompositionLocalProvider(LocalErrandPhotoLoader provides photoLoader) {
         Box(Modifier.fillMaxSize()) {
             NavHost(
@@ -165,24 +216,37 @@ private fun RiderHome(
                 popEnterTransition = { EnterTransition.None },
                 popExitTransition = { PatulodMotion.screenPopExit },
             ) {
-                composable(Routes.HOME) {
+                tab(Routes.HOME, 0) {
                     RiderHomeScreen(
                         state = state.copy(riderName = user.name ?: state.riderName),
-                        onOpenMenu = { nav.navigate(Routes.MENU) },
                         onOpenNotices = { nav.navigate(Routes.NOTICES) },
                         onOpenSettings = { nav.navigate(Routes.SETTINGS) },
                         onOpenActive = { nav.navigate(Routes.ACTIVE) },
                         onSetAvailable = viewModel::setAvailable,
                         onMakeOffer = { offerFor = it.id },
-                        onOpenOffers = {
-                            viewModel.loadMyOffers()
-                            nav.navigate(Routes.OFFERS)
-                        },
                         onFilter = viewModel::setFilter,
-                        onOpenMessages = {
-                            viewModel.loadRecent()
-                            nav.navigate(Routes.RECENT)
-                        },
+                    )
+                }
+                tab(Routes.OFFERS, 1) {
+                    LaunchedEffect(Unit) { viewModel.loadMyOffers() }
+                    MyOffersScreen(
+                        offers = state.myOffers,
+                        loading = !state.myOffersLoaded,
+                        now = state.now,
+                        activeId = state.active?.takeIf { !it.status.isTerminal }?.id,
+                        onBack = null,
+                        onWithdraw = { id -> viewModel.withdrawOffer(id) { done -> if (done) say("Offer withdrawn.") } },
+                        onOpenActive = { nav.navigate(Routes.ACTIVE) },
+                        onFindErrands = { goTab(Routes.HOME) },
+                    )
+                }
+                tab(Routes.MESSAGES, 2) {
+                    LaunchedEffect(Unit) { viewModel.loadRecent() }
+                    MessagesScreen(
+                        errands = state.carried,
+                        loading = !state.recentLoaded,
+                        now = state.now,
+                        onOpenChat = { nav.navigate(Routes.chat(it)) },
                     )
                 }
                 screen(Routes.ACTIVE) {
@@ -226,7 +290,7 @@ private fun RiderHome(
                         )
                     }
                 }
-                screen(Routes.MENU) {
+                tab(Routes.MENU, 3) {
                     AccountMenuScreen(
                         user = user,
                         subtitle = "Rider · ${user.email}",
@@ -236,7 +300,7 @@ private fun RiderHome(
                                 nav.navigate(Routes.RECORD)
                             },
                             MenuEntry(PatulodIcons.Profile, "Profile", "Photo, name, number, how to reach you") { nav.navigate(Routes.PROFILE) },
-                            MenuEntry(PatulodIcons.MyErrands, "Your errands", "Finished errands and their conversations") {
+                            MenuEntry(PatulodIcons.MyErrands, "Your errands", "Every errand you were chosen for, and what it paid") {
                                 viewModel.loadRecent()
                                 nav.navigate(Routes.RECENT)
                             },
@@ -250,7 +314,7 @@ private fun RiderHome(
                             MenuEntry(PatulodIcons.Safety, "Safety", "Emergency number, tips, what isn't allowed") { nav.navigate(Routes.SAFETY) },
                             MenuEntry(PatulodIcons.Blocked, "Blocked people", "Who you won't be matched with") { nav.navigate(Routes.BLOCKED) },
                         ),
-                        onBack = { nav.popBackStack() },
+                        onBack = null,
                         onSignOut = { scope.launch { session.signOut() } },
                     )
                 }
@@ -312,7 +376,7 @@ private fun RiderHome(
                 }
                 screen(Routes.RECENT) {
                     RecentErrandsScreen(
-                        errands = state.recent,
+                        errands = state.carried,
                         loading = !state.recentLoaded,
                         onBack = { nav.popBackStack() },
                         onOpenChat = { nav.navigate(Routes.chat(it)) },
@@ -343,13 +407,6 @@ private fun RiderHome(
                             onReport = { reporting = aboutCustomer(errand) },
                         )
                     }
-                }
-                screen(Routes.OFFERS) {
-                    MyOffersScreen(
-                        offers = state.myOffers,
-                        onBack = { nav.popBackStack() },
-                        onWithdraw = { id -> viewModel.withdrawOffer(id) { done -> if (done) say("Offer withdrawn.") } },
-                    )
                 }
             }
 
@@ -405,7 +462,8 @@ private fun RiderHome(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(16.dp),
+                    .padding(16.dp)
+                    .padding(bottom = if (onTab) 76.dp else 0.dp),
             )
         }
     }

@@ -71,6 +71,8 @@ data class RiderUiState(
     val offers: Map<String, SentOffer> = emptyMap(),
     /** "My offers": every recent offer and where it stands. */
     val myOffers: List<MyOffer> = emptyList(),
+    /** [myOffers] has been read at least once (it may be empty). */
+    val myOffersLoaded: Boolean = false,
     /** The category the feed is narrowed to; null shows every category. */
     val filter: ErrandCategory? = null,
     /** Ride requests show only where the RIDES_ENABLED build flag is on. */
@@ -100,6 +102,9 @@ data class RiderUiState(
 
     /** The active errand or a recent one, for its conversation. */
     fun findCarried(id: String?): Errand? = active?.takeIf { it.id == id } ?: recent.firstOrNull { it.id == id }
+
+    /** The errand being carried, then the earlier ones: every conversation this rider has. */
+    val carried: List<Errand> get() = (listOfNotNull(active) + recent).distinctBy { it.id }
 
     /** Some customer wrote something this rider hasn't opened. */
     val hasUnread: Boolean get() = (active?.unreadMessages ?: 0) > 0 || recent.any { it.unreadMessages > 0 }
@@ -257,14 +262,15 @@ class RiderViewModel @Inject constructor(
                 val offers = apiCall { session.api.myOffers() }.mapNotNull { dto ->
                     dto.errand?.let { MyOffer(it.toErrand(), dto.toSent()) }
                 }
-                _state.update { it.copy(myOffers = offers) }
+                _state.update { it.copy(myOffers = offers, myOffersLoaded = true) }
             } catch (e: ApiException) {
+                _state.update { it.copy(myOffersLoaded = true) }
                 _messages.tryEmit(e.message)
             }
         }
     }
 
-    /** Loads the errands this rider carried, for "Recent errands". */
+    /** Loads the errands this rider carried, for Messages and "Your errands". */
     fun loadRecent() {
         viewModelScope.launch {
             try {

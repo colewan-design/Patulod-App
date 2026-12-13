@@ -40,17 +40,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.patulod.core.designsystem.ActionTile
 import com.patulod.core.designsystem.Arrival
 import com.patulod.core.designsystem.ChipTone
 import com.patulod.core.designsystem.CircleIconButton
 import com.patulod.core.designsystem.FrameTopBar
-import com.patulod.core.designsystem.ArtImage
 import com.patulod.core.designsystem.IconDisc
 import com.patulod.core.designsystem.OutlinedCard
 import com.patulod.core.designsystem.RouteStop
 import com.patulod.core.designsystem.RouteStops
-import com.patulod.core.designsystem.errand.art
 import com.patulod.core.designsystem.HomeCardScaffold
 import com.patulod.core.designsystem.LogoPill
 import com.patulod.core.designsystem.MistCard
@@ -78,12 +75,9 @@ import java.util.Locale
 @Composable
 fun RiderHomeScreen(
     state: RiderUiState,
-    onOpenMenu: () -> Unit,
     onOpenActive: () -> Unit,
     onSetAvailable: (Boolean) -> Unit,
     onMakeOffer: (Errand) -> Unit,
-    onOpenOffers: () -> Unit,
-    onOpenMessages: () -> Unit,
     onFilter: (ErrandCategory?) -> Unit,
     onOpenNotices: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
@@ -92,10 +86,10 @@ fun RiderHomeScreen(
     // Errands that reach the feed after the screen opened lift in; those already there just show.
     val settled = rememberSettled()
 
+    // My offers, Messages and the account are tabs now (RiderApp), so the bar keeps only the bell.
     HomeCardScaffold(
         topBar = {
             FrameTopBar(
-                start = { CircleIconButton(PatulodIcons.Menu, "Menu", onClick = onOpenMenu) },
                 end = {
                     CircleIconButton(
                         icon = PatulodIcons.Notifications,
@@ -144,17 +138,6 @@ fun RiderHomeScreen(
                 onChange = onSetAvailable,
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                ActionTile(PatulodIcons.Offers, "My offers", onOpenOffers, Modifier.weight(1f))
-                ActionTile(PatulodIcons.Messages, "Messages", onOpenMessages, Modifier.weight(1f), badge = state.hasUnread)
-            }
-
             SectionHeader(
                 title = "Open errands nearby",
                 modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 24.dp, bottom = 10.dp),
@@ -284,16 +267,7 @@ private fun FeedCard(
     val colors = PatulodTheme.colors
     OutlinedCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(width = 56.dp, height = 44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colors.mist)
-                    .padding(5.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                ArtImage(errand.category.art)
-            }
+            CategoryArt(errand.category)
             Column(
                 Modifier
                     .weight(1f)

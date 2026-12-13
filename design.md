@@ -70,7 +70,7 @@ Buttons are 56 dp tall. Round icon buttons are 44 dp (inside a 48 dp target): a 
 | `PatulodMark` | The mark on its own, sized by height and tinted |
 | `HomeCardScaffold` | Rider home: top bar, the black card for what's going on, then the page |
 | `MapSheetScaffold`, `MapTopBar`, `MapStatusPill` | Tracking layout: the map fills the screen; round buttons and a white status pill ("● Rider on the way …… 7 min") float over its top; a white sheet with a grab bar covers its bottom. The sheet body scrolls and a footer stays pinned |
-| `BottomBar` | The customer's tab bar: a white capsule, icon over label, the chosen tab on a grey pill |
+| `BottomBar` | The tab bar in both apps: a white capsule, icon over label, the chosen tab on a grey pill. Customer: Home, Errands, Alerts, Account. Rider: Home, Offers, Messages, Account |
 | `RouteProgress`, `StepBar`, `SearchingBar` | The reference's short bars: finished stretches black, the one under way half filled. `SearchingBar` glides while riders are being asked |
 | `EtaBadge` | The black square beside a sheet headline: "7 / min", "6:16 AM / Arrival", "Now / here" |
 | `PlateBadge`, `PersonRow`, `VerifiedTick` | The rider card: the plate as stamped, then the rider with their rating, trips, and call and message buttons |
@@ -93,7 +93,7 @@ The motion tokens and helpers are in `Motion.kt`. Every animation shows what cha
 
 | Where | What moves |
 |---|---|
-| Screens (both NavHosts, sign-in, sign-out, approval) | 300 ms. A new screen slides in from the right edge over the current one, which stays still. Going back slides it off to the right, starting gently and leaving fast; the predictive back gesture scrubs that. Each destination slides itself in through `PushedScreen`, whose clock starts once the screen is built, so the slow first moments of a new screen can't skip part of the slide. The customer's four tabs swap in place. Signing in or out fades the next screen up |
+| Screens (both NavHosts, sign-in, sign-out, approval) | 300 ms. A new screen slides in from the right edge over the current one, which stays still. Going back slides it off to the right, starting gently and leaving fast; the predictive back gesture scrubs that. Each destination slides itself in through `PushedScreen`, whose clock starts once the screen is built, so the slow first moments of a new screen can't skip part of the slide. Each app's four tabs swap in place. Signing in or out fades the next screen up |
 | Buttons, tiles, chips, clickable cards | Shrink a little under the finger and spring back (`pressScale`). Round buttons give most (88%), wide cards least (98%) |
 | Chips, filters, tabs, the accepted offer | The colour or outline eases over 250 ms when the choice changes |
 | Home card | Swaps between errands with a crossfade, and its height glides. Status changes to the same errand don't swap; the headline rolls over instead |
