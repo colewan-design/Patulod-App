@@ -132,8 +132,9 @@ fun MapSheetScaffold(
             .fillMaxSize()
             .background(colors.page),
     ) {
-        // The sheet's rounded corners show map behind them, so the map runs a little under it.
-        map(Modifier.fillMaxSize(), statusBar + 64.dp, (sheetHeight - Radii.sheet).coerceAtLeast(0.dp))
+        // The map fills the screen, so its corners show behind the sheet's rounded ones. It is told the
+        // sheet's whole height: the Mapbox logo and attribution sit just above that and must stay in view.
+        map(Modifier.fillMaxSize(), statusBar + 64.dp, sheetHeight)
 
         Box(Modifier.align(Alignment.TopCenter)) { overlay() }
 

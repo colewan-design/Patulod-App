@@ -125,7 +125,7 @@ The motion tokens and helpers are in `Motion.kt`. Every animation shows what cha
 
 | Placeholder | Replace with |
 |---|---|
-| `RoutePreview`, a drawn street map: light blocks, white streets turned 14°, a park and a creek, the route in black between a red and a blue pin. The tracking screens use `RouteMap` (`:core:maps`): Mapbox streets, the road route from the Directions API in black, red pickup and blue drop-off stops, and the rider's motorcycle badge at a confirmed stop. `RoutePreview` remains its fallback when a build has no Mapbox token (debug builds on this machine have none), a stop has no point, or in previews | Live rider location (plan §10) |
+| `RoutePreview`, a drawn street map: light blocks, white streets turned 14°, a park and a creek, the route in black between a red and a blue pin. The tracking screens use `RouteMap` (`:core:maps`): Mapbox streets, the road route from the Directions API in black, red pickup and blue drop-off stops, and the rider's motorcycle badge at a confirmed stop. `RoutePreview` remains its fallback when a build has no Mapbox token, a stop has no point (typed places, older errands), or in previews. The Mapbox logo and attribution sit just above the sheet and must stay visible there (Mapbox's terms) | Live rider location (plan §10) |
 | `SampleData` behind both view models, except sign-in, rider applications and availability, which use the API since Phase 1 | Retrofit repositories against the Laravel API |
 | "…isn't built yet" messages on tiles, menu, messaging, ratings and cancellation | The real screens |
 | Offers arriving 2.5 s after a request, and an accepted errand stepping forward every 5 s (customer app) | Offers and status updates from the API over Reverb |
