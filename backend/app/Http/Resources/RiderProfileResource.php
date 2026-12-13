@@ -11,7 +11,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * A rider's profile as a customer choosing between offers sees it (plan
  * §5.1, "Open rider profile"): the summary on their offer card, how long they
- * have ridden with Patulod, how their stars spread, and what recent
+ * have ridden with Komyuter, how their stars spread, and what recent
  * customers wrote. Reviewers stay anonymous; no plate or number here.
  *
  * Load the user withRiderRecord(), set the `recentReviews` relation (their

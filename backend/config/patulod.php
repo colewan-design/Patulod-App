@@ -39,6 +39,10 @@ return [
          * rider can still message each other. After that it is read-only.
          */
         'open_hours_after' => 24,
+
+        /* Anti-spam: how many times one person may send the same words within this many minutes. */
+        'max_repeats' => 3,
+        'repeat_window_minutes' => 10,
     ],
 
     'photos' => [

@@ -1,4 +1,6 @@
-# Patulod API
+# Komyuter API
+
+**The name.** The app is called Komyuter (it was Patulod until December 2026). Code and servers keep the working name: package and module names, `config/patulod.php` and `PATULOD_*` settings, `patulod:*` commands, the `patulod` database, `/var/www/patulod` and the `patulod-*` services, and the API value `cancelled_by: patulod`. "Patulod" is still the name of the passenger-ride service inside the app.
 
 Laravel 13 + Sanctum. Phase 1 (plan §12) covers sign-in, roles, rider applications and their review, service areas, and the administrators' audit trail.
 
@@ -29,7 +31,7 @@ php artisan test
 
 ### Production (komyuter.com)
 
-Patulod runs on the shared VPS behind komyuter.com, on one host split by path: the website at `/`, the admin portal at `/admin/`, the API at `/api/`, and Reverb WebSockets at `/app/`. It uses PHP 8.4 (its own FPM pool), PostgreSQL 16, Redis for the queue and cache (databases 3 and 4 of the server's shared Redis, keys prefixed `patulod_`), and systemd units `patulod-queue` and `patulod-reverb`, with the scheduler in `/etc/cron.d/patulod`. Development keeps the database queue. Everything is in `../deploy/`:
+Komyuter runs on the shared VPS behind komyuter.com, on one host split by path: the website at `/`, the admin portal at `/admin/`, the API at `/api/`, and Reverb WebSockets at `/app/`. It uses PHP 8.4 (its own FPM pool), PostgreSQL 16, Redis for the queue and cache (databases 3 and 4 of the server's shared Redis, keys prefixed `patulod_`), and systemd units `patulod-queue` and `patulod-reverb`, with the scheduler in `/etc/cron.d/patulod`. Development keeps the database queue. Everything is in `../deploy/`:
 
 - `deploy/setup-server.sh`: one-time server setup. It writes `/var/www/patulod/shared/.env` with fresh secrets from `deploy/env.production`; that server file is the real configuration from then on.
 - `deploy/deploy.sh`: run from Git Bash to ship the committed HEAD as a new release under `/var/www/patulod/releases/`, then switch `current` to it. Keeps the last five releases.
@@ -38,13 +40,13 @@ Patulod runs on the shared VPS behind komyuter.com, on one host split by path: t
 
 To restore a night onto the server: `runuser -u postgres -- pg_restore --clean --if-exists --no-owner --role=patulod -d patulod < patulod-db-<stamp>.dump` with the queue and Reverb stopped, then `tar --zstd -xf patulod-files-<stamp>.tar.zst -C /var/www/patulod/shared/storage` and `chown -R www-data:www-data` that folder.
 
-Until SMTP is filled in on the server (`MAIL_*` in the shared `.env`), sign-in codes are written to `storage/logs` there, not emailed.
+Since 13 Dec 2026 production emails sign-in codes from support@omaykan.com, through Hostinger's SMTP (`smtp.hostinger.com`, smtps on 465). The mailbox password is only in the server's shared `.env`, in single quotes because it starts with `#`. After changing any `MAIL_*` value there, run `artisan config:cache`, reload `php8.4-fpm` and restart `patulod-queue`.
 
 The test suite also passes against PostgreSQL. Run it with `DB_CONNECTION=pgsql` and the `DB_*` settings of an empty database.
 
 ### Email
 
-Sign-in codes are emailed. With `MAIL_MAILER=log` (the default) they land in `storage/logs/laravel.log`, which is enough for development. To send real mail through Gmail, see the comment above `MAIL_MAILER` in `.env.example`: it needs an App Password, not the account password.
+Sign-in codes are emailed. With `MAIL_MAILER=log` (the default) they land in `storage/logs/laravel.log`, which is enough for development. To send real mail from a development machine, copy production's `MAIL_*` settings (see `deploy/env.production`), or use Gmail as the comment above `MAIL_MAILER` in `.env.example` describes.
 
 ### Database
 
@@ -125,7 +127,7 @@ A customer can open the profile of a rider who offered on, or is carrying, one o
 
 **Saved places.** `GET`, `POST /api/v1/me/places` and `DELETE /api/v1/me/places/{id}`: up to 10 per customer (`patulod.saved_places.max_per_user`), with the same fields and pin check as an errand's stop.
 
-**A rider's own record.** `GET /api/v1/riders/{id}` also answers a rider about themselves, adding `earnings`: errands done and agreed fees over 7 and 30 days and in total. Patulod never handles the money; it only adds up the agreements.
+**A rider's own record.** `GET /api/v1/riders/{id}` also answers a rider about themselves, adding `earnings`: errands done and agreed fees over 7 and 30 days and in total. Komyuter never handles the money; it only adds up the agreements.
 
 ## Photos (Phase 3)
 
@@ -141,9 +143,21 @@ At most three of each kind (`config/patulod.php` → `photos`). Files sit on the
 
 ## Moderation (Phase 3)
 
-Administrators browse errands (`GET /api/v1/admin/errands`, filtered by `status` (or `active`, `in_progress`), `category`, `area`, and `search` over code, text, and the customer's or rider's name or email), read one with its timeline, offers, ratings and photos, and can call off any unfinished errand with a reason (`POST …/errands/{id}/cancel`). That writes `cancelled_by: patulod`, closes waiting offers, pushes both sides the reason, and goes in the audit log. Conversations stay private; they wait for reports in Phase 4.
+Administrators browse errands (`GET /api/v1/admin/errands`, filtered by `status` (or `active`, `in_progress`), `category`, `area`, and `search` over code, text, and the customer's or rider's name or email), read one with its timeline, offers, ratings and photos, and can call off any unfinished errand with a reason (`POST …/errands/{id}/cancel`). That writes `cancelled_by: patulod`, closes waiting offers, pushes both sides the reason, and goes in the audit log. Conversations stay private unless someone reports the errand (see Phase 4 below).
 
 **Repeated cancellations** (plan §15.5, defaults in `config/patulod.php` → `cancellations`): an account that cancels 3 or more errands within 30 days lands on `GET /api/v1/admin/cancellation-reviews`, and the dashboard counts it. A rider counts the errands they were carrying and cancelled; a customer counts the ones they cancelled after choosing a rider. Cancelling an open errand nobody was chosen for doesn't count. Nothing happens to the account by itself: an administrator reads the reasons and decides, for example suspending a rider.
+
+## Reports, blocks and suspensions (Phase 4)
+
+**Reports.** Either side of an errand reports the other: `POST /api/v1/errands/{id}/report` with a `reason`, optional `details` (required for `other`), `block` (true to block them as well) and, for a customer still comparing offers, the `offer_id` of the rider they mean. A rider browsing an open errand can report it too (a prohibited or fake errand). The reasons are `unsafe`, `harassment`, `no_show`, `payment`, `fake`, `other`, plus `items` (customers only) and `prohibited` (riders only). One open report per person, errand and reported person at a time. Filing changes nothing by itself: the errand goes on, and the reported person isn't told.
+
+Administrators read reports oldest first (`GET /api/v1/admin/reports?status=open`), see the reported person's earlier reports, and may read the errand's conversation (`GET …/reports/{id}/messages`), which is otherwise private: each read goes in the audit log. They act from the errand's or the person's page, then close the report as `resolved` (something was done) or `dismissed`, with a note only administrators see (`POST …/reports/{id}/close`). The reporter then gets an in-app notice that it was looked into. An administrator can't close a report about themselves.
+
+**Blocks.** `POST /api/v1/errands/{id}/block` (same `offer_id` rule) blocks the other side. A block either way keeps the two apart: the rider stops seeing that customer's errands in the feed and can't open or offer on them, and offers waiting between them close. An errand they already share runs to its end, messages included; once it ends, its conversation closes at once instead of staying open a day. `GET /api/v1/me/blocks` lists who someone blocked (a customer blocked from the feed shows by errand code only, since the rider never saw their name) and `DELETE /api/v1/me/blocks/{user}` unblocks. The blocked person isn't told.
+
+**Suspending an account.** `POST /api/v1/admin/users/{id}/suspend {reason}` keeps a whole account out, customer and rider alike (suspending a rider application only takes away riding). It signs the person out on every phone, closes their waiting offers, switches them unavailable and calls off their unfinished errands; the other side is told only that "an account on this errand was suspended". Signing in then answers 403 with the reason. `…/reinstate` lets them back. Administrators can't be suspended this way. The Accounts pages list and search everyone (name, email, or the number as people type it) and show each person's errands and reports.
+
+**Anti-spam on messages.** 20 a minute and 200 an hour per person, and the same words at most 3 times in 10 minutes (`config/patulod.php` → `messages`). Reports and blocks share a limit of 20 an hour.
 
 ## Security baseline (stack.md §9)
 
@@ -190,5 +204,11 @@ Administrators browse errands (`GET /api/v1/admin/errands`, filtered by `status`
 | POST | `/api/v1/admin/errands/{id}/cancel` | admin session, with `reason` |
 | GET | `/api/v1/admin/errand-photos/{id}` | admin session + signature |
 | GET | `/api/v1/rider/feed`, `/api/v1/rider/offers`, `/api/v1/rider/active` | token + `rider` |
+| POST | `/api/v1/errands/{id}/report`, `/api/v1/errands/{id}/block` | token: the customer, their rider, or a rider browsing it while open |
+| GET, DELETE | `/api/v1/me/blocks[/{user}]` | token: their own |
+| GET | `/api/v1/admin/reports[/{id}]`, `/api/v1/admin/reports/{id}/messages` | admin session (reading messages is audited) |
+| POST | `/api/v1/admin/reports/{id}/close` | admin session, with `outcome` and `note` |
+| GET | `/api/v1/admin/users[/{id}]` | admin session |
+| POST | `/api/v1/admin/users/{id}/suspend`, `/reinstate` | admin session (suspend needs `reason`) |
 | PUT, DELETE | `/api/v1/rider/errands/{id}/offer` | token + `rider` |
 | POST | `/api/v1/rider/errands/{id}/status` | token + `rider`, the assigned one |

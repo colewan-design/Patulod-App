@@ -70,7 +70,7 @@ class ErrandController extends Controller
         ])->loadCount(['offers', 'photos', 'messages']));
     }
 
-    /** Patulod calls it off: both sides see the reason, and it goes in the audit log. */
+    /** Komyuter calls it off: both sides see the reason, and it goes in the audit log. */
     public function cancel(ReviewReasonRequest $request, Errand $errand, Errands $errands): ErrandResource
     {
         $errands->cancelAsPatulod($request->user(), $errand, $request->validated('reason'));

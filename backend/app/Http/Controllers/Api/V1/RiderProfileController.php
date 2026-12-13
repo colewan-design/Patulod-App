@@ -45,7 +45,7 @@ class RiderProfileController extends Controller
     }
 
     /**
-     * What the rider's finished errands paid them, by the agreed fees. Patulod
+     * What the rider's finished errands paid them, by the agreed fees. Komyuter
      * never handles the money; this only adds up what was agreed.
      *
      * @return array{completed_7d: int, earned_7d: int, completed_30d: int, earned_30d: int, earned_total: int}

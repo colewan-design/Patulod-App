@@ -7,6 +7,7 @@ use App\Enums\Role;
 use App\Models\Errand;
 use App\Models\ErrandPhoto;
 use App\Models\User;
+use App\Services\Blocks;
 use Illuminate\Auth\Access\Response;
 
 /**
@@ -24,7 +25,8 @@ class ErrandPolicy
     {
         $browsingRider = $errand->status === ErrandStatus::Open
             && $errand->customer_id !== $user->id
-            && $user->hasRole(Role::Rider);
+            && $user->hasRole(Role::Rider)
+            && ! Blocks::between($user->id, $errand->customer_id);
 
         return $this->isParty($user, $errand) || $browsingRider ? Response::allow() : Response::denyAsNotFound();
     }
@@ -49,12 +51,26 @@ class ErrandPolicy
             : Response::denyAsNotFound();
     }
 
-    /** Approved riders (the route's `role:rider`), never on their own errand. */
+    /**
+     * Approved riders (the route's `role:rider`), never on their own errand,
+     * and not where either of the two blocked the other.
+     */
     public function offer(User $user, Errand $errand): Response
     {
-        return $errand->customer_id === $user->id
-            ? Response::deny("You can't offer on your own errand.")
-            : Response::allow();
+        if ($errand->customer_id === $user->id) {
+            return Response::deny("You can't offer on your own errand.");
+        }
+
+        return Blocks::between($user->id, $errand->customer_id) ? Response::denyAsNotFound() : Response::allow();
+    }
+
+    /**
+     * Reporting or blocking the other side: the customer, their rider at any
+     * time, or a rider browsing it while it's open (a prohibited or fake errand).
+     */
+    public function report(User $user, Errand $errand): Response
+    {
+        return $this->view($user, $errand);
     }
 
     /** The customer and their rider rate each other. When is up to the Reviews service. */

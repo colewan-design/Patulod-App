@@ -7,6 +7,7 @@ use App\Enums\ErrandStatus;
 use App\Enums\OfferStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PurchaseFunding;
+use App\Services\Blocks;
 use Database\Factories\ErrandFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * A customer's request (plan §4): what to do, from where to where, and,
@@ -117,6 +119,37 @@ class Errand extends Model
         return $this->hasMany(ErrandPhoto::class)->orderBy('id');
     }
 
+    /** @return HasMany<Report, $this> Reports either side filed about the other. */
+    public function reports(): HasMany
+    {
+        return $this->hasMany(Report::class);
+    }
+
+    /**
+     * Who $viewer deals with on this errand. For a rider, its customer. For
+     * the customer, the rider behind $offerId, or else the rider they chose;
+     * null when there is nobody yet.
+     */
+    public function otherSideFor(User $viewer, ?int $offerId = null): ?User
+    {
+        if ($this->customer_id !== $viewer->id) {
+            return $this->customer;
+        }
+
+        return $offerId === null ? $this->rider : $this->offers()->with('rider')->find($offerId)?->rider;
+    }
+
+    /** Leaves out customers this rider blocked, or who blocked them (App\Services\Blocks). */
+    #[Scope]
+    protected function notBlockedFor(Builder $query, User $rider): void
+    {
+        $query->whereNotExists(fn (QueryBuilder $blocks) => $blocks->from('user_blocks')
+            ->where(fn (QueryBuilder $q) => $q
+                ->where('blocker_id', $rider->id)->whereColumn('blocked_id', 'errands.customer_id'))
+            ->orWhere(fn (QueryBuilder $q) => $q
+                ->where('blocked_id', $rider->id)->whereColumn('blocker_id', 'errands.customer_id')));
+    }
+
     /** Open, and still inside its time to find a rider. */
     #[Scope]
     protected function openForOffers(Builder $query): void
@@ -163,7 +196,8 @@ class Errand extends Model
      * Messages can be sent once a rider is chosen, while the errand runs, and
      * for a while after it ends (config `patulod.messages.open_hours_after`)
      * for the last word: "left the change with the guard". Then the
-     * conversation is read-only.
+     * conversation is read-only. If one side blocked the other, it closes as
+     * soon as the errand ends.
      */
     public function acceptsMessages(): bool
     {
@@ -175,7 +209,9 @@ class Errand extends Model
         }
         $endedAt = $this->completed_at ?? $this->cancelled_at;
 
-        return $endedAt !== null && $endedAt->copy()->addHours(config('patulod.messages.open_hours_after'))->isFuture();
+        return $endedAt !== null
+            && $endedAt->copy()->addHours(config('patulod.messages.open_hours_after'))->isFuture()
+            && ! Blocks::between($this->customer_id, $this->rider_id);
     }
 
     /** The column holding the last message $user has read here: they are the customer or the rider. */

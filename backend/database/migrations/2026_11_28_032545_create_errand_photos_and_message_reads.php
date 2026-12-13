@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /*
  * Phase 3, second part (plan §12): photos on errands, where each side has read
- * up to in the conversation, and errands Patulod itself called off.
+ * up to in the conversation, and errands Komyuter itself called off.
  */
 return new class extends Migration
 {

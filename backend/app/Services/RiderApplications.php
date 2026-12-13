@@ -36,7 +36,7 @@ class RiderApplications
             throw new RiderStatusConflict(match ($current->status) {
                 RiderStatus::Pending => 'Your application is already being reviewed.',
                 RiderStatus::Approved => 'You are already an approved rider.',
-                RiderStatus::Suspended => 'Your rider access is suspended. Contact Patulod support.',
+                RiderStatus::Suspended => 'Your rider access is suspended. Contact Komyuter support.',
                 default => 'You cannot apply again right now.',
             });
         }

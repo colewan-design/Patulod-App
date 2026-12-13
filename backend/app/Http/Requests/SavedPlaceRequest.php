@@ -31,7 +31,7 @@ class SavedPlaceRequest extends FormRequest
     {
         return [
             'name.required' => 'Give it a name, like Home.',
-            'service_area_id.exists' => 'Choose an area Patulod serves.',
+            'service_area_id.exists' => 'Choose an area Komyuter serves.',
         ];
     }
 

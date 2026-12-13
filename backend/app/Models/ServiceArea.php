@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * A place Patulod serves (plan §7): Baguio City and La Trinidad to start.
+ * A place Komyuter serves (plan §7): Baguio City and La Trinidad to start.
  * The boundary is a GeoJSON Polygon or MultiPolygon. Until PostGIS arrives
  * with dispatch (stack.md §5), containment is checked here in PHP.
  */

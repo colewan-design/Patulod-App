@@ -66,6 +66,21 @@ class MessageTest extends TestCase
         $this->assertDatabaseCount('messages', 0);
     }
 
+    public function test_the_same_words_over_and_over_are_refused(): void
+    {
+        $errand = Errand::factory()->assignedTo(User::factory()->rider()->create())->create();
+
+        foreach (range(1, 3) as $ignored) {
+            $this->send($errand->customer, $errand, 'Where are you?')->assertCreated();
+        }
+        $this->send($errand->customer, $errand, 'Where are you?')->assertUnprocessable()->assertJsonValidationErrors('body');
+        $this->send($errand->customer, $errand, 'Please answer.')->assertCreated();
+        $this->send($errand->rider, $errand, 'Where are you?')->assertCreated();
+
+        $this->travel(11)->minutes();
+        $this->send($errand->customer, $errand, 'Where are you?')->assertCreated();
+    }
+
     public function test_the_conversation_closes_a_day_after_the_errand_ends(): void
     {
         $rider = User::factory()->rider()->create();

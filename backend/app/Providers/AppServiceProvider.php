@@ -49,6 +49,13 @@ class AppServiceProvider extends ServiceProvider
         // Photos on errands: three references, and a few proof photos per errand.
         RateLimiter::for('photos', fn (Request $request) => Limit::perHour(30)->by($request->user()?->id ?: $request->ip()));
 
-        RateLimiter::for('messages', fn (Request $request) => Limit::perMinute(20)->by($request->user()?->id ?: $request->ip()));
+        // A conversation's pace, and a ceiling no real errand reaches.
+        RateLimiter::for('messages', fn (Request $request) => [
+            Limit::perMinute(20)->by('minute:'.($request->user()?->id ?: $request->ip())),
+            Limit::perHour(200)->by('hour:'.($request->user()?->id ?: $request->ip())),
+        ]);
+
+        // Reports reach a person's desk; blocks come from the same screen.
+        RateLimiter::for('reports', fn (Request $request) => Limit::perHour(20)->by($request->user()?->id ?: $request->ip()));
     }
 }

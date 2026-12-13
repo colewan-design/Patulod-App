@@ -15,7 +15,8 @@ use Illuminate\Validation\Rule;
 /**
  * Open errands for approved riders (plan §5.2, "Find local errands"), newest
  * first, optionally narrowed to a category or to errands that start or end
- * in one area. Each shows the rider's own offer, if they sent one.
+ * in one area. Each shows the rider's own offer, if they sent one. Customers
+ * the rider blocked, or who blocked them, are left out.
  */
 class RiderFeedController extends Controller
 {
@@ -31,6 +32,7 @@ class RiderFeedController extends Controller
         $query = Errand::openForOffers()
             ->presentableTo($rider)
             ->where('customer_id', '!=', $rider->id)
+            ->notBlockedFor($rider)
             ->whereIn('category', array_map(fn (ErrandCategory $c): string => $c->value, ErrandCategory::available()));
 
         if (isset($data['category'])) {

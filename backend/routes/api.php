@@ -3,11 +3,13 @@
 use App\Http\Controllers\Api\V1\Admin;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\AvatarController;
+use App\Http\Controllers\Api\V1\BlockController;
 use App\Http\Controllers\Api\V1\DeviceTokenController;
 use App\Http\Controllers\Api\V1\ErrandController;
 use App\Http\Controllers\Api\V1\ErrandMessageController;
 use App\Http\Controllers\Api\V1\ErrandOfferController;
 use App\Http\Controllers\Api\V1\ErrandPhotoController;
+use App\Http\Controllers\Api\V1\ErrandReportController;
 use App\Http\Controllers\Api\V1\ErrandReviewController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\NotificationController;
@@ -23,7 +25,7 @@ use App\Http\Controllers\Api\V1\ServiceAreaController;
 use Illuminate\Support\Facades\Route;
 
 /*
- * Patulod API v1.
+ * Komyuter API v1.
  *
  * Mobile apps authenticate with Sanctum bearer tokens (auth:sanctum).
  * The admin portal authenticates with a session cookie (auth:web) that only
@@ -48,6 +50,8 @@ Route::prefix('v1')->group(function () {
         Route::get('me/places', [SavedPlaceController::class, 'index']);
         Route::post('me/places', [SavedPlaceController::class, 'store']);
         Route::delete('me/places/{place}', [SavedPlaceController::class, 'destroy']);
+        Route::get('me/blocks', [BlockController::class, 'index']);
+        Route::delete('me/blocks/{user}', [BlockController::class, 'destroy'])->whereNumber('user');
 
         // The in-app history, one per app (?app=customer or rider).
         Route::get('notifications', [NotificationController::class, 'index']);
@@ -72,6 +76,9 @@ Route::prefix('v1')->group(function () {
         Route::post('errands/{errand}/photos', [ErrandPhotoController::class, 'store'])->middleware('throttle:photos');
         Route::get('errands/{errand}/photos/{photo}', [ErrandPhotoController::class, 'show'])->scopeBindings();
         Route::delete('errands/{errand}/photos/{photo}', [ErrandPhotoController::class, 'destroy'])->scopeBindings();
+        // Reporting or blocking the other side (plan §9). ErrandPolicy::report decides who may.
+        Route::post('errands/{errand}/report', [ErrandReportController::class, 'store'])->middleware('throttle:reports');
+        Route::post('errands/{errand}/block', [BlockController::class, 'store'])->middleware('throttle:reports');
         // A rider's profile, for customers they offered on or carry an errand for.
         Route::get('riders/{rider}', [RiderProfileController::class, 'show']);
 
@@ -112,6 +119,16 @@ Route::prefix('v1')->group(function () {
             Route::get('cancellation-reviews', [Admin\ErrandController::class, 'cancellationReviews']);
             Route::get('errand-photos/{errandPhoto}', [Admin\ErrandPhotoController::class, 'show'])
                 ->middleware('signed:relative')->name('errand-photos.show');
+
+            Route::get('users', [Admin\UserController::class, 'index']);
+            Route::get('users/{user}', [Admin\UserController::class, 'show']);
+            Route::post('users/{user}/suspend', [Admin\UserController::class, 'suspend']);
+            Route::post('users/{user}/reinstate', [Admin\UserController::class, 'reinstate']);
+
+            Route::get('reports', [Admin\ReportController::class, 'index']);
+            Route::get('reports/{report}', [Admin\ReportController::class, 'show']);
+            Route::get('reports/{report}/messages', [Admin\ReportController::class, 'messages']);
+            Route::post('reports/{report}/close', [Admin\ReportController::class, 'close']);
 
             Route::get('service-areas', [Admin\ServiceAreaController::class, 'index']);
             Route::patch('service-areas/{serviceArea}', [Admin\ServiceAreaController::class, 'update']);

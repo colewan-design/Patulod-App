@@ -266,7 +266,7 @@ class Errands
         if (! $errand->status->allowsCancellation()) {
             throw new ErrandConflict($errand->status->next() === null
                 ? "This errand is {$this->describe($errand->status)} already."
-                : "It's too late to cancel: the rider has already started. Talk to them, or contact Patulod support.");
+                : "It's too late to cancel: the rider has already started. Talk to them, or contact Komyuter support.");
         }
 
         $role = $errand->customer_id === $by->id ? 'customer' : 'rider';

@@ -49,11 +49,11 @@ class PostErrandRequest extends FormRequest
     {
         return [
             'idempotency_key.required' => 'Send an Idempotency-Key header with each new errand.',
-            'category.in' => "Patulod can't take that kind of errand yet.",
+            'category.in' => "Komyuter can't take that kind of errand yet.",
             'purchase_budget.required_if' => 'Say how much the items may cost, up to.',
             'purchase_funding.required_if' => 'Say who pays for the items first.',
-            'pickup.service_area_id.exists' => 'Choose an area Patulod serves.',
-            'dropoff.service_area_id.exists' => 'Choose an area Patulod serves.',
+            'pickup.service_area_id.exists' => 'Choose an area Komyuter serves.',
+            'dropoff.service_area_id.exists' => 'Choose an area Komyuter serves.',
             'needed_by.before' => 'Choose a time within the next two days.',
         ];
     }

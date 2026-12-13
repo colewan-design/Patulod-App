@@ -21,7 +21,7 @@ class CreateAdmin extends Command
         {--name= : Their name}
         {--password= : Skip the prompt (avoid on shared machines: it lands in shell history)}';
 
-    protected $description = 'Create a Patulod administrator';
+    protected $description = 'Create a Komyuter administrator';
 
     public function handle(): int
     {

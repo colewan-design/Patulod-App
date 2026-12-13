@@ -18,7 +18,7 @@ class OneTimeCodeMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: "{$this->code} is your Patulod code");
+        return new Envelope(subject: "{$this->code} is your Komyuter code");
     }
 
     public function content(): Content
@@ -28,8 +28,8 @@ class OneTimeCodeMail extends Mailable
             text: 'mail.one-time-code-text',
             with: [
                 'intro' => $this->purpose === CodePurpose::AdminLogin
-                    ? 'Use this code to finish signing in to the Patulod admin portal.'
-                    : 'Use this code to sign in to Patulod.',
+                    ? 'Use this code to finish signing in to the Komyuter admin portal.'
+                    : 'Use this code to sign in to Komyuter.',
             ],
         );
     }

@@ -8,11 +8,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\SendMessageRequest;
 use App\Http\Resources\MessageResource;
 use App\Models\Errand;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The conversation between an errand's customer and its rider (plan §5).
@@ -64,6 +66,7 @@ class ErrandMessageController extends Controller
         if (! $errand->acceptsMessages()) {
             throw new ErrandConflict('This conversation has closed.');
         }
+        $this->refuseRepeats($request->user(), $errand, $request->validated('body'));
 
         $message = $errand->messages()->create([
             'sender_id' => $request->user()->id,
@@ -72,5 +75,18 @@ class ErrandMessageController extends Controller
         MessageSent::dispatch($message);
 
         return (new MessageResource($message))->response()->setStatusCode(201);
+    }
+
+    /** Anti-spam (plan §9): the same words, over and over, within a few minutes. */
+    private function refuseRepeats(User $sender, Errand $errand, string $body): void
+    {
+        $same = $errand->messages()
+            ->where('sender_id', $sender->id)
+            ->where('created_at', '>=', now()->subMinutes(config('patulod.messages.repeat_window_minutes')))
+            ->where('body', $body)
+            ->count();
+        if ($same >= config('patulod.messages.max_repeats')) {
+            throw ValidationException::withMessages(['body' => 'You already sent that. Give them a moment to answer.']);
+        }
     }
 }

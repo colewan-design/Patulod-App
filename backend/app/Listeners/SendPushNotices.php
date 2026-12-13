@@ -76,7 +76,7 @@ class SendPushNotices
     {
         $why = match (true) {
             $errand->status === ErrandStatus::Expired => 'No rider was chosen in time, so your offer closed.',
-            $errand->cancelled_by === 'patulod' => 'Patulod took it down, so your offer closed.',
+            $errand->cancelled_by === 'patulod' => 'Komyuter took it down, so your offer closed.',
             default => 'The customer cancelled it, so your offer closed.',
         };
 
@@ -101,7 +101,7 @@ class SendPushNotices
     /** Moderation: both sides hear it, with the reason. */
     private function cancelledByPatulod(Errand $errand): void
     {
-        $title = "Patulod cancelled {$errand->code}";
+        $title = "Komyuter cancelled {$errand->code}";
         $this->push($errand->customer, 'customer', $title, (string) $errand->cancel_reason, $errand);
         $this->push($errand->rider, 'rider', $title, (string) $errand->cancel_reason, $errand);
     }

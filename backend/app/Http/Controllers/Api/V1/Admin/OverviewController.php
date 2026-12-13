@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Enums\ErrandStatus;
+use App\Enums\ReportStatus;
 use App\Enums\RiderStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Admin\AuditLogResource;
 use App\Models\AdminAuditLog;
 use App\Models\Errand;
+use App\Models\Report;
 use App\Models\RiderProfile;
 use App\Models\ServiceArea;
 use App\Models\User;
@@ -40,6 +42,11 @@ class OverviewController extends Controller
                 'expired_7d' => Errand::where('status', ErrandStatus::Expired->value)->where('expires_at', '>=', $weekAgo)->count(),
             ],
             'cancellation_reviews' => $cancellations->due()->count(),
+            'reports' => [
+                'open' => Report::where('status', ReportStatus::Open->value)->count(),
+                'filed_7d' => Report::where('created_at', '>=', $weekAgo)->count(),
+            ],
+            'suspended_users' => User::whereNotNull('suspended_at')->count(),
         ]);
     }
 

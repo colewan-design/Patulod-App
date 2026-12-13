@@ -32,6 +32,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
             'avatar_updated_at' => 'datetime',
+            'suspended_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
@@ -82,6 +83,30 @@ class User extends Authenticatable
                     ->where('rider_id', $this->id)
                     ->orWhereHas('offers', fn (Builder $offers) => $offers->where('rider_id', $this->id))))
             ->exists();
+    }
+
+    /** @return HasMany<UserBlock, $this> People this person keeps out of their errands, latest first. */
+    public function blocks(): HasMany
+    {
+        return $this->hasMany(UserBlock::class, 'blocker_id')->latest('id');
+    }
+
+    /** @return HasMany<Report, $this> Reports other people filed about this person. */
+    public function reportsReceived(): HasMany
+    {
+        return $this->hasMany(Report::class, 'reported_id');
+    }
+
+    /** @return HasMany<Report, $this> Reports this person filed. */
+    public function reportsFiled(): HasMany
+    {
+        return $this->hasMany(Report::class, 'reporter_id');
+    }
+
+    /** An administrator is keeping this account out: see App\Services\Accounts. */
+    public function isSuspended(): bool
+    {
+        return $this->suspended_at !== null;
     }
 
     /** @return HasMany<UserRole, $this> */

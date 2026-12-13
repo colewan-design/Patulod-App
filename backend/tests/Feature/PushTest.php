@@ -181,7 +181,7 @@ class PushTest extends TestCase
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin, 'web')->postJson("/api/v1/admin/errands/{$errand->id}/cancel", ['reason' => 'Safety report from the rider.'])->assertOk();
         foreach ([$errand->customer, $jun] as $party) {
-            Notification::assertSentTo($party, PushNotice::class, fn (PushNotice $n) => $n->title === "Patulod cancelled {$errand->code}"
+            Notification::assertSentTo($party, PushNotice::class, fn (PushNotice $n) => $n->title === "Komyuter cancelled {$errand->code}"
                 && $n->body === 'Safety report from the rider.');
         }
     }

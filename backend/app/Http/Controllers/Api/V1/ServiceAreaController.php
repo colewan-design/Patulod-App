@@ -7,7 +7,7 @@ use App\Http\Resources\ServiceAreaResource;
 use App\Models\ServiceArea;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
-/** The areas Patulod serves right now. Public: the apps show them before sign-in. */
+/** The areas Komyuter serves right now. Public: the apps show them before sign-in. */
 class ServiceAreaController extends Controller
 {
     public function index(): AnonymousResourceCollection
