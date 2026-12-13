@@ -1,5 +1,5 @@
 """
-Turns the Patulod mark (patulod-mark.png, the crowned rider on a scooter) into
+Turns the Komyuter mark (patulod-mark.png, the crowned rider on a scooter) into
 the vector drawables the Android apps use. Re-run it whenever the PNG changes;
 never edit the generated XML by hand.
 
@@ -125,7 +125,7 @@ def main():
     write(
         ROOT / "android/core/designsystem/src/main/res/drawable/patulod_mark.xml",
         vector_xml(MARK_HEIGHT_DP * vw / vh, MARK_HEIGHT_DP, vw, vh, BLACK, mark_data,
-                   "The Patulod mark: a crowned rider on a scooter. One colour; PatulodMark tints it."),
+                   "The Komyuter mark: a crowned rider on a scooter. One colour; PatulodMark tints it."),
     )
 
     # Launcher foreground: the mark's smallest enclosing circle centred on the canvas
@@ -135,8 +135,8 @@ def main():
     c = ICON_CANVAS / 2
     icon_data = path_data(curves, lambda x, y: (c + (x - cx) * s, c + (y - cy) * s), 2)
     icons = {
-        "app-customer": (BLACK, "The Patulod mark in black on the lime launcher background."),
-        "app-rider": (LIME, "The Patulod mark in lime on black, the customer icon inverted so the apps are told apart."),
+        "app-customer": (BLACK, "The Komyuter mark in black on the lime launcher background."),
+        "app-rider": (LIME, "The Komyuter mark in lime on black, the customer icon inverted so the apps are told apart."),
     }
     for module, (fill, comment) in icons.items():
         write(

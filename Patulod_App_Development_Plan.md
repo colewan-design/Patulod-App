@@ -1,20 +1,20 @@
-# PATULOD
+# KOMYUTER
 ## Product & Development Plan
 
 **Tagline:** Local errands, handled by local riders.  
 **Initial service area:** Baguio City and La Trinidad, Benguet, Philippines  
 **Product type:** Community-based errand and delivery marketplace  
 **Pricing model:** Free to use for customers and riders; **zero platform commissions, service fees, booking fees, and required subscriptions**  
-**Payment model:** Customers pay riders **directly**, outside the platform; Patulod does not collect, hold, split, or transfer their payments  
+**Payment model:** Customers pay riders **directly**, outside the platform; Komyuter does not collect, hold, split, or transfer their payments  
 **Plan status:** MVP product specification — November 2026
 
 ---
 
 ## 1. Product Overview
 
-Patulod connects customers who need errands completed with nearby independent riders who are willing to fulfill them. A customer posts a request, interested riders submit service-price offers, and the customer chooses a rider. The two parties coordinate the errand and settle payment directly.
+Komyuter connects customers who need errands completed with nearby independent riders who are willing to fulfill them. A customer posts a request, interested riders submit service-price offers, and the customer chooses a rider. The two parties coordinate the errand and settle payment directly.
 
-Patulod is **a discovery, matching, communication, and task-management platform**. It is **not** a payment intermediary, and it does not set mandatory rider fares.
+Komyuter is **a discovery, matching, communication, and task-management platform**. It is **not** a payment intermediary, and it does not set mandatory rider fares.
 
 ### Core value proposition
 
@@ -25,7 +25,7 @@ Patulod is **a discovery, matching, communication, and task-management platform*
 ### Non-negotiable product principles
 
 1. **Zero platform fees:** No customer booking fees, commissions, or mandatory rider subscriptions.
-2. **Direct payments:** Customer and rider independently agree on and exchange payment; Patulod does not process it.
+2. **Direct payments:** Customer and rider independently agree on and exchange payment; Komyuter does not process it.
 3. **Voluntary pricing:** Riders quote their own fee; customers choose among offers.
 4. **Choice over automated dispatch:** Riders opt in to tasks, and customers select the rider.
 5. **Local-first:** Launch only within the supported Baguio / La Trinidad service boundary.
@@ -78,7 +78,7 @@ A platform operator who reviews rider applications, handles abuse reports, manag
 6. **Both parties coordinate.** Chat to confirm pickup instructions, item costs, timing, and purchase-funding arrangement before work begins.
 7. **Rider fulfills the task.** Update status and optionally attach a proof-of-pickup or completion image.
 8. **Customer confirms completion.** Both parties can mark the task as completed; disputes or reports remain available.
-9. **Customer pays rider directly.** Cash, GCash, or another mutually agreed method, handled wholly outside Patulod.
+9. **Customer pays rider directly.** Cash, GCash, or another mutually agreed method, handled wholly outside Komyuter.
 10. **Both parties rate/report.** Review the completed interaction and submit a report if necessary.
 
 ### Recommended task statuses
@@ -206,7 +206,7 @@ Dashboard · Users · Rider Verification · Errands · Reports & Disputes · Are
 
 ## 8. Direct Payment and Pricing Rules
 
-Patulod **does not** facilitate payment within the app. Customers and riders negotiate the service fee and choose how to settle it independently.
+Komyuter **does not** facilitate payment within the app. Customers and riders negotiate the service fee and choose how to settle it independently.
 
 **Illustrative pabili request (not a recommended market rate):**
 
@@ -214,7 +214,7 @@ Patulod **does not** facilitate payment within the app. Customers and riders neg
 | --- | ---: |
 | Purchased groceries | ₱500 |
 | Agreed rider service fee | ₱100 |
-| Patulod fee or commission | **₱0** |
+| Komyuter fee or commission | **₱0** |
 | **Total paid by customer directly to rider** | **₱600** |
 
 The rider retains the entire **₱100 service fee**. The ₱500 purchase amount is reimbursement for the customer's items, **not rider earnings**.
@@ -223,7 +223,7 @@ The rider retains the entire **₱100 service fee**. The ₱500 purchase amount 
 
 - Do not build a checkout, digital wallet, escrow, payment gateway, or platform-issued invoices for settled funds.
 - Allow users to record mutually agreed price and payment method as **informational task details**.
-- Display a clear disclaimer that Patulod does not process or verify direct transfers.
+- Display a clear disclaimer that Komyuter does not process or verify direct transfers.
 - Never automatically deduct a commission or calculate a hidden platform fee.
 - Let users report nonpayment; define platform responsibilities carefully in the terms.
 
@@ -245,7 +245,7 @@ The rider retains the entire **₱100 service fee**. The ₱500 purchase amount 
 
 ### Pre-launch legal review
 
-Review relevant Philippine rules for online marketplaces, data privacy, courier/delivery services, rider identity verification, local business registration, and any transport-related permits **with qualified local advice before public launch**. A commission-free model does not automatically eliminate legal obligations. Confirm which requirements actually apply to Patulod's specific operating model.
+Review relevant Philippine rules for online marketplaces, data privacy, courier/delivery services, rider identity verification, local business registration, and any transport-related permits **with qualified local advice before public launch**. A commission-free model does not automatically eliminate legal obligations. Confirm which requirements actually apply to Komyuter's specific operating model.
 
 ---
 
@@ -361,15 +361,15 @@ Track marketplace health **without tracking platform revenue from commissions**:
 | Reported incidents per 100 completed errands | Safety and trust |
 | Rider verification approval / rejection rates | Onboarding quality |
 
-Avoid presenting gross value of customer-to-rider transactions as revenue earned by Patulod.
+Avoid presenting gross value of customer-to-rider transactions as revenue earned by Komyuter.
 
 ---
 
 ## 14. Comparable App References (US Market)
 
-These apps are design and workflow references, **not** exact copies of Patulod's business model:
+These apps are design and workflow references, **not** exact copies of Komyuter's business model:
 
-| Product | Useful concept for Patulod | Website |
+| Product | Useful concept for Komyuter | Website |
 | --- | --- | --- |
 | Gopher | Task requests, offers/counteroffers, local independent workers | https://gophergo.io/ |
 | Airtasker | Public task listings and competing worker offers | https://www.airtasker.com/us/ |
@@ -402,6 +402,6 @@ These decisions should be settled before implementation, but none prevents plann
 
 ## 16. Final Product Definition
 
-> **Patulod is a free, local-first errand marketplace serving Baguio City and La Trinidad. Customers post errands, independent riders quote their own prices, and customers choose whom to hire. Patulod provides discovery, communication, task tracking, and safety controls. The customer and rider negotiate and pay each other directly, while Patulod charges neither party a platform fee.**
+> **Komyuter is a free, local-first errand marketplace serving Baguio City and La Trinidad. Customers post errands, independent riders quote their own prices, and customers choose whom to hire. Komyuter provides discovery, communication, task tracking, and safety controls. The customer and rider negotiate and pay each other directly, while Komyuter charges neither party a platform fee.**
 
 **MVP emphasis:** First build a safe, reliable **request → rider offer → customer selection → task completion** workflow. Avoid passenger ride-hailing, automated dispatch, and payment infrastructure during the initial release.

@@ -1,8 +1,8 @@
-# Patulod — Technical Stack & Architecture
+# Komyuter — Technical Stack & Architecture
 
 ## 1. Product scope
 
-Patulod is a local ride-booking and errand platform initially intended for Baguio City and La Trinidad. Customers and riders transact directly; Patulod does not collect commissions or booking fees. Passenger transport must be enabled only after applicable transport authorization and insurance requirements are verified.
+Komyuter is a local ride-booking and errand platform initially intended for Baguio City and La Trinidad. Customers and riders transact directly; Komyuter does not collect commissions or booking fees. Passenger transport must be enabled only after applicable transport authorization and insurance requirements are verified.
 
 ## 2. Recommended technology stack
 
@@ -179,7 +179,7 @@ Use repositories as the shared data layer and expose immutable UI state from Vie
 - Customer pays rider directly using cash or a mutually agreed method such as GCash.
 - Record agreed charges and optional payment acknowledgement, not a falsely verified payment status.
 - Display service fees and purchase reimbursements separately.
-- Do not collect payment credentials or imply that Patulod guarantees off-platform transfers.
+- Do not collect payment credentials or imply that Komyuter guarantees off-platform transfers.
 
 ## 9. Security and privacy
 
@@ -219,4 +219,4 @@ Free-to-use does not mean free-to-operate. Budget for VPS, domain, maps/geocodin
 - Phase 1 runs on Laravel 13 (the current supported release), with SQLite in development and PostgreSQL for staging and production. The admin portal resolved Pinia 4, vue-router 5 and Vite 8 alongside Vuetify 3.
 - Pricing agreement, service radius and dispatch timeout remain product decisions.
 - Ride-hailing and errands share the same backend, but passenger rides should remain feature-flagged until authorization is confirmed.
-- This is a proposed architecture, not an inspection of an existing Patulod repository or a verified package-version compatibility matrix.
+- This is a proposed architecture, not an inspection of an existing Komyuter repository or a verified package-version compatibility matrix.

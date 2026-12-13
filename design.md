@@ -1,11 +1,11 @@
-# Patulod — Design System
+# Komyuter — Design System
 
 **Visual reference:** the three boards in [design/reference/](design/reference/). They show a lime-and-black delivery concept: onboarding, a home screen with a current-delivery card, and a tracking screen with a map and slide-to-confirm.
 **Mark:** a crowned rider on a scooter, in [design/brand/](design/brand/). `patulod-mark.png` is the source; `build_mark.py` traces it into the vector drawables both apps use (the in-app mark and both launcher icons) and `patulod-mark.svg`. Re-run the script when the PNG changes; never edit the generated XML. The mark is one colour and is always shown in the palette: black on lime, lime on black.
 **Implemented in:** [android/core/designsystem](android/core/designsystem/) (theme and kit), used by [android/app-customer](android/app-customer/) and [android/app-rider](android/app-rider/).
 **Status:** first build, November 2026. The screens run on fixture data; no backend yet.
 
-The boards set the **look**: palette, type, shapes and layout. Patulod's own name, copy and illustrations replace the reference's. The reference's brand name, 3D artwork and shop content ("Hot Deals") are not used.
+The boards set the **look**: palette, type, shapes and layout. Komyuter's own name, copy and illustrations replace the reference's. The reference's brand name, 3D artwork and shop content ("Hot Deals") are not used.
 
 ---
 
@@ -58,7 +58,7 @@ Buttons are 60 dp tall. Round icon buttons are 44 dp (inside a 48 dp target): a 
 
 | Component | What it is |
 |---|---|
-| `FrameTopBar`, `FrameTitle`, `LogoPill`, `Avatar`, `CircleIconButton` | The black header: round buttons either side, logo or title centred. `LogoPill` is the lockup: the lime mark, then "Patulod" on a lime tag |
+| `FrameTopBar`, `FrameTitle`, `LogoPill`, `Avatar`, `CircleIconButton` | The black header: round buttons either side, logo or title centred. `LogoPill` is the lockup: the lime mark, then "Komyuter" on a lime tag |
 | `PatulodMark` | The mark on its own, sized by height and tinted (black on the onboarding, lime on the frame) |
 | `LimeCardScaffold` | Home layout: lime card on the frame, white sheet riding 28 dp over its bottom |
 | `MapSheetScaffold` | Tracking layout: map, floating black card at the top, sheet over the bottom. The sheet body scrolls and a footer stays pinned |
@@ -78,8 +78,8 @@ Buttons are 60 dp tall. Round icon buttons are 44 dp (inside a 48 dp target): a 
 - **Money**
   - The rider's fee is the big number, captioned "yours in full".
   - Pabili purchase money is always labelled as the customer's money, never as earnings.
-  - Every breakdown shows **Patulod fee ₱0**.
-  - Every total carries the line "Patulod doesn't process or verify payments."
+  - Every breakdown shows **Komyuter fee ₱0**.
+  - Every total carries the line "Komyuter doesn't process or verify payments."
   - Pabili totals are shown as "Up to", because the purchase amount is a budget.
 - **Privacy**
   - The rider feed shows the drop-off **area** only, with no street, customer name or number (enforced in the sample data and unit-tested).

@@ -47,9 +47,9 @@ function Icon({ name, size = 28 }) {
 
 function Brand({ inverse = false }) {
   return (
-    <a className={`brand ${inverse ? "brand--inverse" : ""}`} href="#top" aria-label="Patulod home">
+    <a className={`brand ${inverse ? "brand--inverse" : ""}`} href="#top" aria-label="Komyuter home">
       <img src="/assets/patulod-mark.svg" alt="" />
-      <span>PATULOD</span>
+      <span>KOMYUTER</span>
     </a>
   );
 }
@@ -111,13 +111,13 @@ function InterestDialog({ audience, onClose }) {
         <div className="dialog-success" role="status">
           <span className="success-mark"><Icon name="check" size={34} /></span>
           <h2>You’re on the list.</h2>
-          <p>We’ll share the next Patulod update for Baguio City and La Trinidad.</p>
+          <p>We’ll share the next Komyuter update for Baguio City and La Trinidad.</p>
           <ActionButton onClick={onClose}>Done</ActionButton>
         </div>
       ) : (
         <form onSubmit={handleSubmit}>
           <p className="dialog-label">{customer ? "For customers" : "For riders"}</p>
-          <h2>{customer ? "Be first to post an errand." : "Be first to ride with Patulod."}</h2>
+          <h2>{customer ? "Be first to post an errand." : "Be first to ride with Komyuter."}</h2>
           <p>Leave your email and we’ll let you know when early access opens.</p>
           <label htmlFor="email">Email address</label>
           <input id="email" name="email" type="email" placeholder="you@example.com" autoComplete="email" required />
@@ -149,9 +149,9 @@ function App() {
                 </div>
                 <div className="location-line"><Icon name="pin" size={25} /><span>Made for Baguio City &amp; La Trinidad</span></div>
               </div>
-              <div className="hero-media" aria-label="Patulod mobile app preview">
+              <div className="hero-media" aria-label="Komyuter mobile app preview">
                 <div className="hero-media-shape" />
-                <img src="/assets/patulod-phones.png" alt="Two phones showing the Patulod mobile app" fetchPriority="high" />
+                <img src="/assets/patulod-phones.png" alt="Two phones showing the Komyuter mobile app" fetchPriority="high" />
               </div>
             </div>
           </div>
@@ -164,7 +164,7 @@ function App() {
               <p>One clear flow. You choose the rider and agree on the service fee before the errand begins.</p>
             </div>
             <div className="process-layout">
-              <div className="steps" aria-label="How Patulod works">
+              <div className="steps" aria-label="How Komyuter works">
                 <article className="step step--one">
                   <span className="step-number">1</span>
                   <h3>Post your errand</h3>
@@ -192,7 +192,7 @@ function App() {
                   <span>{service.label}</span>
                 </div>
               ))}
-              <div className="zero-fee">Patulod fee ₱0</div>
+              <div className="zero-fee">Komyuter fee ₱0</div>
             </div>
           </div>
         </section>
@@ -207,7 +207,7 @@ function App() {
             <div className="rider-media">
               <div className="rider-ring" aria-hidden="true" />
               <img className="rider-phones" src="/assets/patulod-phones.png" alt="" loading="lazy" />
-              <img className="rider-person" src="/assets/patulod-rider.png" alt="A Patulod rider wearing a lime jacket and carrying a helmet" loading="lazy" />
+              <img className="rider-person" src="/assets/patulod-rider.png" alt="A Komyuter rider wearing a lime jacket and carrying a helmet" loading="lazy" />
             </div>
           </div>
         </section>

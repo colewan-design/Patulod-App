@@ -1,6 +1,6 @@
-# Patulod Website
+# Komyuter Website
 
-Public launch website for Patulod, built with React and Vite.
+Public launch website for Komyuter, built with React and Vite.
 
 ## Run locally
 
