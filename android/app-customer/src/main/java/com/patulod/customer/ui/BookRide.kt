@@ -120,6 +120,8 @@ internal fun RidePlanStep(
     var field by rememberSaveable { mutableStateOf(startWith) }
     var query by rememberSaveable { mutableStateOf("") }
     var suggestions by remember { mutableStateOf(emptyList<PlaceSuggestion>()) }
+    /** The text [suggestions] were found for; they lag the field by the debounce. */
+    var suggestedFor by remember { mutableStateOf("") }
     var picking by remember { mutableStateOf(false) }
     val within = remember(areas) { areas.box }
     val stop = if (field == RideField.Pickup) pickup else dropoff
@@ -127,6 +129,7 @@ internal fun RidePlanStep(
     fun chosen() {
         query = ""
         suggestions = emptyList()
+        suggestedFor = ""
         when {
             dropoff.label.isBlank() -> field = RideField.Destination
             pickup.label.isBlank() -> field = RideField.Pickup
@@ -134,6 +137,49 @@ internal fun RidePlanStep(
                 focus.clearFocus()
                 onPlanned()
             }
+        }
+    }
+
+    /** Fills this end of the ride from [suggestion], pin included, and moves on. False when it can't be used. */
+    suspend fun pick(suggestion: PlaceSuggestion): Boolean {
+        val place = search?.retrieve(suggestion, stop.session)
+        if (place == null) {
+            say("Couldn't load that place. Try another, or type the name.")
+            return false
+        }
+        val problem = stop.fill(place, fromNameField = true, areas = areas)
+        if (problem != null) {
+            say(problem)
+            return false
+        }
+        chosen()
+        return true
+    }
+
+    /**
+     * The keyboard's Done: the best match, as if it had been tapped, so the stop gets
+     * its pin and the confirm step its map and road route. Only a name Mapbox doesn't
+     * know is kept as typed (its street is asked for next).
+     */
+    fun submit() {
+        val typed = query.trim()
+        if (typed.isEmpty() || picking) return
+        if (search == null) {
+            stop.useTyped(typed)
+            chosen()
+            return
+        }
+        scope.launch {
+            picking = true
+            val best = suggestions.takeIf { suggestedFor == typed }?.firstOrNull()
+                ?: search.suggest(typed, stop.session, within).firstOrNull()
+            if (best == null) {
+                stop.useTyped(typed)
+                chosen()
+            } else {
+                pick(best)
+            }
+            picking = false
         }
     }
 
@@ -146,10 +192,12 @@ internal fun RidePlanStep(
         val typed = query.trim()
         if (search == null || typed.length < 3) {
             suggestions = emptyList()
+            suggestedFor = ""
             return@LaunchedEffect
         }
         delay(300)
         suggestions = search.suggest(typed, stop.session, within)
+        suggestedFor = typed
     }
 
     StatusBarIcons(darkIcons = false)
@@ -234,12 +282,7 @@ internal fun RidePlanStep(
                             textStyle = MaterialTheme.typography.titleMedium.copy(color = Color(0xFF111111), fontWeight = FontWeight.Normal),
                             cursorBrush = SolidColor(Color(0xFF111111)),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(onDone = {
-                                if (query.isNotBlank()) {
-                                    stop.useTyped(query)
-                                    chosen()
-                                }
-                            }),
+                            keyboardActions = KeyboardActions(onDone = { submit() }),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .focusRequester(focusRequester),
@@ -316,14 +359,8 @@ internal fun RidePlanStep(
                             if (picking || search == null) return@ListRow
                             scope.launch {
                                 picking = true
-                                val place = search.retrieve(suggestion, stop.session)
+                                pick(suggestion)
                                 picking = false
-                                if (place == null) {
-                                    say("Couldn't load that place. Try another, or type the name.")
-                                } else {
-                                    val problem = stop.fill(place, fromNameField = true, areas = areas)
-                                    if (problem != null) say(problem) else chosen()
-                                }
                             }
                         },
                     )
