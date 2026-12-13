@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -37,6 +39,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -146,7 +149,7 @@ fun BadgeDot(modifier: Modifier = Modifier) {
 }
 
 /**
- * The Patulod mark: a crowned rider on a scooter, in one colour. It is sized by
+ * The Komyuter mark: a crowned rider on a scooter, in one colour. It is sized by
  * [height] and the width follows the drawing. Give it a [contentDescription]
  * only where it stands alone; beside the wordmark it is decoration.
  */
@@ -179,7 +182,7 @@ fun LogoPill(modifier: Modifier = Modifier, suffix: String? = null) {
         PatulodMark(height = 28.dp, tint = colors.lime)
         Spacer(Modifier.width(8.dp))
         Text(
-            text = "Patulod",
+            text = "Komyuter",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
             color = colors.onLime,
@@ -554,6 +557,22 @@ fun EstimateCard(
         }
         if (trailing != null) trailing()
     }
+}
+
+/** The quiet way to say something is wrong ("Report or block Jun"), under what it is about. */
+@Composable
+fun ProblemLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = PatulodTheme.colors.inkSecondary,
+        textDecoration = TextDecoration.Underline,
+        modifier = modifier
+            .clip(RoundedCornerShape(Radii.chip))
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .wrapContentHeight(Alignment.CenterVertically),
+    )
 }
 
 /** A small round icon on a white disc: the category marker on mist cards. */

@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,6 +61,7 @@ fun ErrandChat(
     errandTitle: String,
     canMessage: Boolean,
     onBack: () -> Unit,
+    onReport: (() -> Unit)? = null,
 ) {
     val viewModel: ChatViewModel = viewModel(key = "chat-$errandId") { ChatViewModel(session, live, errandId.toLong()) }
     LifecycleResumeEffect(viewModel) {
@@ -74,6 +76,7 @@ fun ErrandChat(
         canMessage = canMessage,
         onSend = viewModel::send,
         onBack = onBack,
+        onReport = onReport,
     )
 }
 
@@ -85,6 +88,7 @@ private fun ChatScreen(
     canMessage: Boolean,
     onSend: (body: String, onSent: () -> Unit) -> Unit,
     onBack: () -> Unit,
+    onReport: (() -> Unit)?,
 ) {
     val colors = PatulodTheme.colors
     var draft by rememberSaveable { mutableStateOf("") }
@@ -96,6 +100,9 @@ private fun ChatScreen(
     ) {
         FrameTopBar(
             start = { CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+            end = {
+                if (onReport != null) CircleIconButton(Icons.Outlined.Flag, "Report or block $otherName", onReport)
+            },
         ) { FrameTitle(otherName) }
 
         Column(
@@ -119,7 +126,7 @@ private fun ChatScreen(
                         text = when {
                             state.loading -> "Loading messages…"
                             state.messages.isEmpty() -> "Say hello to $otherName. Messages here stay with $errandTitle."
-                            else -> "About $errandTitle. Never share a sign-in code: Patulod won't ask for one."
+                            else -> "About $errandTitle. Never share a sign-in code: Komyuter won't ask for one."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.inkTertiary,

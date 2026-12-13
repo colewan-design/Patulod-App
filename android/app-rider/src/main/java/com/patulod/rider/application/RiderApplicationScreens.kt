@@ -156,7 +156,7 @@ private fun StatusScreen(
         RiderStatus.Suspended -> StatusCopy(
             chip = "Suspended", tone = ChipTone.Alert,
             title = "Your rider access is paused",
-            body = "You can still use Patulod as a customer. Contact Patulod support if you think this is a mistake.",
+            body = "You can still use Komyuter as a customer. Contact Komyuter support if you think this is a mistake.",
         )
         RiderStatus.Approved -> StatusCopy(
             chip = "Approved", tone = ChipTone.Done,
@@ -291,7 +291,7 @@ private fun ApplicationForm(vm: RiderApplicationViewModel, onBack: (() -> Unit)?
                 .padding(horizontal = 20.dp, vertical = 20.dp),
         ) {
             Text(
-                "Patulod checks every rider before their first errand. Have your driver's license and your motorcycle's OR/CR with you.",
+                "Komyuter checks every rider before their first errand. Have your driver's license and your motorcycle's OR/CR with you.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = colors.inkSecondary,
             )
@@ -317,7 +317,7 @@ private fun ApplicationForm(vm: RiderApplicationViewModel, onBack: (() -> Unit)?
             SectionHeader("Photos")
             Spacer(Modifier.height(4.dp))
             Text(
-                "Only Patulod's administrators see these, to check who you are.",
+                "Only Komyuter's administrators see these, to check who you are.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.inkSecondary,
             )

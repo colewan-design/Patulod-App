@@ -92,7 +92,7 @@ data class AvailabilityRequest(val available: Boolean)
 @Serializable
 data class AvailabilityResponse(@SerialName("is_available") val isAvailable: Boolean)
 
-/** An area Patulod serves (GET service-areas). Each stop of an errand names one. */
+/** An area Komyuter serves (GET service-areas). Each stop of an errand names one. */
 @Serializable
 data class ServiceAreaDto(
     val id: Long,
@@ -292,6 +292,29 @@ data class NewSavedPlace(
 
 @Serializable
 data class ReviewDto(val rating: Int, val comment: String? = null)
+
+/** [offerId] names the rider while a customer is still comparing offers. [block] keeps the two apart from now on. */
+@Serializable
+data class NewReport(
+    val reason: String,
+    val details: String?,
+    val block: Boolean,
+    @SerialName("offer_id") val offerId: Long?,
+)
+
+@Serializable
+data class NewBlock(@SerialName("offer_id") val offerId: Long?)
+
+@Serializable
+data class BlockDto(
+    @SerialName("user_id") val userId: Long,
+    /** Null when this person never saw it. */
+    val name: String? = null,
+    /** "customer" or "rider": what they were on that errand. */
+    @SerialName("as") val side: String,
+    val code: String,
+    @SerialName("blocked_at") val blockedAt: String,
+)
 
 /** One message about an errand. [mine] says which side of the conversation it sits on. */
 @Serializable

@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -27,6 +28,7 @@ import com.patulod.core.designsystem.PatulodTextField
 import com.patulod.core.designsystem.PatulodTextStyles
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PrimaryButton
+import com.patulod.core.designsystem.ProblemLink
 import com.patulod.core.designsystem.Radii
 import com.patulod.core.model.Errand
 import com.patulod.core.model.ErrandCopy
@@ -58,6 +60,7 @@ fun OfferSheet(
     onSend: (fee: Money, minutes: Int, note: String) -> Unit,
     onWithdraw: () -> Unit,
     sending: Boolean = false,
+    onReport: () -> Unit = {},
 ) {
     val colors = PatulodTheme.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -182,13 +185,18 @@ fun OfferSheet(
                 }
             }
             Text(
-                text = "You keep the whole $feeWord. Patulod takes nothing.",
+                text = "You keep the whole $feeWord. Komyuter takes nothing.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.inkTertiary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 10.dp),
+            )
+            ProblemLink(
+                text = "Report this ${ErrandCopy.noun(errand.category)} or block the ${if (ride) "passenger" else "customer"}",
+                onClick = onReport,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
             )
         }
     }

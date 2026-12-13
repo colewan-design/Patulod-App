@@ -36,7 +36,7 @@ import com.patulod.core.network.ServiceAreaDto
 
 /**
  * Service settings (plan §6, rider "Profile"): the area whose errands the
- * feed shows, kept on this phone, and what Patulod knows about the vehicle.
+ * feed shows, kept on this phone, and what Komyuter knows about the vehicle.
  */
 @Composable
 fun ServiceSettingsScreen(
@@ -72,7 +72,7 @@ fun ServiceSettingsScreen(
                 color = colors.inkSecondary,
             )
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AreaOption("Every area Patulod serves", selected == null) { onSelect(null) }
+                AreaOption("Every area Komyuter serves", selected == null) { onSelect(null) }
                 areas.forEach { area -> AreaOption(area.name, selected == area.slug) { onSelect(area.slug) } }
             }
             if (areas.isEmpty()) {
@@ -82,7 +82,7 @@ fun ServiceSettingsScreen(
             SectionHeader("Your vehicle", modifier = Modifier.padding(top = 16.dp))
             InfoRow("Vehicle", vehicle ?: "Motorcycle")
             Text(
-                text = "Your plate and license were checked when you applied. To change them, contact Patulod support.",
+                text = "Your plate and license were checked when you applied. To change them, contact Komyuter support.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.inkSecondary,
             )

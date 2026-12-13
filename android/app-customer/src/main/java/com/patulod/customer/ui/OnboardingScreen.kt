@@ -43,7 +43,7 @@ fun OnboardingScreen(onStart: () -> Unit) {
         PatulodMark(
             height = 56.dp,
             tint = Color.Black,
-            contentDescription = "Patulod",
+            contentDescription = "Komyuter",
             modifier = Modifier.padding(top = 8.dp),
         )
         Spacer(Modifier.height(28.dp))

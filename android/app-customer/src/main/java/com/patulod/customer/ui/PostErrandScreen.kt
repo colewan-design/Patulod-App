@@ -69,6 +69,8 @@ import com.patulod.core.model.ErrandCategory
 import com.patulod.core.model.ErrandCopy
 import com.patulod.core.model.Money
 import com.patulod.core.model.PurchaseFunding
+import com.patulod.core.model.SafetyCopy
+import com.patulod.feature.account.TipCard
 import com.patulod.core.network.ApiException
 import com.patulod.core.network.NewErrand
 import com.patulod.core.network.NewStop
@@ -99,7 +101,7 @@ private val PaymentMethods = listOf("cash" to "Cash", "gcash" to "GCash")
  *
  * Places are searched with Mapbox as the customer types, and picking one sets
  * its map pin and area. Without a Mapbox token in the build they are typed,
- * with the area chosen from the ones Patulod serves.
+ * with the area chosen from the ones Komyuter serves.
  */
 @Composable
 fun PostErrandScreen(
@@ -336,7 +338,7 @@ fun PostErrandScreen(
                     }
                     if (areas.isEmpty()) {
                         Text(
-                            text = "Loading the areas Patulod serves…",
+                            text = "Loading the areas Komyuter serves…",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.inkSecondary,
                             modifier = Modifier.padding(top = 12.dp),
@@ -426,14 +428,23 @@ private fun Review(
         InfoRow("Purchase", "Up to ${budget.peso()}")
         InfoRow("Paid first by", if (funding == PurchaseFunding.CustomerFirst) "You" else "The rider, repaid by you")
     }
-    InfoRow("Patulod fee", Money.Zero.peso())
+    InfoRow("Komyuter fee", Money.Zero.peso())
     InfoRow("Payment", "$payment, directly to your rider", emphasize = true)
     Text(
-        text = "Patulod doesn't process or verify payments.",
+        text = "Komyuter doesn't process or verify payments.",
         style = MaterialTheme.typography.bodySmall,
         color = colors.inkTertiary,
         modifier = Modifier.padding(top = 4.dp),
     )
+    if (!category.isRide) {
+        TipCard("Not allowed", SafetyCopy.notAllowed, Modifier.padding(top = 14.dp))
+        Text(
+            text = "Riders can turn these down and report them, and Komyuter takes them off.",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.inkSecondary,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
 }
 
 /**
@@ -623,12 +634,12 @@ private class StopForm(
      * Fills this stop from a picked place: its area, pin, street and
      * barangay, and its name when picked from the name field (or when the name
      * is still empty and it is a store). Returns a message instead when the
-     * place is outside every area Patulod serves.
+     * place is outside every area Komyuter serves.
      */
     fun fill(place: FoundPlace, fromNameField: Boolean, areas: List<ServiceAreaDto>): String? {
         session = UUID.randomUUID().toString()
         val area = areas.areaAt(place.point)
-            ?: return "${place.name} is outside the areas Patulod serves. Choose a place in ${areas.joinToString(" or ") { it.name }}."
+            ?: return "${place.name} is outside the areas Komyuter serves. Choose a place in ${areas.joinToString(" or ") { it.name }}."
         if (fromNameField || (label.isBlank() && place.isPlace)) label = place.name.take(80)
         place.address?.let { address = it.take(160) }
         place.locality?.let { locality = it.take(60) }

@@ -45,7 +45,7 @@ private const val TYPING_PAUSE_MS = 300L
 
 /**
  * A text field that offers matching places and addresses in a list under it
- * as the person types, from Mapbox, kept to the areas Patulod serves.
+ * as the person types, from Mapbox, kept to the areas Komyuter serves.
  * Picking one hands back the place with its map pin ([onPick]).
  *
  * Without a Mapbox token in the build ([search] null), or offline, it is a

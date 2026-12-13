@@ -104,7 +104,11 @@ fun OffersScreen(
             ) {
                 item {
                     Text(
-                        text = if (offers.isEmpty()) "Waiting for offers" else "${offers.size} riders offered",
+                        text = when (offers.size) {
+                            0 -> "Waiting for offers"
+                            1 -> "1 rider offered"
+                            else -> "${offers.size} riders offered"
+                        },
                         style = MaterialTheme.typography.headlineMedium,
                         color = colors.ink,
                     )
@@ -166,7 +170,7 @@ fun OffersScreen(
                     },
                 )
                 Text(
-                    text = "You pay ${selected?.rider?.firstName ?: "your rider"} directly. Patulod takes nothing.",
+                    text = "You pay ${selected?.rider?.firstName ?: "your rider"} directly. Komyuter takes nothing.",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkTertiary,
                     textAlign = TextAlign.Center,

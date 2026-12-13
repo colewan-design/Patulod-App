@@ -39,6 +39,7 @@ import com.patulod.core.designsystem.MapSheetScaffold
 import com.patulod.core.maps.RouteMap
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PrimaryButton
+import com.patulod.core.designsystem.ProblemLink
 import com.patulod.core.designsystem.SlideToConfirm
 import com.patulod.core.designsystem.dial
 import com.patulod.core.designsystem.errand.ErrandStatusChip
@@ -79,6 +80,7 @@ fun TrackErrandScreen(
     onAddPhoto: (Uri) -> Unit = {},
     onRemovePhoto: (photoId: String) -> Unit = {},
     uploadingPhoto: Boolean = false,
+    onReport: () -> Unit = {},
 ) {
     val colors = PatulodTheme.colors
     var cancelling by rememberSaveable { mutableStateOf(false) }
@@ -205,7 +207,7 @@ fun TrackErrandScreen(
                 "Cancelled by",
                 when (errand.cancelledBy) {
                     "rider" -> rider?.firstName ?: "Your rider"
-                    "patulod" -> "Patulod"
+                    "patulod" -> "Komyuter"
                     else -> "You"
                 },
             )
@@ -251,18 +253,21 @@ fun TrackErrandScreen(
             errand.suggestedBudget?.let { InfoRow("Your suggestion", it.peso()) }
         }
         errand.purchaseBudget?.let { InfoRow("Purchase", "Up to ${it.peso()}") }
-        InfoRow("Patulod fee", errand.platformFee.peso())
+        InfoRow("Komyuter fee", errand.platformFee.peso())
         errand.totalToSettle?.let { total ->
             val upTo = if (errand.purchaseBudget != null) "Up to " else ""
             val method = errand.paymentMethod?.let { " · $it" }.orEmpty()
             InfoRow("Total to pay", "$upTo${total.peso()}$method", emphasize = true)
         }
         Text(
-            text = "You pay your rider directly. Patulod doesn't process or verify payments.",
+            text = "You pay your rider directly. Komyuter doesn't process or verify payments.",
             style = MaterialTheme.typography.bodySmall,
             color = colors.inkTertiary,
             modifier = Modifier.padding(top = 4.dp),
         )
+        if (rider != null) {
+            ProblemLink("Report or block ${rider.firstName}", onReport)
+        }
         Spacer(Modifier.height(8.dp))
     }
 

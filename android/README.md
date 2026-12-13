@@ -1,4 +1,6 @@
-# Patulod Android
+# Komyuter Android
+
+The app is called Komyuter (Patulod until December 2026). Package names, module names and Gradle properties keep the working name `patulod`, and "Patulod" is still the passenger-ride service.
 
 Two apps in one Gradle build (`stack.md` §7):
 
@@ -7,13 +9,13 @@ Two apps in one Gradle build (`stack.md` §7):
 | `:app-customer` | `com.patulod.customer`: onboarding, sign-in, home, errand tracking |
 | `:app-rider` | `com.patulod.rider`: sign-in, the rider application and its status, then (once approved) home with availability, the errand feed, the offer sheet, the active errand |
 | `:core:auth` | The session and its Keystore-encrypted token, and the shared sign-in, profile and account screens |
-| `:core:network` | The Patulod API contract: Retrofit interface, JSON shapes, `ApiException` |
+| `:core:network` | The Komyuter API contract: Retrofit interface, JSON shapes, `ApiException` |
 | `:core:designsystem` | Theme, Inter Tight, the component kit, the two screen layouts. See [../design.md](../design.md) |
 | `:core:maps` | `RouteMap`: Mapbox streets with the road route between an errand's stops, for the tracking screens. `PlaceSearch`: Mapbox place and address suggestions for the post-errand form |
 | `:core:model` | Errands, statuses, money, status wording, sample data. Plain Kotlin with JVM unit tests |
 | `:feature:messaging` | The conversation between an errand's customer and its rider, shared by both apps |
 | `:core:database` | What the phone keeps: a Room cache of the errands last read from the API (cleared on sign-out) and DataStore preferences (onboarding seen, the rider's service area) |
-| `:feature:account` | Shared by both apps: the menu, the profile (photo, name, number, how to be reached) and the in-app notification history |
+| `:feature:account` | Shared by both apps: the menu, the profile (photo, name, number, how to be reached), the in-app notification history, the report-or-block sheet, blocked people and the safety page |
 | `:feature:photos` | Photos on errands: camera and gallery capture (its `FileProvider` is declared here for both apps), shrinking to 1920 px JPEG, upload, and showing an errand's photos, fetched with the person's token |
 | `:core:realtime` | `Live`: the Reverb connection while an app is open. `PatulodPush`: Firebase Cloud Messaging, dormant until an app has its `google-services.json` |
 
@@ -39,6 +41,13 @@ From **Phase 3**:
 - cold starts show the last known state at once, even offline: the account is kept encrypted with the token, and the errands in a Room cache
 - onboarding shows once per install
 
+From **Phase 4**:
+
+- report or block the other side from the tracking or active-errand screen and from the conversation (so finished errands too); customers also from a rider's profile opened from an offer, riders from the offer sheet of an errand that isn't allowed. The sheet offers the reasons that make sense for that side and moment, and says the person isn't told
+- a "Blocked people" list in the menu, with unblock
+- a "Safety" page in the menu: 911 one tap away, what to check before and during an errand, what to do when it goes wrong, and what isn't allowed. The post form's review step lists what isn't allowed too
+- a suspended account is signed out, and sign-in shows the administrators' reason
+
 Hilt builds the app-wide pieces (`di/AppModule.kt` in each app: session, live connection, database, preferences, photo loader) and the two main view models. The sign-in, chat, profile and notification view models live in library modules and keep small manual factories.
 
 While an app is on screen it holds a Reverb connection (see `../backend/README.md`). A new errand, offer, step or message makes it re-read straight away. It also re-reads on a timer, every 30 seconds while connected and every 8 (4 in a chat) while not, so the apps still work if Reverb is down. `SampleData` now only feeds the model's unit tests.
@@ -55,7 +64,7 @@ Once that's done, the apps register their push token after sign-in and ask for n
 
 ## The API
 
-Debug builds call `http://10.0.2.2:8100/api/v1/`, which is the emulator's name for this computer. Start the API there with `php artisan serve --host=0.0.0.0 --port=8100`. On a phone, build with `-Ppatulod.apiUrl=http://<this computer's LAN address>:8100/api/v1/`. Release builds need the real HTTPS address passed the same way. Plain HTTP is allowed only in debug builds (`src/debug/res/xml/network_security_config.xml`).
+Debug builds call `http://10.0.2.2:8100/api/v1/`, which is the emulator's name for this computer. Start the API there with `php artisan serve --host=0.0.0.0 --port=8100`. On a phone, build with `-Ppatulod.apiUrl=http://<this computer's LAN address>:8100/api/v1/`. Release builds use production, `https://komyuter.com/api/v1/`, unless `-Ppatulod.apiUrl` says otherwise. Plain HTTP is allowed only in debug builds (`src/debug/res/xml/network_security_config.xml`).
 
 A rider who isn't approved sees their application and its status. The account is re-read whenever the app comes back to the screen, so an approval or a suspension shows without signing in again.
 
@@ -83,6 +92,19 @@ adb install -r app-rider\build\outputs\apk\debug\app-rider-debug.apk
 
 Debug builds install as `com.patulod.customer.debug` and `com.patulod.rider.debug`, beside any release build.
 
+## Release builds
+
+`.\gradlew.bat :app-customer:assembleRelease :app-rider:assembleRelease` (or `bundleRelease` for Google Play) builds both apps shrunk with R8 and signed with the upload key. `android/keystore.properties`, which git ignores, says where that key is:
+
+```properties
+storeFile=C:/Users/ASUS/.android/komyuter-upload.jks
+storePassword=...
+keyAlias=upload
+keyPassword=...
+```
+
+Without the file, release builds come out unsigned. Keep the keystore and its password somewhere safe besides this computer: with Play App Signing, Google holds the key users' phones trust, and this one only uploads (it can be reset through Play support if lost, slowly). The libraries bring their own R8 rules; `core/realtime/consumer-rules.pro` adds the Reverb client's. The APKs are large (about 90 MB) because they carry Mapbox's native code for every processor type; an app bundle from `bundleRelease` gives each phone only its own.
+
 ## Feature flags
 
 | Flag | Debug | Release | Override |
@@ -91,4 +113,4 @@ Debug builds install as `com.patulod.customer.debug` and `com.patulod.rider.debu
 
 Rides stay off in release until transport authorization and passenger insurance are verified (`stack.md` §13).
 
-The toolchain matches the one Omaykan builds with on this machine: AGP 8.13.1, Kotlin 2.1.20, Compose BOM 2025.04.01, Gradle 8.14.3. Upgrade them together.
+The toolchain matches the one the Omaykan store apps (`C:\omaykan`) build with on this machine: AGP 8.13.1, Kotlin 2.1.20, Compose BOM 2025.04.01, Gradle 8.14.3. Upgrade them together.

@@ -4,7 +4,7 @@ import java.time.LocalDateTime
 
 /**
  * What a rider's finished errands paid, by the fees agreed with customers.
- * Patulod never handles the money; this only adds up the agreements.
+ * Komyuter never handles the money; this only adds up the agreements.
  */
 data class Earnings(
     val completed7d: Int,
@@ -25,11 +25,11 @@ data class RiderReview(
 /**
  * A rider as a customer choosing between offers sees them (plan §5.1, "Open
  * rider profile"): the offer card's summary, how long they have ridden with
- * Patulod, how their stars spread, and what recent customers wrote.
+ * Komyuter, how their stars spread, and what recent customers wrote.
  */
 data class RiderProfile(
     val rider: Rider,
-    /** When Patulod approved them; null while they aren't approved. */
+    /** When Komyuter approved them; null while they aren't approved. */
     val ridingSince: LocalDateTime?,
     /** Stars (5 down to 1) to how many customers gave that many. */
     val breakdown: Map<Int, Int>,

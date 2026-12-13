@@ -21,7 +21,7 @@ import retrofit2.http.Query
 import retrofit2.http.Streaming
 import retrofit2.http.Url
 
-/** Patulod API v1, as the mobile apps use it: Bearer-token routes only. */
+/** Komyuter API v1, as the mobile apps use it: Bearer-token routes only. */
 interface PatulodApi {
 
     /** Emails a six-digit code. Works the same for new and existing addresses. */
@@ -66,6 +66,14 @@ interface PatulodApi {
     @DELETE("me/places/{id}")
     suspend fun deleteSavedPlace(@Path("id") id: Long): Response<Unit>
 
+    /** People this person blocked, latest first. */
+    @GET("me/blocks")
+    suspend fun blocks(): List<BlockDto>
+
+    /** 204. */
+    @DELETE("me/blocks/{user}")
+    suspend fun unblock(@Path("user") userId: Long)
+
     /** One app's in-app history, newest first: [app] is "customer" or "rider". */
     @GET("notifications")
     suspend fun notifications(@Query("app") app: String): NoticesDto
@@ -106,7 +114,7 @@ interface PatulodApi {
     @PUT("devices/push-token")
     suspend fun registerPushToken(@Body body: PushToken)
 
-    /** The areas Patulod serves. Public. */
+    /** The areas Komyuter serves. Public. */
     @GET("service-areas")
     suspend fun serviceAreas(): List<ServiceAreaDto>
 
@@ -141,6 +149,14 @@ interface PatulodApi {
     /** Rates the other side of a finished errand, once: 1–5 stars and an optional comment. */
     @POST("errands/{id}/review")
     suspend fun review(@Path("id") id: Long, @Body body: ReviewDto): ErrandDto
+
+    /** Reports the other side to Komyuter's administrators. The reported person isn't told. */
+    @POST("errands/{id}/report")
+    suspend fun report(@Path("id") id: Long, @Body body: NewReport)
+
+    /** Blocks the other side: the two aren't matched again. 204. */
+    @POST("errands/{id}/block")
+    suspend fun block(@Path("id") id: Long, @Body body: NewBlock)
 
     /** The conversation, oldest first: all of it, or only what came [after] a message id. */
     @GET("errands/{id}/messages")

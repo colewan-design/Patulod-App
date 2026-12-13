@@ -35,6 +35,7 @@ import com.patulod.core.designsystem.InfoRow
 import com.patulod.core.designsystem.MapSheetScaffold
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PrimaryButton
+import com.patulod.core.designsystem.ProblemLink
 import com.patulod.core.designsystem.RateSheet
 import com.patulod.core.designsystem.ReasonDialog
 import com.patulod.core.designsystem.SlideToConfirm
@@ -77,6 +78,7 @@ fun ActiveErrandScreen(
     now: LocalDateTime = LocalDateTime.now(),
     onAddProof: (Uri) -> Unit = {},
     uploadingProof: Boolean = false,
+    onReport: () -> Unit = {},
 ) {
     val colors = PatulodTheme.colors
     var cancelling by rememberSaveable { mutableStateOf(false) }
@@ -201,7 +203,7 @@ fun ActiveErrandScreen(
         HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.line)
 
         errand.purchaseBudget?.let { InfoRow("Purchase", "Up to ${it.peso()}, customer's money") }
-        InfoRow("Patulod fee", errand.platformFee.peso())
+        InfoRow("Komyuter fee", errand.platformFee.peso())
         errand.totalToSettle?.let { total ->
             val upTo = if (errand.purchaseBudget != null) "Up to " else ""
             val method = errand.paymentMethod?.let { " · $it" }.orEmpty()
@@ -213,7 +215,7 @@ fun ActiveErrandScreen(
                     "Agree with ${customerFirst ?: "the customer"} how the purchase is paid for before you buy. " +
                         "You never have to use your own money."
                 ride -> "Your passenger pays you directly. Hand them the spare helmet before you set off."
-                else -> "The customer pays you directly. Patulod doesn't process or verify payments."
+                else -> "The customer pays you directly. Komyuter doesn't process or verify payments."
             },
             style = MaterialTheme.typography.bodySmall,
             color = colors.inkTertiary,
@@ -224,7 +226,7 @@ fun ActiveErrandScreen(
                 "Cancelled by",
                 when (errand.cancelledBy) {
                     "rider" -> "You"
-                    "patulod" -> "Patulod"
+                    "patulod" -> "Komyuter"
                     else -> customerFirst ?: "The customer"
                 },
             )
@@ -263,6 +265,7 @@ fun ActiveErrandScreen(
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
+        ProblemLink("Report or block ${customerFirst ?: "the customer"}", onReport, Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(8.dp))
     }
 
@@ -279,7 +282,7 @@ fun ActiveErrandScreen(
         val who = customerFirst ?: "the customer"
         RateSheet(
             title = "Rate $who",
-            message = "How was it working with $who? Your rating helps Patulod spot problems early.",
+            message = "How was it working with $who? Your rating helps Komyuter spot problems early.",
             sending = sendingRating,
             onSubmit = { stars, comment ->
                 sendingRating = true

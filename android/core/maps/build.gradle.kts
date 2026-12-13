@@ -30,7 +30,7 @@ val mapboxToken: String = providers.gradleProperty("MAPBOX_ACCESS_TOKEN")
     .trim()
 
 if (mapboxToken.isEmpty()) {
-    logger.warn("Patulod: no MAPBOX_ACCESS_TOKEN, so the tracking screens show the drawn route instead of a map.")
+    logger.warn("Komyuter: no MAPBOX_ACCESS_TOKEN, so the tracking screens show the drawn route instead of a map.")
 }
 
 android {

@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -17,7 +18,7 @@ plugins {
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 } else {
-    logger.warn("Patulod: no google-services.json in ${project.name}, so push notifications are off.")
+    logger.warn("Komyuter: no google-services.json in ${project.name}, so push notifications are off.")
 }
 
 /*
@@ -29,12 +30,27 @@ if (file("google-services.json").exists()) {
 val ridesOverride: Boolean? = providers.gradleProperty("patulod.rides").orNull?.toBooleanStrictOrNull()
 
 /*
- * Where the Patulod API lives. Debug builds reach `php artisan serve --port=8100`
+ * Where the Komyuter API lives. Debug builds reach `php artisan serve --port=8100`
  * on this computer through the emulator's alias for it (10.0.2.2). On a phone, pass
- * `-Ppatulod.apiUrl=http://<this computer's LAN address>:8100/api/v1/`; release
- * builds need the real HTTPS address the same way.
+ * `-Ppatulod.apiUrl=http://<this computer's LAN address>:8100/api/v1/`. Release
+ * builds use production, https://komyuter.com/api/v1/, unless told otherwise.
  */
 val apiUrl: String? = providers.gradleProperty("patulod.apiUrl").orNull
+
+/*
+ * Release signing with the upload key Google Play knows. keystore.properties,
+ * next to settings.gradle.kts and ignored by git, says where it is:
+ *
+ *   storeFile=C:/Users/you/.android/komyuter-upload.jks
+ *   storePassword=...
+ *   keyAlias=upload
+ *   keyPassword=...
+ *
+ * Without that file, release builds come out unsigned and can't be installed.
+ */
+val keystore: Properties? = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { file ->
+    Properties().apply { file.inputStream().use { load(it) } }
+}
 
 android {
     namespace = "com.patulod.rider"
@@ -48,6 +64,17 @@ android {
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        if (keystore != null) {
+            create("upload") {
+                storeFile = file(keystore.getProperty("storeFile"))
+                storePassword = keystore.getProperty("storePassword")
+                keyAlias = keystore.getProperty("keyAlias")
+                keyPassword = keystore.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -56,11 +83,12 @@ android {
             buildConfigField("String", "API_BASE_URL", "\"${apiUrl ?: "http://10.0.2.2:8100/api/v1/"}\"")
         }
         release {
+            signingConfig = signingConfigs.findByName("upload")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             buildConfigField("boolean", "RIDES_ENABLED", "${ridesOverride ?: false}")
-            buildConfigField("String", "API_BASE_URL", "\"${apiUrl ?: "https://api.patulod.invalid/api/v1/"}\"")
+            buildConfigField("String", "API_BASE_URL", "\"${apiUrl ?: "https://komyuter.com/api/v1/"}\"")
         }
     }
 

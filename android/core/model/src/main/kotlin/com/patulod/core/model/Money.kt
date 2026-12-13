@@ -5,7 +5,7 @@ import kotlin.math.abs
 /**
  * An amount in integer centavos (stack.md §5). Never a floating-point peso.
  *
- * Patulod does not process payments. Every amount in the app is an
+ * Komyuter does not process payments. Every amount in the app is an
  * informational record of what a customer and a rider agreed to settle
  * directly between themselves.
  */

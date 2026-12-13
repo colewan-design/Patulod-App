@@ -47,7 +47,7 @@ data class FoundPlace(
 /**
  * Place and address search for the post-errand form: the Mapbox Search Box
  * API's suggest, then retrieve for the one the person picks. Searches stay
- * inside the box around the areas Patulod serves, nearest first.
+ * inside the box around the areas Komyuter serves, nearest first.
  *
  * One session token (any UUID) covers a run of typing and the retrieve that
  * ends it; Mapbox bills per session, so start a new one after each pick.

@@ -32,21 +32,29 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Tune
 import com.patulod.core.designsystem.profile.RiderProfileScreen
 import com.patulod.feature.account.AccountMenuScreen
+import com.patulod.feature.account.BlockedPeopleScreen
 import com.patulod.feature.account.MenuEntry
 import com.patulod.feature.account.NoticesScreen
 import com.patulod.feature.account.ProfileScreen
+import com.patulod.feature.account.ReportSheet
+import com.patulod.feature.account.ReportTarget
+import com.patulod.feature.account.SafetyScreen
 import com.patulod.feature.photos.UserAvatar
 import com.patulod.rider.ui.ServiceSettingsScreen
 import com.patulod.core.auth.Session
 import com.patulod.core.auth.SessionGate
 import com.patulod.core.auth.SignInScreen
+import com.patulod.core.model.Errand
 import com.patulod.core.model.ErrandCopy
+import com.patulod.core.model.ErrandSide
 import com.patulod.core.model.ErrandStatus
 import com.patulod.feature.messaging.ErrandChat
 import com.patulod.feature.photos.LocalErrandPhotoLoader
@@ -71,6 +79,8 @@ private object Routes {
     const val RECORD = "record"
     const val SETTINGS = "settings"
     const val NOTICES = "notices"
+    const val SAFETY = "safety"
+    const val BLOCKED = "blocked"
     const val CHAT = "chat/{id}"
 
     fun chat(errandId: String) = "chat/$errandId"
@@ -91,7 +101,7 @@ fun RiderApp() {
         signedOut = {
             SignInScreen(
                 session = session,
-                title = "Ride with Patulod",
+                title = "Ride with Komyuter",
                 intro = "Sign in with your email to apply as a rider, or to go online once you're approved. We'll send you a code.",
             )
         },
@@ -121,6 +131,7 @@ private fun RiderHome(
     var stepping by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val photoLoader = rememberPhotoLoader()
+    var reporting by rememberSaveable(stateSaver = ReportTarget.Saver) { mutableStateOf(null) }
 
     val say: (String) -> Unit = { message ->
         scope.launch {
@@ -201,6 +212,7 @@ private fun RiderHome(
                             now = state.now,
                             onAddProof = { uri -> viewModel.addProof(context, uri) },
                             uploadingProof = state.uploadingProof,
+                            onReport = { reporting = aboutCustomer(active) },
                         )
                     }
                 }
@@ -225,10 +237,18 @@ private fun RiderHome(
                                 detail = if (state.unreadNotices > 0) "${state.unreadNotices} new" else "Offers chosen, passed over or closed",
                                 badge = state.unreadNotices > 0,
                             ) { nav.navigate(Routes.NOTICES) },
+                            MenuEntry(Icons.Outlined.HealthAndSafety, "Safety", "Emergency number, tips, what isn't allowed") { nav.navigate(Routes.SAFETY) },
+                            MenuEntry(Icons.Outlined.Block, "Blocked people", "Who you won't be matched with") { nav.navigate(Routes.BLOCKED) },
                         ),
                         onBack = { nav.popBackStack() },
                         onSignOut = { scope.launch { session.signOut() } },
                     )
+                }
+                composable(Routes.SAFETY) {
+                    SafetyScreen(side = ErrandSide.Rider, onBack = { nav.popBackStack() }, say = say)
+                }
+                composable(Routes.BLOCKED) {
+                    BlockedPeopleScreen(session = session, onBack = { nav.popBackStack() }, say = say, onChanged = viewModel::refreshNow)
                 }
                 composable(Routes.PROFILE) {
                     ProfileScreen(
@@ -310,6 +330,7 @@ private fun RiderHome(
                             errandTitle = ErrandCopy.title(errand),
                             canMessage = errand.canMessage,
                             onBack = { nav.popBackStack() },
+                            onReport = { reporting = aboutCustomer(errand) },
                         )
                     }
                 }
@@ -348,6 +369,24 @@ private fun RiderHome(
                         }
                     },
                     sending = sending,
+                    onReport = {
+                        offerFor = null
+                        // The rider doesn't know whose errand it is, only that something is wrong with it.
+                        reporting = ReportTarget(errand.id, ErrandSide.Rider, name = null, matched = false)
+                    },
+                )
+            }
+
+            reporting?.let { target ->
+                ReportSheet(
+                    session = session,
+                    target = target,
+                    onDismiss = { reporting = null },
+                    onDone = { message, blocked ->
+                        reporting = null
+                        say(message)
+                        if (blocked) viewModel.refreshNow()
+                    },
                 )
             }
 
@@ -378,3 +417,7 @@ private fun PushSetup(session: Session, app: String, userId: Long) {
         }
     }
 }
+
+/** A report about the customer whose errand this rider carries, or carried. */
+private fun aboutCustomer(errand: Errand): ReportTarget =
+    ReportTarget(errand.id, ErrandSide.Rider, errand.customerName?.substringBefore(' '), matched = true, ended = errand.status.isTerminal)

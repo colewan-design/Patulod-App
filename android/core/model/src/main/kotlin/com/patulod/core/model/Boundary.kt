@@ -42,7 +42,7 @@ data class Boundary(val polygons: List<List<List<GeoPoint>>>) {
     }
 }
 
-/** A rectangle in WGS84 degrees, e.g. to keep a place search inside the areas Patulod serves. */
+/** A rectangle in WGS84 degrees, e.g. to keep a place search inside the areas Komyuter serves. */
 data class BoundingBox(val west: Double, val south: Double, val east: Double, val north: Double) {
     val center: GeoPoint get() = GeoPoint((south + north) / 2, (west + east) / 2)
 

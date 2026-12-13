@@ -70,7 +70,7 @@ object ErrandCopy {
                 Completed -> "You've arrived"
                 Cancelled -> "Ride cancelled"
                 Expired -> "No rider was chosen in time"
-                Reported -> "Under review by Patulod"
+                Reported -> "Under review by Komyuter"
             }
         }
         return when (errand.status) {
@@ -91,7 +91,7 @@ object ErrandCopy {
             Completed -> "Errand done"
             Cancelled -> "Errand cancelled"
             Expired -> "No rider was chosen in time"
-            Reported -> "Under review by Patulod"
+            Reported -> "Under review by Komyuter"
         }
     }
 
@@ -110,7 +110,7 @@ object ErrandCopy {
                 Completed -> "Ride done. The whole fare is yours"
                 Cancelled -> "Ride cancelled"
                 Expired -> "Ride expired"
-                Reported -> "Under review by Patulod"
+                Reported -> "Under review by Komyuter"
             }
         }
         return when (errand.status) {
@@ -127,7 +127,7 @@ object ErrandCopy {
             Completed -> "Errand done. The whole fee is yours"
             Cancelled -> "Errand cancelled"
             Expired -> "Errand expired"
-            Reported -> "Under review by Patulod"
+            Reported -> "Under review by Komyuter"
         }
     }
 

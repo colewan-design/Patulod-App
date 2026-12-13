@@ -186,7 +186,7 @@ fun ProfileScreen(session: Session, user: UserDto, intro: String, modifier: Modi
                 colors = CheckboxDefaults.colors(checkedColor = colors.action, checkmarkColor = colors.onAction),
             )
             Text(
-                text = "I agree to Patulod's Terms of Service and Privacy Notice, and to my email, name and number " +
+                text = "I agree to Komyuter's Terms of Service and Privacy Notice, and to my email, name and number " +
                     "being used to run my errands.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.ink,
@@ -235,14 +235,14 @@ private fun LaunchScreen() {
             .background(colors.page),
         contentAlignment = Alignment.Center,
     ) {
-        PatulodMark(height = 72.dp, tint = colors.ink, contentDescription = "Patulod")
+        PatulodMark(height = 72.dp, tint = colors.ink, contentDescription = "Komyuter")
     }
 }
 
 @Composable
 private fun UnreachableScreen(message: String, onRetry: () -> Unit) {
     AuthPage(
-        title = "Can't reach Patulod",
+        title = "Can't reach Komyuter",
         intro = message,
         footer = { PrimaryButton("Try again", onRetry) },
     ) {}
@@ -275,7 +275,7 @@ private fun AuthPage(
             if (onBack != null) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colors.ink) }
             } else {
-                PatulodMark(height = 40.dp, tint = colors.ink, contentDescription = "Patulod")
+                PatulodMark(height = 40.dp, tint = colors.ink, contentDescription = "Komyuter")
             }
         }
         Column(

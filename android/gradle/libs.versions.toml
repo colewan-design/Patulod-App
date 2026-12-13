@@ -1,5 +1,5 @@
 # The same toolchain combination the Omaykan Android build uses on this
-# machine, so the first Patulod build does not also have to discover a working
+# machine, so the first Komyuter build does not also have to discover a working
 # AGP / Kotlin / Compose BOM set. Upgrade them together, deliberately.
 
 [versions]

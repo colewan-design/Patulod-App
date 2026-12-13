@@ -75,7 +75,7 @@ suspend fun <T> apiCall(block: suspend () -> T): T = try {
 } catch (e: HttpException) {
     throw e.toApiException()
 } catch (e: IOException) {
-    throw ApiException(0, "Couldn't reach Patulod. Check your connection and try again.")
+    throw ApiException(0, "Couldn't reach Komyuter. Check your connection and try again.")
 }
 
 private fun HttpException.toApiException(): ApiException {
@@ -83,7 +83,7 @@ private fun HttpException.toApiException(): ApiException {
     val parsed = body?.let { runCatching { PatulodApiFactory.json.decodeFromString<ErrorBody>(it) }.getOrNull() }
     val message = when (code()) {
         429 -> "Too many tries. Wait a minute and try again."
-        in 500..599 -> "Patulod is having trouble right now. Try again in a moment."
+        in 500..599 -> "Komyuter is having trouble right now. Try again in a moment."
         else -> parsed?.message ?: "Something went wrong. Try again."
     }
     return ApiException(code(), message, parsed?.errors.orEmpty().mapValues { (_, messages) -> messages.first() })

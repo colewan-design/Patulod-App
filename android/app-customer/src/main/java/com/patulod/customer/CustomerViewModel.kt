@@ -57,7 +57,7 @@ data class CustomerUiState(
     val now: LocalDateTime = LocalDateTime.now(),
     /** Passenger rides, behind the RIDES_ENABLED build flag. */
     val ridesEnabled: Boolean,
-    /** The areas Patulod serves, for the post-errand form. */
+    /** The areas Komyuter serves, for the post-errand form. */
     val areas: List<ServiceAreaDto> = emptyList(),
     /** The first load is still under way. */
     val loading: Boolean = true,
@@ -91,7 +91,7 @@ data class CustomerUiState(
 }
 
 /**
- * The customer app's state, read from the Patulod API.
+ * The customer app's state, read from the Komyuter API.
  *
  * Live events from Reverb (a new offer, a rider's step) make it re-read at
  * once. It also re-reads on a timer, often while the live connection is down

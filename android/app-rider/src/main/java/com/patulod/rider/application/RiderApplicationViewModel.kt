@@ -137,7 +137,7 @@ internal class RiderApplicationViewModel @Inject constructor(
             } catch (_: IOException) {
                 message = "That photo couldn't be read. Try taking it again."
             } catch (_: SecurityException) {
-                message = "Patulod wasn't allowed to open that photo. Try another."
+                message = "Komyuter wasn't allowed to open that photo. Try another."
             } finally {
                 preparing = null
             }

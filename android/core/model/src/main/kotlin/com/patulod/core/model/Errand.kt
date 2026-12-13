@@ -131,7 +131,7 @@ data class Errand(
     /** The assigned rider's view: the customer's photo, and whether they'd rather be messaged. */
     val customerAvatarUrl: String? = null,
     val customerPrefersMessages: Boolean = false,
-    /** Informational only, e.g. "Cash" or "GCash". Patulod does not verify transfers. */
+    /** Informational only, e.g. "Cash" or "GCash". Komyuter does not verify transfers. */
     val paymentMethod: String? = null,
     /** While open: when it closes if no offer has been accepted. */
     val openUntil: LocalDateTime? = null,
@@ -155,10 +155,10 @@ data class Errand(
     /** The rider's proof of pickup and of completion. */
     val proofPhotos: List<ErrandPhoto> get() = photos.filter { it.kind != PhotoKind.Reference }
 
-    /** Patulod's administrators called it off, moderating. */
+    /** Komyuter's administrators called it off, moderating. */
     val cancelledByPatulod: Boolean get() = status == ErrandStatus.Cancelled && cancelledBy == "patulod"
 
-    /** Always zero. Patulod takes no commission, booking fee or service fee. */
+    /** Always zero. Komyuter takes no commission, booking fee or service fee. */
     val platformFee: Money get() = Money.Zero
 
     /** What the customer pays the rider directly: the fee plus any purchase reimbursement. */

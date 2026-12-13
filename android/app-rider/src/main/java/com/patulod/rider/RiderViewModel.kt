@@ -88,7 +88,7 @@ data class RiderUiState(
     val unreadNotices: Int = 0,
     /** The service area the feed is narrowed to (a slug), from service settings; null is every area. */
     val area: String? = null,
-    /** The areas Patulod serves, for service settings and the feed's area line. */
+    /** The areas Komyuter serves, for service settings and the feed's area line. */
     val areas: List<ServiceAreaDto> = emptyList(),
     /** This rider's own profile: stars, reviews, and what they earned. */
     val ownProfile: RiderProfile? = null,
@@ -106,7 +106,7 @@ data class RiderUiState(
 }
 
 /**
- * The rider app's state, read from the Patulod API: availability, the feed
+ * The rider app's state, read from the Komyuter API: availability, the feed
  * of open errands, this rider's offers, and the errand they carry.
  *
  * Live events from Reverb (a new errand in the feed, the customer's choice)

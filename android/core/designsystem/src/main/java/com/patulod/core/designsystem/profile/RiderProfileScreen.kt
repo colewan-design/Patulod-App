@@ -38,6 +38,7 @@ import com.patulod.core.designsystem.InfoRow
 import com.patulod.core.designsystem.MistCard
 import com.patulod.core.designsystem.PatulodTextStyles
 import com.patulod.core.designsystem.PatulodTheme
+import com.patulod.core.designsystem.ProblemLink
 import com.patulod.core.designsystem.Radii
 import com.patulod.core.designsystem.StatusChip
 import com.patulod.core.model.RiderProfile
@@ -50,10 +51,11 @@ private val DayMonth: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyy
 
 /**
  * A rider's profile (plan §5.1, §5.2): verified or not, how long they have
- * ridden with Patulod, how many errands they finished, how their stars
+ * ridden with Komyuter, how many errands they finished, how their stars
  * spread, and what recent customers wrote, without names. Customers open it
  * from an offer; riders see their own, with what they earned on top.
  * [profile] is null while it loads. [avatar] draws the photo at a size.
+ * [onReport] adds the way to report or block this rider at the end.
  */
 @Composable
 fun RiderProfileScreen(
@@ -62,6 +64,7 @@ fun RiderProfileScreen(
     avatar: @Composable (size: Dp) -> Unit = { size -> profile?.let { Avatar(it.rider.name, size = size) } },
     title: String = "Rider",
     footer: String? = null,
+    onReport: (() -> Unit)? = null,
 ) {
     val colors = PatulodTheme.colors
     Column(
@@ -104,7 +107,7 @@ fun RiderProfileScreen(
                         Text(
                             text = listOfNotNull(
                                 rider.vehicle,
-                                profile.ridingSince?.let { "riding with Patulod since ${it.format(MonthYear)}" },
+                                profile.ridingSince?.let { "riding with Komyuter since ${it.format(MonthYear)}" },
                             ).joinToString(" · ").replaceFirstChar { it.uppercase() },
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.inkSecondary,
@@ -118,7 +121,7 @@ fun RiderProfileScreen(
                     MistCard(Modifier.fillMaxWidth()) {
                         Text("Your errands", style = MaterialTheme.typography.titleSmall, color = colors.ink)
                         Text(
-                            text = "Fees you agreed with customers. Patulod takes nothing and never handles the money.",
+                            text = "Fees you agreed with customers. Komyuter takes nothing and never handles the money.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.inkSecondary,
                         )
@@ -172,7 +175,7 @@ fun RiderProfileScreen(
                         text = if (profile.earnings != null) {
                             "No ratings yet. Customers can rate you once an errand is done."
                         } else {
-                            "${rider.firstName} hasn't been rated yet. Every rider is checked by Patulod before their first errand."
+                            "${rider.firstName} hasn't been rated yet. Every rider is checked by Komyuter before their first errand."
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.inkSecondary,
@@ -191,6 +194,9 @@ fun RiderProfileScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkTertiary,
                 )
+                if (onReport != null) {
+                    ProblemLink("Report or block ${rider.firstName}", onReport)
+                }
             }
         }
     }

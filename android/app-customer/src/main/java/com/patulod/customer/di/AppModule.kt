@@ -29,7 +29,7 @@ object AppModule {
     @Provides
     @Singleton
     fun session(@ApplicationContext context: Context): Session =
-        Session(context, BuildConfig.API_BASE_URL, appLabel = "PatulodCustomer")
+        Session(context, BuildConfig.API_BASE_URL, appLabel = "KomyuterCustomer")
 
     @Provides
     @Singleton

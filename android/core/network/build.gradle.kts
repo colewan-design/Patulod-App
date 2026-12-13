@@ -1,7 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 /*
- * The Patulod API contract (stack.md §7, core/network): the Retrofit
+ * The Komyuter API contract (stack.md §7, core/network): the Retrofit
  * interface, the JSON shapes, and one error type with a message fit to show.
  */
 plugins {

@@ -81,7 +81,7 @@ class Session(context: Context, baseUrl: String, appLabel: String) {
         }
     }
 
-    /** Emails a sign-in code. The same step signs up an address Patulod hasn't seen. */
+    /** Emails a sign-in code. The same step signs up an address Komyuter hasn't seen. */
     suspend fun requestCode(email: String) {
         apiCall { api.requestCode(EmailCodeRequest(email.trim())) }
     }

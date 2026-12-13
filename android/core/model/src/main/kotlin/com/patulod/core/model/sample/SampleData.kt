@@ -95,7 +95,7 @@ object SampleData {
         Place("Strawberry Farm", "Km 6, Betag", "La Trinidad", point = Spot.strawberryFarm),
     )
 
-    /** The areas Patulod serves (plan §7). */
+    /** The areas Komyuter serves (plan §7). */
     val serviceAreas: List<String> = listOf("Baguio City", "La Trinidad")
 
     /**

@@ -33,8 +33,10 @@ import androidx.navigation.compose.rememberNavController
 import com.patulod.core.auth.Session
 import com.patulod.core.auth.SessionGate
 import com.patulod.core.auth.SignInScreen
+import com.patulod.core.model.Errand
 import com.patulod.core.model.ErrandCategory
 import com.patulod.core.model.ErrandCopy
+import com.patulod.core.model.ErrandSide
 import com.patulod.core.network.UserDto
 import com.patulod.core.realtime.Live
 import com.patulod.core.realtime.PatulodPush
@@ -49,13 +51,19 @@ import com.patulod.customer.ui.PostErrandScreen
 import com.patulod.core.designsystem.profile.RiderProfileScreen
 import com.patulod.customer.ui.SavedPlacesScreen
 import com.patulod.feature.account.AccountMenuScreen
+import com.patulod.feature.account.BlockedPeopleScreen
 import com.patulod.feature.account.MenuEntry
 import com.patulod.feature.account.NoticesScreen
 import com.patulod.feature.account.ProfileScreen
+import com.patulod.feature.account.ReportSheet
+import com.patulod.feature.account.ReportTarget
+import com.patulod.feature.account.SafetyScreen
 import com.patulod.feature.photos.UserAvatar
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import com.patulod.customer.ui.TrackErrandScreen
@@ -73,6 +81,8 @@ private object Routes {
     const val PROFILE = "profile"
     const val PLACES = "places"
     const val NOTICES = "notices"
+    const val SAFETY = "safety"
+    const val BLOCKED = "blocked"
 
     fun post(category: ErrandCategory) = "post/${category.wire}"
     fun chat(id: String) = "errand/$id/chat"
@@ -136,6 +146,7 @@ private fun SignedIn(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val photoLoader = rememberPhotoLoader()
+    var reporting by rememberSaveable(stateSaver = ReportTarget.Saver) { mutableStateOf(null) }
 
     // One place for every short message: failures, confirmations, features not built yet.
     val say: (String) -> Unit = { message ->
@@ -237,6 +248,7 @@ private fun SignedIn(
                             onAddPhoto = { uri -> viewModel.addReferencePhoto(context, errand.id, uri) },
                             onRemovePhoto = { photoId -> viewModel.removePhoto(errand.id, photoId) { done -> if (done) say("Photo removed.") } },
                             uploadingPhoto = state.uploadingTo == errand.id,
+                            onReport = { reporting = aboutRider(errand) },
                         )
                     }
                 }
@@ -262,6 +274,7 @@ private fun SignedIn(
                             errandTitle = ErrandCopy.title(errand),
                             canMessage = errand.canMessage,
                             onBack = { nav.popBackStack() },
+                            onReport = { reporting = aboutRider(errand) },
                         )
                     }
                 }
@@ -298,10 +311,15 @@ private fun SignedIn(
                     } else {
                         LaunchedEffect(riderId) { viewModel.loadRiderProfile(riderId) }
                         val profile = state.riderProfiles[riderId]
+                        // The offer this profile was opened from says who a report is about.
+                        val offer = state.offers.values.flatten().firstOrNull { it.rider.id == riderId }
                         RiderProfileScreen(
                             profile = profile,
                             onBack = { nav.popBackStack() },
                             avatar = { size -> profile?.let { UserAvatar(it.rider.name, it.rider.avatarUrl, size = size) } },
+                            onReport = offer?.let {
+                                { reporting = ReportTarget(it.errandId, ErrandSide.Customer, it.rider.firstName, matched = false, offerId = it.id) }
+                            },
                         )
                     }
                 }
@@ -319,10 +337,18 @@ private fun SignedIn(
                                 detail = if (state.unreadNotices > 0) "${state.unreadNotices} new" else "News about your errands",
                                 badge = state.unreadNotices > 0,
                             ) { nav.navigate(Routes.NOTICES) },
+                            MenuEntry(Icons.Outlined.HealthAndSafety, "Safety", "Emergency number, tips, what isn't allowed") { nav.navigate(Routes.SAFETY) },
+                            MenuEntry(Icons.Outlined.Block, "Blocked people", "Who you won't be matched with") { nav.navigate(Routes.BLOCKED) },
                         ),
                         onBack = { nav.popBackStack() },
                         onSignOut = { scope.launch { session.signOut() } },
                     )
+                }
+                composable(Routes.SAFETY) {
+                    SafetyScreen(side = ErrandSide.Customer, onBack = { nav.popBackStack() }, say = say)
+                }
+                composable(Routes.BLOCKED) {
+                    BlockedPeopleScreen(session = session, onBack = { nav.popBackStack() }, say = say, onChanged = viewModel::refreshNow)
                 }
                 composable(Routes.PROFILE) {
                     ProfileScreen(
@@ -355,6 +381,23 @@ private fun SignedIn(
                 }
             }
 
+            reporting?.let { target ->
+                ReportSheet(
+                    session = session,
+                    target = target,
+                    onDismiss = { reporting = null },
+                    onDone = { message, blocked ->
+                        reporting = null
+                        say(message)
+                        if (blocked) {
+                            // Their offer is gone, so the profile it opened goes too.
+                            if (target.offerId != null) nav.popBackStack(Routes.OFFERS, inclusive = false)
+                            viewModel.refreshNow()
+                        }
+                    },
+                )
+            }
+
             SnackbarHost(
                 hostState = snackbar,
                 modifier = Modifier
@@ -382,6 +425,10 @@ private fun PushSetup(session: Session, app: String, userId: Long) {
         }
     }
 }
+
+/** A report about the rider carrying, or who carried, this errand. */
+private fun aboutRider(errand: Errand): ReportTarget =
+    ReportTarget(errand.id, ErrandSide.Customer, errand.rider?.firstName, matched = true, ended = errand.status.isTerminal)
 
 private fun savedPlacesLabel(count: Int): String = when (count) {
     0 -> "Home, work: fill a stop in one tap"

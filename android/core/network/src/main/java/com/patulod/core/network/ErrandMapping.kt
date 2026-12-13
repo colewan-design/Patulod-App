@@ -1,5 +1,7 @@
 package com.patulod.core.network
 
+import com.patulod.core.model.BlockedPerson
+import com.patulod.core.model.ErrandSide
 import com.patulod.core.model.Errand
 import com.patulod.core.model.ErrandCategory
 import com.patulod.core.model.ErrandCopy
@@ -138,6 +140,14 @@ fun NoticeDto.toNotice(): Notice = Notice(
     code = code,
     read = read,
     at = parseApiTime(at) ?: LocalDateTime.now(),
+)
+
+fun BlockDto.toBlockedPerson(): BlockedPerson = BlockedPerson(
+    userId = userId,
+    name = name,
+    side = if (side == "rider") ErrandSide.Rider else ErrandSide.Customer,
+    code = code,
+    at = parseApiTime(blockedAt) ?: LocalDateTime.now(),
 )
 
 fun SavedPlaceDto.toSavedPlace(): SavedPlace = SavedPlace(
