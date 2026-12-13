@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +41,7 @@ import com.mapbox.maps.extension.compose.style.MapStyle
 import com.mapbox.maps.plugin.viewport.data.OverviewViewportStateOptions
 import com.mapbox.maps.viewannotation.geometry
 import com.mapbox.maps.viewannotation.viewAnnotationOptions
+import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.RoutePreview
 import com.patulod.core.model.GeoPoint
@@ -54,8 +53,8 @@ import kotlin.math.hypot
 private val FramePadding = 40.dp
 
 /**
- * The tracking map: Mapbox streets with the errand's road route from the
- * pickup (black stop) to the drop-off (lime stop), and the rider where they
+ * The tracking map: Mapbox streets with the errand's road route in black from
+ * the pickup (red stop) to the drop-off (blue stop), and the rider where they
  * are known to be.
  *
  * It takes the same slots as [RoutePreview] and falls back to that drawing
@@ -85,7 +84,9 @@ fun RouteMap(
     if (pickup == null || dropoff == null || token.isBlank() || LocalInspectionMode.current) {
         RoutePreview(modifier, riderAt, obscuredTop, obscuredBottom, description)
     } else {
-        remember(token) { MapboxOptions.accessToken = token }
+        // Set during composition, not in a SideEffect: the MapView below is created before
+        // side effects run, and it reads the token when it is made. The write is idempotent.
+        if (MapboxOptions.accessToken != token) MapboxOptions.accessToken = token
         val route by produceState<Route?>(initialValue = null, pickup, dropoff) {
             value = Directions.route(pickup, dropoff, token)
         }
@@ -152,14 +153,12 @@ private fun MapboxRouteMap(
     ) {
         if (line != null) {
             PolylineAnnotation(points = line) {
-                lineColor = colors.lime
-                lineWidth = 6.0
-                lineBorderColor = Color.Black
-                lineBorderWidth = 1.5
+                lineColor = colors.ink
+                lineWidth = 5.0
             }
         }
-        CircleAnnotation(point = start) { stop(fill = Color.Black, ring = Color.White) }
-        CircleAnnotation(point = end) { stop(fill = colors.lime, ring = Color.Black) }
+        CircleAnnotation(point = start) { stop(fill = colors.pickup, ring = Color.White) }
+        CircleAnnotation(point = end) { stop(fill = colors.dropoff, ring = Color.White) }
 
         if (riderAt != null) {
             val at = remember(line, riderAt) {
@@ -174,7 +173,7 @@ private fun MapboxRouteMap(
                     geometry(at)
                     allowOverlap(true)
                 },
-            ) { RiderBadge(colors.lime) }
+            ) { RiderBadge(colors.ink) }
         }
     }
 }
@@ -187,20 +186,20 @@ private fun CircleAnnotationState.stop(fill: Color, ring: Color) {
     circleStrokeWidth = 3.0
 }
 
-/** The rider: a motorcycle on a lime disc ringed in black, matching [RoutePreview]. */
+/** The rider: a motorcycle on a white disc ringed in black, matching [RoutePreview]. */
 @Composable
-private fun RiderBadge(lime: Color) {
+private fun RiderBadge(ring: Color) {
     Box(
         Modifier
             .size(40.dp)
             .clip(CircleShape)
-            .background(Color.Black)
-            .padding(3.dp)
+            .background(ring)
+            .padding(2.dp)
             .clip(CircleShape)
-            .background(lime),
+            .background(Color.White),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Filled.TwoWheeler, contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
+        Icon(PatulodIcons.Ride, contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
     }
 }
 

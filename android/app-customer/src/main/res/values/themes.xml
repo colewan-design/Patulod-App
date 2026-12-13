@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="launcher_background">#D5E970</color>
+    <color name="window_background">#FFFFFF</color>
 
-    <!-- The window shows lime until Compose draws, because the app opens on the lime onboarding. -->
+    <!-- The window is the white page every screen starts from; the splash shows the lime icon on it. -->
     <style name="Theme.Patulod.Customer" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/launcher_background</item>
+        <item name="android:windowBackground">@color/window_background</item>
     </style>
 </resources>

@@ -18,10 +18,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +33,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.patulod.core.auth.Session
+import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.realtime.Live
 import com.patulod.core.designsystem.CircleButtonStyle
 import com.patulod.core.designsystem.CircleIconButton
@@ -99,9 +96,9 @@ private fun ChatScreen(
             .background(colors.frame),
     ) {
         FrameTopBar(
-            start = { CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+            start = { CircleIconButton(PatulodIcons.Back, "Back", onBack) },
             end = {
-                if (onReport != null) CircleIconButton(Icons.Outlined.Flag, "Report or block $otherName", onReport)
+                if (onReport != null) CircleIconButton(PatulodIcons.Report, "Report or block $otherName", onReport)
             },
         ) { FrameTitle(otherName) }
 
@@ -119,7 +116,8 @@ private fun ChatScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(state.messages.asReversed(), key = { it.id }) { message ->
-                    Bubble(message)
+                    // A new message fades in and the conversation slides up to make room.
+                    Box(Modifier.animateItem()) { Bubble(message) }
                 }
                 item {
                     Text(
@@ -157,10 +155,10 @@ private fun ChatScreen(
                         )
                         Box(Modifier.padding(start = 8.dp)) {
                             CircleIconButton(
-                                icon = Icons.AutoMirrored.Filled.Send,
+                                icon = PatulodIcons.Send,
                                 description = "Send",
                                 onClick = { onSend(draft) { draft = "" } },
-                                style = CircleButtonStyle.Lime,
+                                style = CircleButtonStyle.Ink,
                             )
                         }
                     }
@@ -187,7 +185,7 @@ private fun Bubble(message: ChatMessage) {
         Text(
             text = message.body,
             style = MaterialTheme.typography.bodyLarge,
-            color = if (message.mine) colors.onLime else colors.ink,
+            color = if (message.mine) colors.onAccent else colors.ink,
             modifier = Modifier
                 .widthIn(max = 300.dp)
                 .clip(
@@ -198,7 +196,7 @@ private fun Bubble(message: ChatMessage) {
                         bottomEnd = if (message.mine) 4.dp else 18.dp,
                     ),
                 )
-                .background(if (message.mine) colors.lime else colors.mist)
+                .background(if (message.mine) colors.accent else colors.mist)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         )
         Text(

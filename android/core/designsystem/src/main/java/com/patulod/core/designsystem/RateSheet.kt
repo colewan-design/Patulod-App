@@ -1,5 +1,8 @@
 package com.patulod.core.designsystem
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,9 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -22,17 +22,22 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
-private val StarWords = listOf("Poor", "Fair", "Good", "Very good", "Excellent")
+/** What each number of stars means, read out and shown under the stars. */
+val StarWords = listOf("Poor", "Fair", "Good", "Very good", "Excellent")
 
 /**
  * Rating the other side once an errand is done (plan §4, step 10): one to
@@ -68,30 +73,10 @@ fun RateSheet(
             Text(title, style = MaterialTheme.typography.headlineMedium, color = colors.ink)
             Text(message, style = MaterialTheme.typography.bodyMedium, color = colors.inkSecondary)
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .padding(top = 18.dp)
-                    .selectableGroup(),
-            ) {
-                for (stars in 1..5) {
-                    Icon(
-                        imageVector = if (stars <= rating) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                        contentDescription = "$stars star${if (stars == 1) "" else "s"}, ${StarWords[stars - 1]}",
-                        tint = if (stars <= rating) colors.ink else colors.inkTertiary,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .selectable(selected = stars == rating, role = Role.RadioButton, onClick = { rating = stars }),
-                    )
-                }
+            StarPicker(rating = rating, onRate = { rating = it }, modifier = Modifier.padding(top = 18.dp))
+            RollingText(if (rating == 0) "Tap a star" else StarWords[rating - 1], Modifier.padding(top = 4.dp)) { word ->
+                Text(text = word, style = MaterialTheme.typography.titleSmall, color = colors.ink)
             }
-            Text(
-                text = if (rating == 0) "Tap a star" else StarWords[rating - 1],
-                style = MaterialTheme.typography.titleSmall,
-                color = colors.ink,
-                modifier = Modifier.padding(top = 4.dp),
-            )
 
             PatulodTextField(
                 value = comment,
@@ -111,6 +96,52 @@ fun RateSheet(
                 },
                 enabled = rating > 0 && !sending,
                 onClick = { onSubmit(rating, comment.trim()) },
+            )
+        }
+    }
+}
+
+/**
+ * One to five stars, each a radio button to TalkBack, read out with its word
+ * ("4 stars, Very good"). Tapping a star pops every star up to it, one after
+ * another, left to right.
+ */
+@Composable
+fun StarPicker(
+    rating: Int,
+    onRate: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    size: androidx.compose.ui.unit.Dp = 48.dp,
+    arrangement: Arrangement.Horizontal = Arrangement.spacedBy(4.dp),
+) {
+    val colors = PatulodTheme.colors
+    Row(
+        horizontalArrangement = arrangement,
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.selectableGroup(),
+    ) {
+        for (stars in 1..5) {
+            val lit = stars <= rating
+            val pop = remember { Animatable(1f) }
+            LaunchedEffect(rating) {
+                if (lit) {
+                    delay((stars - 1) * 45L)
+                    pop.animateTo(1.22f, tween(90, easing = PatulodMotion.Standard))
+                    pop.animateTo(1f, PatulodMotion.pop())
+                }
+            }
+            val tint by animateColorAsState(if (lit) colors.ink else colors.line, PatulodMotion.change(), label = "star")
+            Icon(
+                imageVector = PatulodIcons.StarFilled,
+                contentDescription = "$stars star${if (stars == 1) "" else "s"}, ${StarWords[stars - 1]}",
+                tint = tint,
+                modifier = Modifier
+                    .size(size)
+                    .graphicsLayer {
+                        scaleX = pop.value
+                        scaleY = pop.value
+                    }
+                    .selectable(selected = stars == rating, role = Role.RadioButton, onClick = { onRate(stars) }),
             )
         }
     }

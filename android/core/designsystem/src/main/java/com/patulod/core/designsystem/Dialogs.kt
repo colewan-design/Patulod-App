@@ -58,11 +58,11 @@ fun ReasonDialog(
                         Text(
                             text = option,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (chosen) colors.onLime else colors.ink,
+                            color = if (chosen) colors.onAccent else colors.ink,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (chosen) colors.lime else colors.mist)
+                                .background(if (chosen) colors.accent else colors.mist)
                                 .selectable(selected = chosen, role = Role.RadioButton, onClick = { reason = option })
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                         )

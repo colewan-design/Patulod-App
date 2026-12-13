@@ -15,42 +15,45 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
-/** The reference cuts everything generously round. */
+/** The reference rounds everything generously, and its sheets most of all. */
 val PatulodShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
+    extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(18.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
 
 /** Radii the screens are built from. */
 object Radii {
-    /** Status chips and the logo pill: a soft rectangle, not a capsule. */
-    val chip = 6.dp
+    /** Chips and small tags: "Verified", "1 passenger". */
+    val chip = 8.dp
 
-    /** Tiles, list cards, highlight blocks and the primary button. */
-    val tile = 20.dp
+    /** Buttons, the search bar, tiles, cards and highlight blocks. */
+    val tile = 16.dp
 
-    /** The lime card and the white sheet that overlaps it. */
+    /** Cards that hold several rows: the rider card, the stops card. */
+    val card = 18.dp
+
+    /** Sheets over a map and the hero's curve. */
     val sheet = 28.dp
 
     /** The slider thumb. */
-    val thumb = 14.dp
+    val thumb = 12.dp
 }
 
 /*
- * Material's `primary` is the action colour: black in light theme and lime in
- * dark. Stock controls that reach for it (a checked switch, a cursor, a
- * spinner) then match the primary button. Lime is `secondary`.
+ * Material's `primary` is the action colour: near-black in light theme and
+ * near-white in dark. Stock controls that reach for it (a checked switch, a
+ * cursor, a spinner) then match the primary button.
  */
 private val LightScheme = lightColorScheme(
-    primary = Black,
-    onPrimary = White,
-    primaryContainer = Lime,
-    onPrimaryContainer = Black,
-    secondary = Lime,
-    onSecondary = Black,
+    primary = LightPatulodColors.action,
+    onPrimary = LightPatulodColors.onAction,
+    primaryContainer = LightPatulodColors.mist,
+    onPrimaryContainer = LightPatulodColors.ink,
+    secondary = LightPatulodColors.accent,
+    onSecondary = LightPatulodColors.onAccent,
     background = LightPatulodColors.page,
     onBackground = LightPatulodColors.ink,
     surface = LightPatulodColors.surface,
@@ -69,12 +72,12 @@ private val LightScheme = lightColorScheme(
 )
 
 private val DarkScheme = darkColorScheme(
-    primary = Lime,
-    onPrimary = Black,
-    primaryContainer = Lime,
-    onPrimaryContainer = Black,
-    secondary = Lime,
-    onSecondary = Black,
+    primary = DarkPatulodColors.action,
+    onPrimary = DarkPatulodColors.onAction,
+    primaryContainer = DarkPatulodColors.mist,
+    onPrimaryContainer = DarkPatulodColors.ink,
+    secondary = DarkPatulodColors.accent,
+    onSecondary = DarkPatulodColors.onAccent,
     background = DarkPatulodColors.page,
     onBackground = DarkPatulodColors.ink,
     surface = DarkPatulodColors.surface,
@@ -113,7 +116,7 @@ fun PatulodTheme(
     }
 }
 
-/** `PatulodTheme.colors.lime`: the tokens Material has no slot for. */
+/** `PatulodTheme.colors.pickup`: the tokens Material has no slot for. */
 object PatulodTheme {
     val colors: PatulodColors
         @Composable get() = LocalPatulodColors.current
@@ -122,13 +125,13 @@ object PatulodTheme {
 /**
  * Sets the status-bar icon colour when the calling screen arrives.
  *
- * Screens under the black frame want light icons; the lime onboarding screen
- * wants dark ones. Every screen declares its own, and nothing is restored on
+ * Most screens are white and want dark icons; the black hero of "Plan your
+ * ride" wants light ones. Every screen declares its own, and nothing is restored on
  * leaving: during a navigation transition the outgoing screen is disposed
  * *after* the incoming one has set its colour, so a restore would undo it.
  */
 @Composable
-fun StatusBarIcons(darkIcons: Boolean) {
+fun StatusBarIcons(darkIcons: Boolean = !PatulodTheme.colors.isDark) {
     val view = LocalView.current
     if (view.isInEditMode) return
     DisposableEffect(view, darkIcons) {

@@ -12,8 +12,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -29,6 +27,7 @@ import com.patulod.core.designsystem.FrameTitle
 import com.patulod.core.designsystem.FrameTopBar
 import com.patulod.core.designsystem.InfoRow
 import com.patulod.core.designsystem.MistCard
+import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.Radii
 import com.patulod.core.designsystem.SectionHeader
@@ -53,7 +52,7 @@ fun ServiceSettingsScreen(
             .background(colors.frame),
     ) {
         FrameTopBar(
-            start = { CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+            start = { CircleIconButton(PatulodIcons.Back, "Back", onBack) },
         ) { FrameTitle("Service settings") }
 
         Column(

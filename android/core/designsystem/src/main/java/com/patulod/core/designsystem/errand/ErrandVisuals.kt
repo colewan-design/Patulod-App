@@ -1,21 +1,17 @@
 package com.patulod.core.designsystem.errand
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.HourglassBottom
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.ShoppingBasket
-import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.patulod.core.designsystem.ChipTone
+import com.patulod.core.designsystem.PatulodArt
+import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.StatusChip
 import com.patulod.core.model.Errand
 import com.patulod.core.model.ErrandCategory
 import com.patulod.core.model.ErrandCopy
 import com.patulod.core.model.ErrandStatus
+import com.patulod.core.model.Rider
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -29,12 +25,46 @@ import java.util.Locale
 
 val ErrandCategory.icon: ImageVector
     get() = when (this) {
-        ErrandCategory.Parcel -> Icons.Filled.Inventory2
-        ErrandCategory.Pabili -> Icons.Filled.ShoppingBasket
-        ErrandCategory.FoodPickup -> Icons.Filled.Restaurant
-        ErrandCategory.Queueing -> Icons.Filled.HourglassBottom
-        ErrandCategory.Custom -> Icons.Filled.Checklist
-        ErrandCategory.Ride -> Icons.Filled.TwoWheeler
+        ErrandCategory.Parcel -> PatulodIcons.Parcel
+        ErrandCategory.Pabili -> PatulodIcons.Pabili
+        ErrandCategory.FoodPickup -> PatulodIcons.Food
+        ErrandCategory.Queueing -> PatulodIcons.Queueing
+        ErrandCategory.Custom -> PatulodIcons.Custom
+        ErrandCategory.Ride -> PatulodIcons.Ride
+    }
+
+/** A category's illustration, for tiles and cards (see [PatulodArt]). */
+val ErrandCategory.art: ImageVector
+    get() = when (this) {
+        ErrandCategory.Parcel -> PatulodArt.Parcel
+        ErrandCategory.Pabili -> PatulodArt.Pabili
+        ErrandCategory.FoodPickup -> PatulodArt.Food
+        ErrandCategory.Queueing -> PatulodArt.Queueing
+        ErrandCategory.Custom -> PatulodArt.Custom
+        ErrandCategory.Ride -> PatulodArt.Scooter
+    }
+
+/** The short name on a tile: "Food" rather than "Food pickup", "Ride" rather than "Patulod". */
+val ErrandCategory.tileLabel: String
+    get() = when (this) {
+        ErrandCategory.FoodPickup -> "Food"
+        ErrandCategory.Ride -> "Ride"
+        else -> label
+    }
+
+/** "NBC 1234" from "Motorcycle · NBC 1234", or null while the plate is withheld. */
+val Rider.plate: String?
+    get() = vehicle?.substringAfter(" · ", missingDelimiterValue = "")?.takeIf { it.isNotBlank() }
+
+/** "Motorcycle" from "Motorcycle · NBC 1234". */
+val Rider.vehicleKind: String
+    get() = vehicle?.substringBefore(" · ")?.takeIf { it.isNotBlank() } ?: "Motorcycle"
+
+/** "4.9 · 128 trips", or "New rider" before anyone has rated them. */
+val Rider.ratingLine: String
+    get() {
+        val trips = if (completedErrands == 1) "1 trip" else "$completedErrands trips"
+        return if (ratingAverage == null || ratingCount == 0) "New · $trips" else String.format(Locale.US, "★ %.1f · %s", ratingAverage, trips)
     }
 
 val ErrandStatus.chipTone: ChipTone

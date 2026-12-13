@@ -1,6 +1,10 @@
 package com.patulod.core.designsystem
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +18,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
@@ -25,7 +31,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * A one-of-several choice as a row of equal chips: "20 min · 30 min · 45 min",
- * "Home · Work". The chosen one turns lime. Each chip is a radio button to
+ * "Home · Work". The chosen one turns black; the rest are outlined. Each chip is a radio button to
  * TalkBack.
  */
 @Composable
@@ -44,18 +50,30 @@ fun ChoiceChips(
     ) {
         options.forEachIndexed { index, option ->
             val chosen = index == selected
+            val interaction = remember { MutableInteractionSource() }
+            val container by animateColorAsState(if (chosen) colors.accent else colors.surface, PatulodMotion.change(), label = "chip")
+            val content by animateColorAsState(if (chosen) colors.onAccent else colors.ink, PatulodMotion.change(), label = "chip text")
+            val outline by animateColorAsState(if (chosen) colors.accent else colors.line, PatulodMotion.change(), label = "chip outline")
             Text(
                 text = option,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (chosen) colors.onLime else colors.inkSecondary,
+                color = content,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
+                    .pressScale(interaction)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (chosen) colors.lime else colors.mist)
-                    .selectable(selected = chosen, role = Role.RadioButton, onClick = { onSelect(index) })
+                    .background(container)
+                    .border(1.dp, outline, RoundedCornerShape(12.dp))
+                    .selectable(
+                        selected = chosen,
+                        interactionSource = interaction,
+                        indication = LocalIndication.current,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(index) },
+                    )
                     .padding(horizontal = 6.dp, vertical = 12.dp),
             )
         }
@@ -98,7 +116,7 @@ fun PatulodTextField(
         maxLines = if (singleLine) 1 else 4,
         textStyle = textStyle.copy(color = colors.ink),
         keyboardOptions = keyboard?.let { KeyboardOptions(keyboardType = it) } ?: KeyboardOptions.Default,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(Radii.tile),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = colors.ink,
             unfocusedBorderColor = colors.line,

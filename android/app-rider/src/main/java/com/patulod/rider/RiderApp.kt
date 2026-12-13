@@ -4,6 +4,8 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -27,17 +29,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.HealthAndSafety
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.Tune
+import com.patulod.core.designsystem.PatulodIcons
+import com.patulod.core.designsystem.PatulodMotion
+import com.patulod.core.designsystem.PushedScreen
 import com.patulod.core.designsystem.profile.RiderProfileScreen
 import com.patulod.feature.account.AccountMenuScreen
 import com.patulod.feature.account.BlockedPeopleScreen
@@ -111,7 +110,10 @@ fun RiderApp() {
             scope.launch { session.refresh() }
             onPauseOrDispose { }
         }
-        if (user.isRider) RiderHome(session, user) else RiderApplicationFlow(session, user)
+        // Approval swaps the application for the rider's home with a fade, not a cut.
+        AnimatedContent(targetState = user.isRider, transitionSpec = { PatulodMotion.screenFade() }, label = "approved") { isRider ->
+            if (isRider) RiderHome(session, user) else RiderApplicationFlow(session, user)
+        }
     }
 }
 
@@ -154,7 +156,15 @@ private fun RiderHome(
 
     CompositionLocalProvider(LocalErrandPhotoLoader provides photoLoader) {
         Box(Modifier.fillMaxSize()) {
-            NavHost(navController = nav, startDestination = Routes.HOME) {
+            NavHost(
+                navController = nav,
+                startDestination = Routes.HOME,
+                // Each screen slides itself in (PushedScreen); the one it covers just stays put.
+                enterTransition = { EnterTransition.None },
+                exitTransition = { PatulodMotion.screenCovered },
+                popEnterTransition = { EnterTransition.None },
+                popExitTransition = { PatulodMotion.screenPopExit },
+            ) {
                 composable(Routes.HOME) {
                     RiderHomeScreen(
                         state = state.copy(riderName = user.name ?: state.riderName),
@@ -175,7 +185,7 @@ private fun RiderHome(
                         },
                     )
                 }
-                composable(Routes.ACTIVE) {
+                screen(Routes.ACTIVE) {
                     val active = state.active
                     if (active == null) {
                         LaunchedEffect(Unit) { nav.popBackStack() }
@@ -216,41 +226,41 @@ private fun RiderHome(
                         )
                     }
                 }
-                composable(Routes.MENU) {
+                screen(Routes.MENU) {
                     AccountMenuScreen(
                         user = user,
                         subtitle = "Rider · ${user.email}",
                         entries = listOf(
-                            MenuEntry(Icons.Outlined.StarOutline, "Your rider profile", "Stars, reviews and what you earned") {
+                            MenuEntry(PatulodIcons.RiderProfile, "Your rider profile", "Stars, reviews and what you earned") {
                                 viewModel.loadOwnProfile()
                                 nav.navigate(Routes.RECORD)
                             },
-                            MenuEntry(Icons.Outlined.Person, "Profile", "Photo, name, number, how to reach you") { nav.navigate(Routes.PROFILE) },
-                            MenuEntry(Icons.AutoMirrored.Outlined.ReceiptLong, "Your errands", "Finished errands and their conversations") {
+                            MenuEntry(PatulodIcons.Profile, "Profile", "Photo, name, number, how to reach you") { nav.navigate(Routes.PROFILE) },
+                            MenuEntry(PatulodIcons.MyErrands, "Your errands", "Finished errands and their conversations") {
                                 viewModel.loadRecent()
                                 nav.navigate(Routes.RECENT)
                             },
-                            MenuEntry(Icons.Outlined.Tune, "Service settings", state.areaName ?: "Every area") { nav.navigate(Routes.SETTINGS) },
+                            MenuEntry(PatulodIcons.ServiceSettings, "Service settings", state.areaName ?: "Every area") { nav.navigate(Routes.SETTINGS) },
                             MenuEntry(
-                                icon = Icons.Outlined.Notifications,
+                                icon = PatulodIcons.Notifications,
                                 label = "Notifications",
                                 detail = if (state.unreadNotices > 0) "${state.unreadNotices} new" else "Offers chosen, passed over or closed",
                                 badge = state.unreadNotices > 0,
                             ) { nav.navigate(Routes.NOTICES) },
-                            MenuEntry(Icons.Outlined.HealthAndSafety, "Safety", "Emergency number, tips, what isn't allowed") { nav.navigate(Routes.SAFETY) },
-                            MenuEntry(Icons.Outlined.Block, "Blocked people", "Who you won't be matched with") { nav.navigate(Routes.BLOCKED) },
+                            MenuEntry(PatulodIcons.Safety, "Safety", "Emergency number, tips, what isn't allowed") { nav.navigate(Routes.SAFETY) },
+                            MenuEntry(PatulodIcons.Blocked, "Blocked people", "Who you won't be matched with") { nav.navigate(Routes.BLOCKED) },
                         ),
                         onBack = { nav.popBackStack() },
                         onSignOut = { scope.launch { session.signOut() } },
                     )
                 }
-                composable(Routes.SAFETY) {
+                screen(Routes.SAFETY) {
                     SafetyScreen(side = ErrandSide.Rider, onBack = { nav.popBackStack() }, say = say)
                 }
-                composable(Routes.BLOCKED) {
+                screen(Routes.BLOCKED) {
                     BlockedPeopleScreen(session = session, onBack = { nav.popBackStack() }, say = say, onChanged = viewModel::refreshNow)
                 }
-                composable(Routes.PROFILE) {
+                screen(Routes.PROFILE) {
                     ProfileScreen(
                         session = session,
                         user = user,
@@ -259,7 +269,7 @@ private fun RiderHome(
                         say = say,
                     )
                 }
-                composable(Routes.RECORD) {
+                screen(Routes.RECORD) {
                     val profile = state.ownProfile
                     RiderProfileScreen(
                         profile = profile,
@@ -270,7 +280,7 @@ private fun RiderHome(
                             "Reviews come from customers you did errands for; their names are left out.",
                     )
                 }
-                composable(Routes.SETTINGS) {
+                screen(Routes.SETTINGS) {
                     LaunchedEffect(Unit) { viewModel.loadAreas() }
                     ServiceSettingsScreen(
                         areas = state.areas,
@@ -284,7 +294,7 @@ private fun RiderHome(
                         onBack = { nav.popBackStack() },
                     )
                 }
-                composable(Routes.NOTICES) {
+                screen(Routes.NOTICES) {
                     NoticesScreen(
                         session = session,
                         app = "rider",
@@ -300,7 +310,7 @@ private fun RiderHome(
                         },
                     )
                 }
-                composable(Routes.RECENT) {
+                screen(Routes.RECENT) {
                     RecentErrandsScreen(
                         errands = state.recent,
                         loading = !state.recentLoaded,
@@ -308,7 +318,7 @@ private fun RiderHome(
                         onOpenChat = { nav.navigate(Routes.chat(it)) },
                     )
                 }
-                composable(Routes.CHAT) { entry ->
+                screen(Routes.CHAT) { entry ->
                     val errand = state.findCarried(entry.arguments?.getString("id"))
                     val customer = errand?.customerName
                     if (errand == null || customer == null) {
@@ -334,7 +344,7 @@ private fun RiderHome(
                         )
                     }
                 }
-                composable(Routes.OFFERS) {
+                screen(Routes.OFFERS) {
                     MyOffersScreen(
                         offers = state.myOffers,
                         onBack = { nav.popBackStack() },
@@ -421,3 +431,8 @@ private fun PushSetup(session: Session, app: String, userId: Long) {
 /** A report about the customer whose errand this rider carries, or carried. */
 private fun aboutCustomer(errand: Errand): ReportTarget =
     ReportTarget(errand.id, ErrandSide.Rider, errand.customerName?.substringBefore(' '), matched = true, ended = errand.status.isTerminal)
+
+/** A destination that slides in from the right when it opens (see [PushedScreen]). */
+private fun NavGraphBuilder.screen(route: String, content: @Composable (NavBackStackEntry) -> Unit) {
+    composable(route) { entry -> PushedScreen { content(entry) } }
+}

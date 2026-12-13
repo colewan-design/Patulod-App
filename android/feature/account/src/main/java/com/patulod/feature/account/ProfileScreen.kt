@@ -22,9 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +48,7 @@ import com.patulod.core.designsystem.CircleIconButton
 import com.patulod.core.designsystem.FrameTitle
 import com.patulod.core.designsystem.FrameTopBar
 import com.patulod.core.designsystem.InfoRow
+import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTextField
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PrimaryButton
@@ -148,7 +146,7 @@ fun ProfileScreen(session: Session, user: UserDto, audience: String, onBack: () 
             .background(colors.frame),
     ) {
         FrameTopBar(
-            start = { CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+            start = { CircleIconButton(PatulodIcons.Back, "Back", onBack) },
         ) { FrameTitle("Profile") }
 
         Column(
@@ -179,9 +177,9 @@ fun ProfileScreen(session: Session, user: UserDto, audience: String, onBack: () 
                             contentAlignment = Alignment.Center,
                         ) {
                             if (vm.photoBusy) {
-                                CircularProgressIndicator(Modifier.size(16.dp), color = colors.lime, strokeWidth = 2.dp)
+                                CircularProgressIndicator(Modifier.size(16.dp), color = colors.page, strokeWidth = 2.dp)
                             } else {
-                                Icon(Icons.Outlined.PhotoCamera, contentDescription = null, tint = colors.lime, modifier = Modifier.size(16.dp))
+                                Icon(PatulodIcons.Camera, contentDescription = null, tint = colors.page, modifier = Modifier.size(16.dp))
                             }
                         }
                     }

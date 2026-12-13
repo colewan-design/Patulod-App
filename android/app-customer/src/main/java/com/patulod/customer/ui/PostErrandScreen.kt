@@ -1,7 +1,12 @@
 package com.patulod.customer.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,10 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.SportsMotorsports
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,12 +53,15 @@ import com.patulod.core.designsystem.FrameTopBar
 import com.patulod.core.designsystem.IconDisc
 import com.patulod.core.designsystem.InfoRow
 import com.patulod.core.designsystem.MistCard
+import com.patulod.core.designsystem.PatulodIcons
+import com.patulod.core.designsystem.PatulodMotion
 import com.patulod.core.designsystem.PatulodTextField
 import com.patulod.core.designsystem.PatulodTextStyles
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PrimaryButton
 import com.patulod.core.designsystem.Radii
 import com.patulod.core.designsystem.errand.icon
+import com.patulod.core.designsystem.pressScale
 import com.patulod.core.maps.FoundPlace
 import com.patulod.core.maps.PlaceSearch
 import com.patulod.core.maps.rememberPlaceSearch
@@ -84,13 +88,14 @@ import com.patulod.feature.photos.PhotoAdd
 import com.patulod.feature.photos.PhotoSourceDialog
 import com.patulod.feature.photos.rememberPhotoTaker
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import java.time.LocalDateTime
 import java.util.UUID
 
 /** How soon the customer needs it, as hours from now; null is "right away". */
-private val Timings: List<Pair<String, Long?>> = listOf("Right away" to null, "Within 2 h" to 2L, "Within 4 h" to 4L)
+internal val Timings: List<Pair<String, Long?>> = listOf("Right away" to null, "Within 2 h" to 2L, "Within 4 h" to 4L)
 
-private val PaymentMethods = listOf("cash" to "Cash", "gcash" to "GCash")
+internal val PaymentMethods = listOf("cash" to "Cash", "gcash" to "GCash")
 
 /**
  * Posting an errand or a ride (plan §5.1, "Post an errand"): the category,
@@ -116,6 +121,8 @@ fun PostErrandScreen(
     onAddPhoto: (Uri) -> Unit = {},
     onRemovePhoto: (index: Int) -> Unit = {},
     savedPlaces: List<SavedPlace> = emptyList(),
+    /** A saved place chosen on the home screen: the drop-off or destination, filled in once. */
+    initialDropoff: SavedPlace? = null,
 ) {
     val colors = PatulodTheme.colors
     var choosingPhoto by rememberSaveable { mutableStateOf(false) }
@@ -165,6 +172,17 @@ fun PostErrandScreen(
         neededBy = Timings[timingIndex].second?.let { LocalDateTime.now().plusHours(it).toApiTime() },
     )
 
+    // A saved place handed in from home fills the drop-off once the areas are known.
+    var seeded by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(initialDropoff, areas.isNotEmpty()) {
+        if (!seeded && initialDropoff != null && areas.isNotEmpty()) {
+            dropoff.fillSaved(initialDropoff, areas)
+            seeded = true
+        }
+    }
+    var rideStep by rememberSaveable { mutableIntStateOf(0) }
+    var rideField by rememberSaveable { mutableStateOf(RideField.Destination) }
+
     fun submit() {
         busy = true
         onPost(body(), key) { result ->
@@ -178,6 +196,51 @@ fun PostErrandScreen(
         }
     }
 
+    if (ride) {
+        // A ride is planned on the hero, then confirmed over the map; back steps between them.
+        BackHandler(enabled = rideStep == 1) { rideStep = 0 }
+        if (rideStep == 0) {
+            RidePlanStep(
+                pickup = pickup,
+                dropoff = dropoff,
+                areas = areas,
+                savedPlaces = savedPlaces,
+                search = search,
+                say = say,
+                startWith = rideField,
+                onBack = onBack,
+                onPlanned = { rideStep = 1 },
+            )
+        } else {
+            RideConfirmStep(
+                pickup = pickup,
+                dropoff = dropoff,
+                areas = areas,
+                errors = errors,
+                search = search,
+                say = say,
+                savedPlaces = savedPlaces,
+                feeText = feeText,
+                onFeeText = { feeText = it },
+                note = description,
+                onNote = { description = it },
+                timingIndex = timingIndex,
+                onTiming = { timingIndex = it },
+                paymentIndex = paymentIndex,
+                onPayment = { paymentIndex = it },
+                busy = busy,
+                ready = ready,
+                onBack = { rideStep = 0 },
+                onEdit = {
+                    rideField = it
+                    rideStep = 0
+                },
+                onFind = ::submit,
+            )
+        }
+        return
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -186,7 +249,7 @@ fun PostErrandScreen(
         FrameTopBar(
             start = {
                 CircleIconButton(
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    icon = PatulodIcons.Back,
                     description = "Back",
                     onClick = { if (reviewing) reviewing = false else onBack() },
                 )
@@ -326,7 +389,7 @@ fun PostErrandScreen(
                         Spacer(Modifier.height(18.dp))
                         MistCard(Modifier.fillMaxWidth()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.SportsMotorsports, contentDescription = null, tint = colors.ink, modifier = Modifier.size(28.dp))
+                                Icon(PatulodIcons.Helmet, contentDescription = null, tint = colors.ink, modifier = Modifier.size(28.dp))
                                 Text(
                                     text = "One passenger only. Wear the helmet your rider hands you, and check the plate number before you get on.",
                                     style = MaterialTheme.typography.bodySmall,
@@ -453,7 +516,7 @@ private fun Review(
  * picking one fills the street, barangay and area and sets the map pin.
  */
 @Composable
-private fun StopFields(
+internal fun StopFields(
     title: String,
     nameHint: String,
     stop: StopForm,
@@ -471,7 +534,16 @@ private fun StopFields(
     }
     val pickFailed = { say("Couldn't load that place. Type the address instead.") }
 
-    FieldLabel(title)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .padding(top = 12.dp, end = 8.dp)
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(if (errorPrefix == "pickup") colors.pickup else colors.dropoff),
+        )
+        FieldLabel(title)
+    }
     // Saved places fill the whole stop in one tap.
     if (saved.isNotEmpty() && areas.isNotEmpty()) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
@@ -545,7 +617,7 @@ private fun StopFields(
         }
         if (stop.pin != null) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                Icon(Icons.Filled.Place, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(16.dp))
+                Icon(PatulodIcons.Pin, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(16.dp))
                 Text(
                     text = "Pinned on the map",
                     style = MaterialTheme.typography.bodySmall,
@@ -570,19 +642,29 @@ private fun CategoryPicker(selected: ErrandCategory, onSelect: (ErrandCategory) 
     ) {
         items(ErrandCategory.errands, key = { it.wire }) { category ->
             val chosen = category == selected
+            val interaction = remember { MutableInteractionSource() }
+            val container by animateColorAsState(if (chosen) colors.accent else colors.mist, PatulodMotion.change(), label = "category")
+            val content by animateColorAsState(if (chosen) colors.onAccent else colors.ink, PatulodMotion.change(), label = "category text")
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .pressScale(interaction)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(if (chosen) colors.lime else colors.mist)
-                    .selectable(selected = chosen, role = Role.RadioButton, onClick = { onSelect(category) })
+                    .background(container)
+                    .selectable(
+                        selected = chosen,
+                        interactionSource = interaction,
+                        indication = LocalIndication.current,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(category) },
+                    )
                     .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
             ) {
                 IconDisc(category.icon, size = 32.dp, container = colors.surface)
                 Text(
                     text = category.label,
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (chosen) colors.onLime else colors.ink,
+                    color = content,
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
@@ -591,7 +673,7 @@ private fun CategoryPicker(selected: ErrandCategory, onSelect: (ErrandCategory) 
 }
 
 @Composable
-private fun FieldLabel(text: String) {
+internal fun FieldLabel(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleSmall,
@@ -601,7 +683,7 @@ private fun FieldLabel(text: String) {
 }
 
 /** One end of the errand while it is being typed. Survives rotation and process death. */
-private class StopForm(
+internal class StopForm(
     label: String = "",
     address: String = "",
     locality: String = "",
@@ -625,6 +707,23 @@ private class StopForm(
         private set
 
     val isComplete: Boolean get() = label.isNotBlank() && address.isNotBlank()
+
+    /** Keeps what was typed as the place's name, with no street or pin yet. */
+    fun useTyped(text: String) {
+        session = UUID.randomUUID().toString()
+        label = text.trim().take(80)
+        address = ""
+        locality = ""
+        landmark = ""
+        pin = null
+    }
+
+    /** "Pickup · 12 Kayang St, Baguio City", or a prompt for the street while it is missing. */
+    fun detail(areas: List<ServiceAreaDto>, role: String): String {
+        if (address.isBlank()) return "$role · add the street below"
+        val area = areas.getOrNull(areaIndex)?.name
+        return "$role · " + listOfNotNull(address.trim(), locality.trim().ifBlank { null }, area).joinToString(", ")
+    }
 
     fun clearPin() {
         pin = null

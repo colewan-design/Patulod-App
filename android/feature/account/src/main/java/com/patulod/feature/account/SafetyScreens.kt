@@ -12,9 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Call
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +36,7 @@ import com.patulod.core.designsystem.FrameTitle
 import com.patulod.core.designsystem.FrameTopBar
 import com.patulod.core.designsystem.HighlightBlock
 import com.patulod.core.designsystem.MistCard
+import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.Radii
 import com.patulod.core.designsystem.dial
@@ -66,7 +64,7 @@ private fun SheetList(title: String, onBack: () -> Unit, content: LazyListScope.
             .background(colors.frame),
     ) {
         FrameTopBar(
-            start = { CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+            start = { CircleIconButton(PatulodIcons.Back, "Back", onBack) },
         ) { FrameTitle(title) }
 
         LazyColumn(
@@ -96,7 +94,7 @@ fun SafetyScreen(side: ErrandSide, onBack: () -> Unit, say: (String) -> Unit) {
                 value = "Call ${SafetyCopy.EMERGENCY_NUMBER}",
                 trailing = {
                     CircleIconButton(
-                        icon = Icons.Filled.Call,
+                        icon = PatulodIcons.Call,
                         description = "Call ${SafetyCopy.EMERGENCY_NUMBER}",
                         onClick = { if (!context.dial(SafetyCopy.EMERGENCY_NUMBER)) say("No phone app to call with") },
                         style = CircleButtonStyle.Paper,
@@ -186,7 +184,7 @@ fun BlockedPeopleScreen(session: Session, onBack: () -> Unit, say: (String) -> U
             )
         }
         items(state.people, key = { it.userId }) { person ->
-            MistCard(Modifier.fillMaxWidth()) {
+            MistCard(Modifier.animateItem().fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(person.title, style = MaterialTheme.typography.titleSmall, color = colors.ink)

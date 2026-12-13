@@ -186,11 +186,11 @@ fun ReportSheet(
                     Text(
                         text = option.label(target.side).orEmpty(),
                         style = MaterialTheme.typography.bodyLarge,
-                        color = if (selected) colors.onLime else colors.ink,
+                        color = if (selected) colors.onAccent else colors.ink,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (selected) colors.lime else colors.mist)
+                            .background(if (selected) colors.accent else colors.mist)
                             .selectable(selected = selected, role = Role.RadioButton, onClick = { chosen = option.wire })
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                     )
@@ -230,9 +230,9 @@ fun ReportSheet(
                     checked = alsoBlock,
                     onCheckedChange = null,
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = colors.onLime,
-                        checkedTrackColor = colors.lime,
-                        checkedBorderColor = colors.lime,
+                        checkedThumbColor = colors.onAccent,
+                        checkedTrackColor = colors.accent,
+                        checkedBorderColor = colors.accent,
                     ),
                 )
             }

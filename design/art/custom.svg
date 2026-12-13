@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<title>Custom: a checklist on a clipboard</title>
+<ellipse cx="60" cy="104" rx="36" ry="5" fill="#000" opacity=".10"/>
+<rect x="24" y="22" width="64" height="80" rx="8" fill="#8A6A4A"/>
+<rect x="29" y="28" width="54" height="70" rx="4" fill="#FFFFFF"/>
+<rect x="44" y="16" width="24" height="14" rx="4" fill="#1B1B1B"/>
+<rect x="50" y="19" width="12" height="4" rx="2" fill="#5E5E5E"/>
+<path d="M36 46 L40 50 L47 42" stroke="#2F6BFF" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="52" y="44" width="24" height="4" rx="2" fill="#D6D6D6"/>
+<path d="M36 62 L40 66 L47 58" stroke="#2F6BFF" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="52" y="60" width="20" height="4" rx="2" fill="#D6D6D6"/>
+<rect x="36" y="76" width="9" height="9" rx="2.5" fill="none" stroke="#BDBDBD" stroke-width="2"/>
+<rect x="52" y="78" width="22" height="4" rx="2" fill="#D6D6D6"/>
+<path d="M94 18 L97 26 L105 29 L97 32 L94 40 L91 32 L83 29 L91 26 Z" fill="#F2B632"/>
+</svg>

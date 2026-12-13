@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,6 +34,7 @@ import com.patulod.core.designsystem.FrameTitle
 import com.patulod.core.designsystem.FrameTopBar
 import com.patulod.core.designsystem.InfoRow
 import com.patulod.core.designsystem.MistCard
+import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTextStyles
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.ProblemLink
@@ -73,7 +72,7 @@ fun RiderProfileScreen(
             .background(colors.frame),
     ) {
         FrameTopBar(
-            start = { CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+            start = { CircleIconButton(PatulodIcons.Back, "Back", onBack) },
         ) { FrameTitle(title) }
 
         LazyColumn(
@@ -225,7 +224,7 @@ private fun StarBar(stars: Int, profile: RiderProfile) {
                 Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(profile.share(stars))
-                    .background(colors.lime),
+                    .background(colors.accent),
             )
         }
         Text(

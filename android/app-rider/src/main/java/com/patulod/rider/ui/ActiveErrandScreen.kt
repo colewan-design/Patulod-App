@@ -6,11 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,12 +22,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.patulod.core.designsystem.CircleButtonStyle
 import com.patulod.core.designsystem.CircleIconButton
-import com.patulod.core.designsystem.EstimateCard
-import com.patulod.core.designsystem.FrameTitle
-import com.patulod.core.designsystem.FrameTopBar
+import com.patulod.core.designsystem.MapStatusPill
+import com.patulod.core.designsystem.MapTopBar
+import com.patulod.core.designsystem.OutlinedCard
+import com.patulod.core.designsystem.RouteProgress
+import com.patulod.core.designsystem.RouteStop
+import com.patulod.core.designsystem.RouteStops
+import com.patulod.core.designsystem.SecondaryButton
+import com.patulod.core.designsystem.errand.timeLabel
+import androidx.compose.foundation.layout.Column
 import com.patulod.core.designsystem.HighlightBlock
 import com.patulod.core.designsystem.InfoRow
 import com.patulod.core.designsystem.MapSheetScaffold
+import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PrimaryButton
 import com.patulod.core.designsystem.ProblemLink
@@ -97,40 +99,27 @@ fun ActiveErrandScreen(
     val noun = ErrandCopy.noun(errand.category)
 
     MapSheetScaffold(
-        topBar = {
-            FrameTopBar(
-                start = { CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+        overlay = {
+            MapTopBar(
+                start = { CircleIconButton(PatulodIcons.Back, "Back", onBack, style = CircleButtonStyle.Paper) },
                 end = {
-                    if (customerFirst != null) {
+                    if (customerFirst != null && errand.canMessage) {
                         val unread = errand.unreadMessages
                         CircleIconButton(
-                            icon = Icons.Outlined.ChatBubbleOutline,
+                            icon = PatulodIcons.Chat,
                             description = if (unread > 0) "Message $customerFirst, $unread unread" else "Message $customerFirst",
                             onClick = onMessage,
+                            style = CircleButtonStyle.Paper,
                             badge = unread > 0,
                         )
                     }
                 },
-            ) { FrameTitle("Active $noun") }
-        },
-        floating = stop?.let { place ->
-            {
-                EstimateCard(
-                    label = if (place == errand.pickup) {
-                        "Next stop · pickup"
-                    } else {
-                        "Next stop · ${ErrandCopy.dropoffLabel(errand.category).lowercase()}"
-                    },
-                    value = place.label,
-                    detail = null,
-                    trailing = {
-                        CircleIconButton(
-                            icon = Icons.Filled.Navigation,
-                            description = "Navigate to ${place.label}",
-                            onClick = { if (!context.openMaps(place.mapsQuery, place.point)) say("No maps app to open") },
-                            style = CircleButtonStyle.Lime,
-                        )
-                    },
+            ) {
+                MapStatusPill(
+                    text = stop?.let { place ->
+                        if (place == errand.pickup) "Next: pickup" else "Next: ${ErrandCopy.dropoffLabel(errand.category).lowercase()}"
+                    } ?: ErrandCopy.statusLabel(errand.status, errand.category),
+                    trailing = errand.estimatedDoneAt?.takeIf { !errand.status.isTerminal }?.let { "by ${it.timeLabel()}" },
                 )
             }
         },
@@ -147,22 +136,60 @@ fun ActiveErrandScreen(
         },
         footer = footerFor(errand, onAdvance, onBack, onAskToCancel = { cancelling = true }, onAskToRate = { rating = true }, stepping = stepping),
     ) {
-        Spacer(Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = ErrandCopy.title(errand),
-                style = MaterialTheme.typography.headlineMedium,
-                color = colors.ink,
-                modifier = Modifier.weight(1f),
-            )
-            ErrandStatusChip(errand)
-        }
-        Text(
-            text = ErrandCopy.riderHeadline(errand),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.inkSecondary,
-        )
         Spacer(Modifier.height(14.dp))
+        ErrandCopy.markerIndex(errand.status)?.let { marker ->
+            RouteProgress(
+                steps = ErrandStatus.TRACK.size,
+                current = marker,
+                description = ErrandCopy.statusLabel(errand.status, errand.category),
+            )
+            Spacer(Modifier.height(18.dp))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = ErrandCopy.riderHeadline(errand),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = colors.ink,
+                )
+                Text(
+                    text = ErrandCopy.title(errand),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.inkSecondary,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            ErrandStatusChip(errand, Modifier.padding(start = 12.dp))
+        }
+        Spacer(Modifier.height(16.dp))
+        stop?.let { place ->
+            OutlinedCard(Modifier.fillMaxWidth()) {
+                RouteStops(
+                    listOf(
+                        RouteStop(
+                            title = errand.pickup.label,
+                            detail = "Pickup · " + listOfNotNull(errand.pickup.address, errand.pickup.area).distinct().joinToString(", "),
+                            color = colors.pickup,
+                            passed = place != errand.pickup,
+                        ),
+                        RouteStop(
+                            title = errand.dropoff.label,
+                            detail = ErrandCopy.dropoffLabel(errand.category) + " · " + (errand.dropoff.address ?: errand.dropoff.area),
+                            color = colors.dropoff,
+                        ),
+                    ),
+                )
+                SecondaryButton(
+                    text = "Navigate to ${place.label}",
+                    icon = PatulodIcons.Navigate,
+                    onClick = { if (!context.openMaps(place.mapsQuery, place.point)) say("No maps app to open") },
+                    modifier = Modifier
+                        .padding(top = 14.dp)
+                        .fillMaxWidth(),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+        }
 
         errand.agreedFee?.let { fee ->
             HighlightBlock(
@@ -171,7 +198,7 @@ fun ActiveErrandScreen(
                 trailing = errand.customerPhone?.let { phone ->
                     {
                         CircleIconButton(
-                            icon = Icons.Filled.Call,
+                            icon = PatulodIcons.Call,
                             description = "Call ${customerFirst ?: "the customer"}",
                             onClick = { if (!context.dial(phone)) say("No phone app to call with") },
                             style = CircleButtonStyle.Paper,

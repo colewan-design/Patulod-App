@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +31,7 @@ import com.patulod.core.designsystem.CircleIconButton
 import com.patulod.core.designsystem.FrameTitle
 import com.patulod.core.designsystem.FrameTopBar
 import com.patulod.core.designsystem.MistCard
+import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTextField
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PillButton
@@ -66,7 +64,7 @@ fun SavedPlacesScreen(
             .background(colors.frame),
     ) {
         FrameTopBar(
-            start = { CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+            start = { CircleIconButton(PatulodIcons.Back, "Back", onBack) },
         ) { FrameTitle("Saved places") }
 
         LazyColumn(
@@ -85,7 +83,7 @@ fun SavedPlacesScreen(
                 )
             }
             items(places, key = { it.id }) { place ->
-                MistCard(Modifier.fillMaxWidth()) {
+                MistCard(Modifier.animateItem().fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(place.name, style = MaterialTheme.typography.titleSmall, color = colors.ink)
@@ -101,7 +99,7 @@ fun SavedPlacesScreen(
                             )
                         }
                         IconButton(onClick = { onDelete(place.id) }) {
-                            Icon(Icons.Outlined.Delete, contentDescription = "Remove ${place.name}", tint = colors.inkSecondary)
+                            Icon(PatulodIcons.Delete, contentDescription = "Remove ${place.name}", tint = colors.inkSecondary)
                         }
                     }
                 }

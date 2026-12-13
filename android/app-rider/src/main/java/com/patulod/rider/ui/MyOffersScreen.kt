@@ -2,6 +2,7 @@ package com.patulod.rider.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,8 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +27,7 @@ import com.patulod.core.designsystem.FrameTitle
 import com.patulod.core.designsystem.FrameTopBar
 import com.patulod.core.designsystem.IconDisc
 import com.patulod.core.designsystem.MistCard
+import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTextStyles
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PillButton
@@ -53,7 +53,7 @@ fun MyOffersScreen(
             .background(colors.frame),
     ) {
         FrameTopBar(
-            start = { CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+            start = { CircleIconButton(PatulodIcons.Back, "Back", onBack) },
         ) { FrameTitle("My offers") }
 
         LazyColumn(
@@ -74,7 +74,7 @@ fun MyOffersScreen(
                 }
             }
             items(offers, key = { it.errand.id }) { mine ->
-                OfferRow(mine, onWithdraw = { onWithdraw(mine.errand.id) })
+                Box(Modifier.animateItem()) { OfferRow(mine, onWithdraw = { onWithdraw(mine.errand.id) }) }
             }
         }
     }

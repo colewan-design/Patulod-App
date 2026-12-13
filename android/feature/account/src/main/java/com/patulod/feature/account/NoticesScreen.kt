@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +31,7 @@ import com.patulod.core.designsystem.CircleIconButton
 import com.patulod.core.designsystem.FrameTitle
 import com.patulod.core.designsystem.FrameTopBar
 import com.patulod.core.designsystem.MistCard
+import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.Radii
 import com.patulod.core.designsystem.errand.ageLabel
@@ -88,7 +87,8 @@ class NoticesViewModel(private val session: Session, private val app: String) : 
 fun NoticesScreen(
     session: Session,
     app: String,
-    onBack: () -> Unit,
+    /** Null where the list is a tab of its own, with nothing to go back to. */
+    onBack: (() -> Unit)?,
     onSeen: () -> Unit,
     onOpenErrand: ((errandId: String) -> Unit)?,
 ) {
@@ -107,7 +107,7 @@ fun NoticesScreen(
             .background(colors.frame),
     ) {
         FrameTopBar(
-            start = { CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+            start = { onBack?.let { CircleIconButton(PatulodIcons.Back, "Back", it) } },
         ) { FrameTitle("Notifications") }
 
         LazyColumn(
@@ -133,10 +133,10 @@ fun NoticesScreen(
             }
             items(state.notices, key = { it.id }) { notice ->
                 val open = notice.errandId?.let { id -> onOpenErrand?.let { { it(id) } } }
-                MistCard(Modifier.fillMaxWidth(), onClick = open) {
+                MistCard(Modifier.animateItem().fillMaxWidth(), onClick = open) {
                     Row(verticalAlignment = Alignment.Top) {
                         Box(Modifier.padding(top = 6.dp, end = 10.dp)) {
-                            if (!notice.read) BadgeDot()
+                            BadgeDot(visible = !notice.read)
                         }
                         Column(Modifier.weight(1f)) {
                             Text(notice.title, style = MaterialTheme.typography.titleSmall, color = colors.ink)

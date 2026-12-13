@@ -1,7 +1,11 @@
 package com.patulod.rider.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyRow
@@ -19,19 +23,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Forum
-import androidx.compose.material.icons.filled.LocalOffer
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.PersonPinCircle
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,14 +41,21 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.patulod.core.designsystem.ActionTile
-import androidx.compose.material.icons.outlined.Notifications
+import com.patulod.core.designsystem.Arrival
 import com.patulod.core.designsystem.ChipTone
 import com.patulod.core.designsystem.CircleIconButton
 import com.patulod.core.designsystem.FrameTopBar
+import com.patulod.core.designsystem.ArtImage
 import com.patulod.core.designsystem.IconDisc
-import com.patulod.core.designsystem.LimeCardScaffold
+import com.patulod.core.designsystem.OutlinedCard
+import com.patulod.core.designsystem.RouteStop
+import com.patulod.core.designsystem.RouteStops
+import com.patulod.core.designsystem.errand.art
+import com.patulod.core.designsystem.HomeCardScaffold
 import com.patulod.core.designsystem.LogoPill
 import com.patulod.core.designsystem.MistCard
+import com.patulod.core.designsystem.PatulodIcons
+import com.patulod.core.designsystem.PatulodMotion
 import com.patulod.core.designsystem.PatulodTextStyles
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PillButton
@@ -58,6 +65,8 @@ import com.patulod.core.designsystem.errand.CurrentErrandCardContent
 import com.patulod.core.designsystem.errand.ageLabel
 import com.patulod.core.designsystem.errand.icon
 import com.patulod.core.designsystem.errand.timeLabel
+import com.patulod.core.designsystem.pressScale
+import com.patulod.core.designsystem.rememberSettled
 import com.patulod.core.model.Errand
 import com.patulod.core.model.ErrandCategory
 import com.patulod.core.model.ErrandCopy
@@ -80,14 +89,16 @@ fun RiderHomeScreen(
     onOpenSettings: () -> Unit = {},
 ) {
     val colors = PatulodTheme.colors
+    // Errands that reach the feed after the screen opened lift in; those already there just show.
+    val settled = rememberSettled()
 
-    LimeCardScaffold(
+    HomeCardScaffold(
         topBar = {
             FrameTopBar(
-                start = { CircleIconButton(Icons.Filled.Menu, "Menu", onClick = onOpenMenu) },
+                start = { CircleIconButton(PatulodIcons.Menu, "Menu", onClick = onOpenMenu) },
                 end = {
                     CircleIconButton(
-                        icon = Icons.Outlined.Notifications,
+                        icon = PatulodIcons.Notifications,
                         description = if (state.unreadNotices > 0) "Notifications, ${state.unreadNotices} new" else "Notifications",
                         onClick = onOpenNotices,
                         badge = state.unreadNotices > 0,
@@ -96,25 +107,34 @@ fun RiderHomeScreen(
             ) { LogoPill(suffix = "Rider") }
         },
         card = {
-            val active = state.active
-            if (active != null && !active.status.isTerminal) {
-                CurrentErrandCardContent(
-                    errand = active,
-                    label = "Active errand · ${ErrandCopy.statusLabel(active.status, active.category)}",
-                    headline = ErrandCopy.riderHeadline(active),
-                    startMeta = active.agreedFee
-                        ?.let { "Your ${ErrandCopy.feeWord(active.category)} ${it.peso()} · yours in full" }
-                        .orEmpty(),
-                    endMeta = active.estimatedDoneAt?.let { "Est. ${it.timeLabel()}" },
-                    onOpen = onOpenActive,
-                )
-            } else {
-                Text("No active errand", style = MaterialTheme.typography.headlineSmall, color = colors.onLime)
-                Text(
-                    text = "Send offers on errands below. When a customer picks yours, it shows up here.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onLimeMuted,
-                )
+            // Being chosen for an errand, or finishing one, swaps the card's content.
+            AnimatedContent(
+                targetState = state.active?.takeIf { !it.status.isTerminal },
+                contentKey = { it?.id },
+                transitionSpec = { PatulodMotion.swap() },
+                label = "active errand",
+            ) { active ->
+                Column(Modifier.fillMaxWidth()) {
+                    if (active != null) {
+                        CurrentErrandCardContent(
+                            errand = active,
+                            label = "Active errand · ${ErrandCopy.statusLabel(active.status, active.category)}",
+                            headline = ErrandCopy.riderHeadline(active),
+                            startMeta = active.agreedFee
+                                ?.let { "Your ${ErrandCopy.feeWord(active.category)} ${it.peso()} · yours in full" }
+                                .orEmpty(),
+                            endMeta = active.estimatedDoneAt?.let { "Est. ${it.timeLabel()}" },
+                            onOpen = onOpenActive,
+                        )
+                    } else {
+                        Text("No active errand", style = MaterialTheme.typography.headlineSmall, color = colors.onAccent)
+                        Text(
+                            text = "Send offers on errands below. When a customer picks yours, it shows up here.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onAccentMuted,
+                        )
+                    }
+                }
             }
         },
         sheet = {
@@ -131,8 +151,8 @@ fun RiderHomeScreen(
                     .padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                ActionTile(Icons.Filled.LocalOffer, "My offers", onOpenOffers, Modifier.weight(1f))
-                ActionTile(Icons.Filled.Forum, "Messages", onOpenMessages, Modifier.weight(1f), badge = state.hasUnread)
+                ActionTile(PatulodIcons.Offers, "My offers", onOpenOffers, Modifier.weight(1f))
+                ActionTile(PatulodIcons.Messages, "Messages", onOpenMessages, Modifier.weight(1f), badge = state.hasUnread)
             }
 
             SectionHeader(
@@ -163,12 +183,16 @@ fun RiderHomeScreen(
                         )
                     }
                     state.feed.forEach { errand ->
-                        FeedCard(
-                            errand = errand,
-                            now = state.now,
-                            sent = state.offers[errand.id]?.takeIf { it.isPending },
-                            onMakeOffer = { onMakeOffer(errand) },
-                        )
+                        key(errand.id) {
+                            Arrival(animate = settled) {
+                                FeedCard(
+                                    errand = errand,
+                                    now = state.now,
+                                    sent = state.offers[errand.id]?.takeIf { it.isPending },
+                                    onMakeOffer = { onMakeOffer(errand) },
+                                )
+                            }
+                        }
                     }
                 }
             } else {
@@ -188,19 +212,29 @@ fun RiderHomeScreen(
 @Composable
 private fun AvailabilityCard(available: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val colors = PatulodTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val dot by animateColorAsState(if (available) colors.accent else colors.line, PatulodMotion.change(), label = "dot")
+    val ring by animateColorAsState(if (available) colors.ink else colors.inkTertiary, PatulodMotion.change(), label = "ring")
     MistCard(
         modifier = modifier
+            .pressScale(interaction, pressedScale = 0.98f)
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
-            .toggleable(value = available, role = Role.Switch, onValueChange = onChange),
+            .toggleable(
+                value = available,
+                interactionSource = interaction,
+                indication = LocalIndication.current,
+                role = Role.Switch,
+                onValueChange = onChange,
+            ),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
                     .size(12.dp)
                     .clip(CircleShape)
-                    .background(if (available) colors.lime else colors.line)
-                    .border(1.dp, if (available) colors.ink else colors.inkTertiary, CircleShape),
+                    .background(dot)
+                    .border(1.dp, ring, CircleShape),
             )
             Column(
                 Modifier
@@ -226,8 +260,8 @@ private fun AvailabilityCard(available: Boolean, onChange: (Boolean) -> Unit, mo
                 checked = available,
                 onCheckedChange = null,
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.Black,
-                    checkedTrackColor = colors.lime,
+                    checkedThumbColor = colors.onAccent,
+                    checkedTrackColor = colors.accent,
                     checkedBorderColor = Color.Transparent,
                 ),
             )
@@ -248,9 +282,18 @@ private fun FeedCard(
     onMakeOffer: () -> Unit,
 ) {
     val colors = PatulodTheme.colors
-    MistCard(Modifier.fillMaxWidth()) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconDisc(errand.category.icon, size = 40.dp)
+            Box(
+                Modifier
+                    .size(width = 56.dp, height = 44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.mist)
+                    .padding(5.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                ArtImage(errand.category.art)
+            }
             Column(
                 Modifier
                     .weight(1f)
@@ -281,11 +324,20 @@ private fun FeedCard(
 
         Spacer(Modifier.height(14.dp))
         // A withheld pickup (a ride from somebody's home) shows its area only, like the drop-off.
-        StopLine(
-            icon = if (errand.category.isRide) Icons.Filled.PersonPinCircle else Icons.Filled.Storefront,
-            text = errand.pickup.address?.let { "${errand.pickup.label} · $it" } ?: errand.pickup.area,
+        RouteStops(
+            listOf(
+                RouteStop(
+                    title = errand.pickup.address?.let { errand.pickup.label } ?: errand.pickup.area,
+                    detail = errand.pickup.address ?: if (errand.category.isRide) "Pickup area" else "Pickup",
+                    color = colors.pickup,
+                ),
+                RouteStop(
+                    title = errand.dropoff.area,
+                    detail = "${ErrandCopy.dropoffLabel(errand.category)} area · street shared once you're chosen",
+                    color = colors.dropoff,
+                ),
+            ),
         )
-        StopLine(Icons.Filled.Place, errand.dropoff.area)
 
         errand.purchaseBudget?.let {
             StatusChip(
@@ -369,14 +421,26 @@ private fun FeedFilter(selected: ErrandCategory?, ridesEnabled: Boolean, onSelec
     ) {
         items(options, key = { it?.wire ?: "all" }) { category ->
             val chosen = category == selected
+            val interaction = remember { MutableInteractionSource() }
+            val container by animateColorAsState(if (chosen) colors.accent else colors.surface, PatulodMotion.change(), label = "filter")
+            val content by animateColorAsState(if (chosen) colors.onAccent else colors.ink, PatulodMotion.change(), label = "filter text")
+            val outline by animateColorAsState(if (chosen) colors.accent else colors.line, PatulodMotion.change(), label = "filter outline")
             Text(
                 text = category?.label ?: "All",
                 style = MaterialTheme.typography.labelLarge,
-                color = if (chosen) colors.onLime else colors.inkSecondary,
+                color = content,
                 modifier = Modifier
+                    .pressScale(interaction)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (chosen) colors.lime else colors.mist)
-                    .selectable(selected = chosen, role = Role.RadioButton, onClick = { onSelect(category) })
+                    .background(container)
+                    .border(1.dp, outline, RoundedCornerShape(12.dp))
+                    .selectable(
+                        selected = chosen,
+                        interactionSource = interaction,
+                        indication = LocalIndication.current,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(category) },
+                    )
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             )
         }

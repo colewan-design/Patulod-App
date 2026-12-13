@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 160" width="260" height="160">
+<title>An automatic scooter, side view, facing right</title>
+<ellipse cx="132" cy="149" rx="112" ry="5" fill="#000" opacity=".10"/>
+<path d="M190 60 L202 124" stroke="#5E5E5E" stroke-width="7" stroke-linecap="round"/>
+<circle cx="64" cy="124" r="24" fill="#1B1B1B"/>
+<circle cx="64" cy="124" r="15.5" fill="#D4D4D4"/>
+<circle cx="64" cy="124" r="11.5" fill="#9C9C9C"/>
+<circle cx="64" cy="124" r="4.5" fill="#E8E8E8"/>
+<circle cx="202" cy="124" r="24" fill="#1B1B1B"/>
+<circle cx="202" cy="124" r="15.5" fill="#D4D4D4"/>
+<circle cx="202" cy="124" r="11.5" fill="#9C9C9C"/>
+<circle cx="202" cy="124" r="4.5" fill="#E8E8E8"/>
+<path d="M56 122 C56 115 62 111 70 111 L122 102 C128 101 131 106 128 110 L74 132 C64 135 56 130 56 122 Z" fill="#3A3A3A"/>
+<path d="M62 120 C62 117 65 115 69 115 L120 106 C122 106 123 108 121 109 L70 124 C65 125 62 123 62 120 Z" fill="#5C5C5C"/>
+<circle cx="64" cy="124" r="4.5" fill="#BDBDBD"/>
+<path d="M20 84 C20 77 26 73 34 72 L120 70 C127 70 131 75 131 82 L132 104 L85 104 A29 29 0 0 0 43 104 L30 100 C24 97 20 91 20 84 Z" fill="#F7F7F7"/>
+<path d="M22 93 C50 89 90 88 132 92 L132 104 L85 104 A29 29 0 0 0 43 104 L30 100 C26 98 23 96 22 93 Z" fill="#DADADA"/>
+<path d="M20 82 C20 77 23 74 28 73 L30 84 L21 86 Z" fill="#E5383B"/>
+<path d="M38 72 C42 63 54 60 70 60 L114 60 C121 60 125 64 125 71 Z" fill="#1B1B1B"/>
+<path d="M26 71 L40 64" stroke="#5E5E5E" stroke-width="4" stroke-linecap="round"/>
+<path d="M124 101 L160 101 L157 106 L124 106 Z" fill="#2A2A2A"/>
+<path d="M148 106 C150 92 156 70 164 50 C166 44 170 40 178 40 L186 40 C192 40 196 44 199 50 C206 64 212 80 216 96 C210 97 204 99 199 102 C192 94 178 94 171 102 L163 108 Z" fill="#F7F7F7"/>
+<path d="M148 106 C150 92 156 70 164 50 C163 66 162 86 166 104 L163 108 Z" fill="#DADADA"/>
+<path d="M174 108 C177 96 188 90 202 91 C213 92 221 100 223 110 L214 111 C211 103 205 99 199 99 C191 99 185 103 182 110 Z" fill="#E2E2E2"/>
+<path d="M197 50 C204 60 209 70 212 80 L206 82 C202 72 197 62 192 54 Z" fill="#CFE0F5"/>
+<path d="M150 33 L166 34" stroke="#1B1B1B" stroke-width="6" stroke-linecap="round"/>
+<path d="M172 29 L166 13" stroke="#2A2A2A" stroke-width="3" stroke-linecap="round"/>
+<ellipse cx="164" cy="11" rx="6.5" ry="4.2" fill="#1B1B1B"/>
+<path d="M162 38 C162 31 170 27 182 27 L194 28 C199 29 201 33 199 37 L196 41 L166 43 C163 42 162 40 162 38 Z" fill="#F7F7F7"/>
+<path d="M163 40 L197 39 L196 41 L166 43 Z" fill="#DADADA"/>
+</svg>

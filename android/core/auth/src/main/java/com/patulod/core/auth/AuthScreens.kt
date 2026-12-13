@@ -1,6 +1,7 @@
 package com.patulod.core.auth
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,8 +20,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,7 +44,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.patulod.core.designsystem.Avatar
 import com.patulod.core.designsystem.InfoRow
+import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodMark
+import com.patulod.core.designsystem.PatulodMotion
 import com.patulod.core.designsystem.PatulodTextField
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PrimaryButton
@@ -72,13 +73,29 @@ fun SessionGate(
         if (session.state.value !is SessionState.SignedOut) session.refresh()
     }
 
-    when (val current = state) {
-        SessionState.Checking -> LaunchScreen()
-        is SessionState.Unreachable -> UnreachableScreen(current.message, onRetry = { scope.launch { session.refresh() } })
-        SessionState.SignedOut -> signedOut()
-        is SessionState.SignedIn ->
-            if (current.user.profileComplete) content(current.user) else ProfileScreen(session, current.user, profileIntro)
+    // Signing in or out fades the next screen up over the last; a refreshed account keeps its screen.
+    AnimatedContent(
+        targetState = state,
+        contentKey = { it.screenKey() },
+        transitionSpec = { PatulodMotion.screenFade() },
+        label = "session",
+    ) { current ->
+        when (current) {
+            SessionState.Checking -> LaunchScreen()
+            is SessionState.Unreachable -> UnreachableScreen(current.message, onRetry = { scope.launch { session.refresh() } })
+            SessionState.SignedOut -> signedOut()
+            is SessionState.SignedIn ->
+                if (current.user.profileComplete) content(current.user) else ProfileScreen(session, current.user, profileIntro)
+        }
     }
+}
+
+/** Which screen a session state shows: states with the same key share one screen. */
+private fun SessionState.screenKey(): String = when (this) {
+    SessionState.Checking -> "checking"
+    is SessionState.Unreachable -> "unreachable"
+    SessionState.SignedOut -> "signed out"
+    is SessionState.SignedIn -> if (user.profileComplete) "app ${user.id}" else "profile ${user.id}"
 }
 
 /** Step one and two of every sign-in: email, then the code we email to it. */
@@ -92,60 +109,69 @@ fun SignInScreen(
 ) {
     val vm = viewModel { SignInViewModel(session) }
 
-    when (vm.step) {
-        SignInStep.Email -> AuthPage(
-            title = title,
-            intro = intro,
-            modifier = modifier,
-            onBack = onBack,
-            footer = {
-                PrimaryButton(if (vm.busy) "Sending…" else "Email me a code", vm::sendCode, enabled = !vm.busy && vm.email.isNotBlank())
-            },
-        ) {
-            FieldLabel("Email")
-            PatulodTextField(
-                value = vm.email,
-                onValueChange = vm::onEmail,
-                placeholder = "you@example.com",
-                keyboardType = KeyboardType.Email,
-                error = vm.emailError,
-                enabled = !vm.busy,
-            )
-            Messages(error = vm.message, notice = null)
-        }
+    // The code step slides in over the email step; "change email" slides it back off.
+    AnimatedContent(
+        targetState = vm.step,
+        transitionSpec = {
+            if (targetState.ordinal > initialState.ordinal) PatulodMotion.screenForward() else PatulodMotion.screenBack()
+        },
+        label = "sign-in step",
+    ) { step ->
+        when (step) {
+            SignInStep.Email -> AuthPage(
+                title = title,
+                intro = intro,
+                modifier = modifier,
+                onBack = onBack,
+                footer = {
+                    PrimaryButton(if (vm.busy) "Sending…" else "Email me a code", vm::sendCode, enabled = !vm.busy && vm.email.isNotBlank())
+                },
+            ) {
+                FieldLabel("Email")
+                PatulodTextField(
+                    value = vm.email,
+                    onValueChange = vm::onEmail,
+                    placeholder = "you@example.com",
+                    keyboardType = KeyboardType.Email,
+                    error = vm.emailError,
+                    enabled = !vm.busy,
+                )
+                Messages(error = vm.message, notice = null)
+            }
 
-        SignInStep.Code -> AuthPage(
-            title = "Check your email",
-            intro = "We sent a 6-digit code to ${vm.email}. It works once, for 10 minutes.",
-            modifier = modifier,
-            onBack = vm::changeEmail,
-            footer = {
-                PrimaryButton(if (vm.busy) "Checking…" else "Continue", vm::verify, enabled = !vm.busy && vm.code.length == 6)
-                TextButton(
-                    onClick = vm::resend,
-                    enabled = vm.resendIn == 0 && !vm.busy,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                ) {
-                    Text(if (vm.resendIn > 0) "Send a new code in ${vm.resendIn}s" else "Send a new code")
-                }
-            },
-        ) {
-            FieldLabel("Code")
-            PatulodTextField(
-                value = vm.code,
-                onValueChange = vm::onCode,
-                placeholder = "123456",
-                keyboardType = KeyboardType.NumberPassword,
-                error = vm.codeError,
-                textStyle = MaterialTheme.typography.headlineMedium,
-            )
-            Messages(error = vm.message, notice = vm.notice)
-            Text(
-                text = "Can't find it? Check spam, or go back to fix the address.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = PatulodTheme.colors.inkSecondary,
-                modifier = Modifier.padding(top = 12.dp),
-            )
+            SignInStep.Code -> AuthPage(
+                title = "Check your email",
+                intro = "We sent a 6-digit code to ${vm.email}. It works once, for 10 minutes.",
+                modifier = modifier,
+                onBack = vm::changeEmail,
+                footer = {
+                    PrimaryButton(if (vm.busy) "Checking…" else "Continue", vm::verify, enabled = !vm.busy && vm.code.length == 6)
+                    TextButton(
+                        onClick = vm::resend,
+                        enabled = vm.resendIn == 0 && !vm.busy,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    ) {
+                        Text(if (vm.resendIn > 0) "Send a new code in ${vm.resendIn}s" else "Send a new code")
+                    }
+                },
+            ) {
+                FieldLabel("Code")
+                PatulodTextField(
+                    value = vm.code,
+                    onValueChange = vm::onCode,
+                    placeholder = "123456",
+                    keyboardType = KeyboardType.NumberPassword,
+                    error = vm.codeError,
+                    textStyle = MaterialTheme.typography.headlineMedium,
+                )
+                Messages(error = vm.message, notice = vm.notice)
+                Text(
+                    text = "Can't find it? Check spam, or go back to fix the address.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PatulodTheme.colors.inkSecondary,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
         }
     }
 }
@@ -273,7 +299,7 @@ private fun AuthPage(
     ) {
         Box(Modifier.padding(top = 12.dp).size(48.dp), contentAlignment = Alignment.CenterStart) {
             if (onBack != null) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colors.ink) }
+                IconButton(onClick = onBack) { Icon(PatulodIcons.Back, "Back", tint = colors.ink) }
             } else {
                 PatulodMark(height = 40.dp, tint = colors.ink, contentDescription = "Komyuter")
             }

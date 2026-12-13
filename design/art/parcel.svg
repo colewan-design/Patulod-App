@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<title>Parcel: a taped cardboard box</title>
+<ellipse cx="60" cy="104" rx="42" ry="5" fill="#000" opacity=".10"/>
+<path d="M18 44 L60 27 L102 44 L60 61 Z" fill="#E7BC84"/>
+<path d="M18 44 L60 61 L60 102 L18 85 Z" fill="#CF9D60"/>
+<path d="M60 61 L102 44 L102 85 L60 102 Z" fill="#B9844A"/>
+<path d="M35 37.2 L43 34 L85 51 L77 54.2 Z" fill="#F3DDB6"/>
+<path d="M77 54.2 L85 51 L85 91 L77 94.2 Z" fill="#E6C893"/>
+<path d="M26 66 L46 74 L46 86 L26 78 Z" fill="#FFFFFF"/>
+<path d="M29 71 L42 76.2" stroke="#CFCFCF" stroke-width="2" stroke-linecap="round"/>
+<path d="M29 76 L38 79.6" stroke="#CFCFCF" stroke-width="2" stroke-linecap="round"/>
+</svg>

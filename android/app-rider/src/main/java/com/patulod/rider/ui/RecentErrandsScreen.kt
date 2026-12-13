@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +28,7 @@ import com.patulod.core.designsystem.FrameTitle
 import com.patulod.core.designsystem.FrameTopBar
 import com.patulod.core.designsystem.IconDisc
 import com.patulod.core.designsystem.MistCard
+import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTextStyles
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.Radii
@@ -60,7 +59,7 @@ fun RecentErrandsScreen(
             .background(colors.frame),
     ) {
         FrameTopBar(
-            start = { CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+            start = { CircleIconButton(PatulodIcons.Back, "Back", onBack) },
         ) { FrameTitle("Messages") }
 
         LazyColumn(
@@ -87,7 +86,7 @@ fun RecentErrandsScreen(
                 item { Text("Loading…", style = MaterialTheme.typography.bodyMedium, color = colors.inkSecondary) }
             }
             items(errands, key = { it.id }) { errand ->
-                ErrandRow(errand, onOpen = { onOpenChat(errand.id) })
+                Box(Modifier.animateItem()) { ErrandRow(errand, onOpen = { onOpenChat(errand.id) }) }
             }
         }
     }
@@ -102,7 +101,7 @@ private fun ErrandRow(errand: Errand, onOpen: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box {
                 IconDisc(errand.category.icon, size = 40.dp)
-                if (unread > 0) BadgeDot(Modifier.align(Alignment.TopEnd))
+                BadgeDot(visible = unread > 0, modifier = Modifier.align(Alignment.TopEnd))
             }
             Column(
                 Modifier

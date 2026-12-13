@@ -5,44 +5,47 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /*
- * The palette from the reference board (design/reference): lime #D5E970,
- * black #000000, mist #F3F3F3 and white #FFFFFF.
+ * The palette of the ride reference (design/reference/ride): white pages,
+ * near-black type and buttons, a light grey for anything tappable, and two
+ * route colours. Colour is rare on purpose, so the little there is means
+ * something.
  *
- * Each colour has one job:
- *
- * - **Black is the frame and the action.** The top bar, the status bar behind
- *   it, the primary button and the slider thumb. In dark theme the action turns
- *   lime, because a black button vanishes on a black page.
- * - **Lime is the errand in progress.** The current-errand card, an
- *   in-progress status chip, the highlight block on the tracking sheet. It is
- *   never a warning and never decoration around a price.
- * - **Mist is the ground for things you can tap.** Tiles, list cards and the
- *   slider track sit on mist against a white page.
+ * - **Black is the action and the highlight.** The primary button, the chosen
+ *   chip or offer, the arrival badge, the card of the errand in progress. In
+ *   dark theme the same jobs go to near-white.
+ * - **Grey (mist) is the ground for things you can tap.** Tiles, the search
+ *   bar, secondary buttons and round icon buttons sit on mist against white.
+ * - **Red and blue are the two ends of a route.** Red is the pickup, blue the
+ *   drop-off or destination, on maps and in every list of stops.
+ * - **Lime is the brand's mark only**: the Komyuter lockup and launcher icon.
  */
 
 internal val Lime = Color(0xFFD5E970)
 internal val Black = Color(0xFF000000)
-internal val Mist = Color(0xFFF3F3F3)
+internal val Ink = Color(0xFF111111)
+internal val Mist = Color(0xFFF2F2F2)
 internal val White = Color(0xFFFFFFFF)
 
 @Immutable
 data class PatulodColors(
-    /** The errand in progress: the current-errand card, active chips, highlight blocks. */
-    val lime: Color,
-    val onLime: Color,
-    /** Labels on lime, such as "Current errand · On the way". */
-    val onLimeMuted: Color,
-    /** The black frame: top bars and the area behind them. */
+    /** The highlighted thing: the chosen chip, the errand in progress, the arrival badge. */
+    val accent: Color,
+    val onAccent: Color,
+    /** Secondary words on the accent, such as "Ride PT-1060" under a headline. */
+    val onAccentMuted: Color,
+    /** The brand's lime. The Komyuter mark and lockup, nothing else. */
+    val brand: Color,
+    /** Top bars and the area behind them: the page itself in this design. */
     val frame: Color,
     val onFrame: Color,
     val onFrameMuted: Color,
-    /** The thin ring around an icon button on the frame. */
+    /** A hairline on the frame. */
     val frameOutline: Color,
-    /** The page behind the content sheet. */
+    /** The page behind everything. */
     val page: Color,
-    /** Sheets and cards that sit on the page. */
+    /** Sheets and cards that sit on the page or over the map. */
     val surface: Color,
-    /** The ground of tiles, list cards and the slider track. */
+    /** The ground of tiles, search bars, secondary buttons and round icon buttons. */
     val mist: Color,
     /** Hairline borders and dividers. */
     val line: Color,
@@ -52,50 +55,60 @@ data class PatulodColors(
     /** The one thing to press: the primary button and the slider thumb. */
     val action: Color,
     val onAction: Color,
+    /** Where a route starts: the pickup pin and dot. */
+    val pickup: Color,
+    /** Where a route ends: the drop-off or destination pin and dot. Also the verified tick. */
+    val dropoff: Color,
     val danger: Color,
     val dangerSoft: Color,
     val isDark: Boolean,
 )
 
 internal val LightPatulodColors = PatulodColors(
-    lime = Lime,
-    onLime = Black,
-    onLimeMuted = Color(0x99000000),
-    frame = Black,
-    onFrame = White,
-    onFrameMuted = Color(0x99FFFFFF),
-    frameOutline = Color(0x4DFFFFFF),
+    accent = Ink,
+    onAccent = White,
+    onAccentMuted = Color(0xB3FFFFFF),
+    brand = Lime,
+    frame = White,
+    onFrame = Ink,
+    onFrameMuted = Color(0xFF6F6F6F),
+    frameOutline = Color(0xFFEAEAEA),
     page = White,
     surface = White,
     mist = Mist,
-    line = Color(0xFFE6E6E6),
-    ink = Color(0xFF0B0B0B),
-    inkSecondary = Color(0xFF6B6B6B),
-    inkTertiary = Color(0xFF9E9E9E),
-    action = Black,
+    line = Color(0xFFEAEAEA),
+    ink = Ink,
+    inkSecondary = Color(0xFF6F6F6F),
+    inkTertiary = Color(0xFFA3A3A3),
+    action = Ink,
     onAction = White,
+    pickup = Color(0xFFE5383B),
+    dropoff = Color(0xFF2F6BFF),
     danger = Color(0xFFD13F3A),
     dangerSoft = Color(0xFFFBE4E3),
     isDark = false,
 )
 
 internal val DarkPatulodColors = PatulodColors(
-    lime = Lime,
-    onLime = Black,
-    onLimeMuted = Color(0x99000000),
-    frame = Black,
-    onFrame = White,
-    onFrameMuted = Color(0x99FFFFFF),
-    frameOutline = Color(0x4DFFFFFF),
-    page = Color(0xFF0B0B0B),
-    surface = Color(0xFF141414),
-    mist = Color(0xFF202020),
-    line = Color(0xFF2C2C2C),
-    ink = Color(0xFFF5F5F5),
-    inkSecondary = Color(0xFFA6A6A6),
+    accent = Color(0xFFF4F4F4),
+    onAccent = Ink,
+    onAccentMuted = Color(0xB3111111),
+    brand = Lime,
+    frame = Color(0xFF0E0E0E),
+    onFrame = Color(0xFFF4F4F4),
+    onFrameMuted = Color(0xFFA8A8A8),
+    frameOutline = Color(0xFF2E2E2E),
+    page = Color(0xFF0E0E0E),
+    surface = Color(0xFF161616),
+    mist = Color(0xFF242424),
+    line = Color(0xFF2E2E2E),
+    ink = Color(0xFFF4F4F4),
+    inkSecondary = Color(0xFFA8A8A8),
     inkTertiary = Color(0xFF767676),
-    action = Lime,
-    onAction = Black,
+    action = Color(0xFFF4F4F4),
+    onAction = Ink,
+    pickup = Color(0xFFFF5A5F),
+    dropoff = Color(0xFF5B8CFF),
     danger = Color(0xFFFF6B63),
     dangerSoft = Color(0xFF3A1B19),
     isDark = true,

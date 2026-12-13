@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<title>Pabili: a grocery bag with bread, greens and a bottle</title>
+<ellipse cx="60" cy="104" rx="38" ry="5" fill="#000" opacity=".10"/>
+<path d="M64 52 L84 16 C86 13 90 14 89 18 L74 54 Z" fill="#E2B06C"/>
+<path d="M70 30 L80 34 M67 38 L77 42" stroke="#C78E48" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M36 50 C34 38 40 28 48 26 C52 34 50 44 46 52 Z" fill="#5DBB6A"/>
+<path d="M42 52 C44 40 52 32 60 32 C60 42 56 50 50 54 Z" fill="#79CF7E"/>
+<rect x="52" y="22" width="11" height="32" rx="4" fill="#E5383B"/>
+<rect x="54" y="16" width="7" height="8" rx="2" fill="#1B1B1B"/>
+<path d="M26 50 L94 50 L88 102 L32 102 Z" fill="#3F8F65"/>
+<path d="M26 50 L94 50 L93 58 L27 58 Z" fill="#2F7552"/>
+<path d="M44 58 C44 48 50 44 52 44" stroke="#2F7552" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path d="M76 58 C76 48 70 44 68 44" stroke="#2F7552" stroke-width="3" fill="none" stroke-linecap="round"/>
+<circle cx="60" cy="80" r="9" fill="#FFFFFF" opacity=".9"/>
+<path d="M55.5 80 L59 83.5 L65 76.5" stroke="#3F8F65" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

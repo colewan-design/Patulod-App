@@ -27,10 +27,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.AddAPhoto
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -63,6 +59,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.patulod.core.auth.Session
 import com.patulod.core.designsystem.CircleIconButton
+import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.Radii
 import com.patulod.core.model.ErrandPhoto
@@ -267,7 +264,7 @@ fun ErrandPhotoImage(
         if (shown != null) {
             Image(shown, contentDescription = contentDescription, contentScale = contentScale, modifier = Modifier.fillMaxSize())
         } else {
-            Icon(Icons.Outlined.Image, contentDescription = null, tint = colors.inkTertiary, modifier = Modifier.size(24.dp))
+            Icon(PatulodIcons.Image, contentDescription = null, tint = colors.inkTertiary, modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -296,6 +293,7 @@ fun PhotoStrip(
                 photo = photo,
                 contentDescription = "${photo.kind.label} ${index + 1}",
                 modifier = Modifier
+                    .animateItem()
                     .size(size)
                     .clip(RoundedCornerShape(Radii.tile))
                     .background(colors.mist)
@@ -338,7 +336,7 @@ fun DraftPhotoStrip(
                         .clickable(role = Role.Button, onClickLabel = "Remove photo ${index + 1}") { onRemove(index) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Filled.Close, contentDescription = "Remove photo ${index + 1}", tint = Color.White, modifier = Modifier.size(16.dp))
+                    Icon(PatulodIcons.Close, contentDescription = "Remove photo ${index + 1}", tint = Color.White, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -364,7 +362,7 @@ private fun AddPhotoTile(add: PhotoAdd, size: Dp) {
         if (add.busy) {
             CircularProgressIndicator(Modifier.size(24.dp), color = colors.ink, strokeWidth = 2.dp)
         } else {
-            Icon(Icons.Outlined.AddAPhoto, contentDescription = null, tint = colors.ink, modifier = Modifier.size(26.dp))
+            Icon(PatulodIcons.AddPhoto, contentDescription = null, tint = colors.ink, modifier = Modifier.size(26.dp))
         }
         Spacer(Modifier.height(6.dp))
         Text(
@@ -404,7 +402,7 @@ fun PhotoViewer(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CircleIconButton(Icons.Filled.Close, "Close", onDismiss)
+                CircleIconButton(PatulodIcons.Close, "Close", onDismiss)
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,

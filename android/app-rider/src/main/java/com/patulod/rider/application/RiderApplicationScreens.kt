@@ -25,13 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.outlined.Badge
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -68,6 +61,7 @@ import com.patulod.core.designsystem.FrameTopBar
 import com.patulod.core.designsystem.InfoRow
 import com.patulod.core.designsystem.LogoPill
 import com.patulod.core.designsystem.OutlinedCard
+import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTextField
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PillButton
@@ -166,7 +160,7 @@ private fun StatusScreen(
     }
 
     Column(Modifier.fillMaxSize().background(colors.frame)) {
-        FrameTopBar(start = { CircleIconButton(Icons.Filled.Menu, "Account", onOpenAccount) }) { LogoPill(suffix = "Rider") }
+        FrameTopBar(start = { CircleIconButton(PatulodIcons.Menu, "Account", onOpenAccount) }) { LogoPill(suffix = "Rider") }
         Column(
             Modifier
                 .weight(1f)
@@ -275,9 +269,9 @@ private fun ApplicationForm(vm: RiderApplicationViewModel, onBack: (() -> Unit)?
         FrameTopBar(
             start = {
                 if (onBack != null) {
-                    CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack)
+                    CircleIconButton(PatulodIcons.Back, "Back", onBack)
                 } else {
-                    CircleIconButton(Icons.Filled.Menu, "Account", onOpenAccount)
+                    CircleIconButton(PatulodIcons.Menu, "Account", onOpenAccount)
                 }
             },
         ) { FrameTitle("Apply to ride") }
@@ -380,9 +374,9 @@ private fun PhotoCard(
                     photo != null -> Image(photo.thumbnail, contentDescription = "${slot.label} photo", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     else -> Icon(
                         when (slot) {
-                            PhotoSlot.License -> Icons.Outlined.Badge
-                            PhotoSlot.Orcr -> Icons.Outlined.Description
-                            PhotoSlot.Selfie -> Icons.Outlined.Face
+                            PhotoSlot.License -> PatulodIcons.License
+                            PhotoSlot.Orcr -> PatulodIcons.OrCr
+                            PhotoSlot.Selfie -> PatulodIcons.Selfie
                         },
                         contentDescription = null,
                         tint = colors.inkTertiary,
@@ -432,7 +426,7 @@ private fun DateField(value: LocalDate?, error: String?, onClick: () -> Unit) {
                 color = if (value != null) colors.ink else colors.inkTertiary,
                 modifier = Modifier.weight(1f),
             )
-            Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = colors.ink)
+            Icon(PatulodIcons.Calendar, contentDescription = null, tint = colors.ink)
         }
     }
     error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.danger, modifier = Modifier.padding(start = 16.dp, top = 4.dp)) }

@@ -8,9 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +27,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTextField
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.maps.FoundPlace
@@ -151,7 +149,7 @@ private fun SuggestionRow(suggestion: PlaceSuggestion, enabled: Boolean, onClick
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Icon(
-            imageVector = if (suggestion.isPlace) Icons.Filled.Storefront else Icons.Filled.Place,
+            imageVector = if (suggestion.isPlace) PatulodIcons.Store else PatulodIcons.Pin,
             contentDescription = null,
             tint = colors.inkSecondary,
             modifier = Modifier.size(20.dp),

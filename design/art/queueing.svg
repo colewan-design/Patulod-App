@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+<title>Queueing: a queue ticket and a clock</title>
+<ellipse cx="60" cy="104" rx="40" ry="5" fill="#000" opacity=".10"/>
+<g transform="rotate(-8 50 60)">
+<path d="M16 26 h60 a4 4 0 0 1 4 4 v14 a6 6 0 0 0 0 12 v38 a4 4 0 0 1 -4 4 h-60 a4 4 0 0 1 -4 -4 v-38 a6 6 0 0 0 0 -12 v-14 a4 4 0 0 1 4 -4 z" fill="#FFFFFF" stroke="#E2E2E2" stroke-width="1.5"/>
+<path d="M16 26 h60 a4 4 0 0 1 4 4 v14 h-68 v-14 a4 4 0 0 1 4 -4 z" fill="#E5383B"/>
+<path d="M24 49h3v2h-3z M31 49h3v2h-3z M38 49h3v2h-3z M45 49h3v2h-3z M52 49h3v2h-3z M59 49h3v2h-3z M66 49h3v2h-3z" fill="#D0D0D0"/>
+<rect x="24" y="62" width="30" height="6" rx="3" fill="#1B1B1B"/>
+<rect x="24" y="74" width="44" height="4" rx="2" fill="#D6D6D6"/>
+<rect x="24" y="83" width="34" height="4" rx="2" fill="#D6D6D6"/>
+</g>
+<circle cx="84" cy="80" r="22" fill="#1B1B1B"/>
+<circle cx="84" cy="80" r="17" fill="#FFFFFF"/>
+<path d="M84 69 L84 80 L92 85" stroke="#1B1B1B" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="84" cy="80" r="2.4" fill="#E5383B"/>
+</svg>

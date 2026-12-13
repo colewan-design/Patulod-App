@@ -1,9 +1,15 @@
 package com.patulod.core.designsystem
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.TwoWheeler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -17,25 +23,36 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+/** How far the drawn street grid is turned, so it reads as a town rather than a chart. */
+private const val GRID_ANGLE = -14f
 
 /**
- * A drawn route between the pickup and the drop-off, standing in for a map.
+ * A drawn street map between the pickup and the drop-off, standing in for a
+ * real map: light blocks and buildings, white streets, a park and a creek, the
+ * route in black from the red pickup pin to the blue drop-off pin.
  *
- * This is a diagram, not geography: the streets are illustrative and so is the
- * rider's dot, which is placed by errand stage, not by GPS. The live map is
+ * This is a picture, not geography: the streets are illustrative and so is the
+ * rider's marker, which is placed by errand stage, not by GPS. The live map is
  * `RouteMap` in `:core:maps`, which takes the same slots and falls back to this
  * when it has no Mapbox token, a stop without a point, or a preview to draw.
  *
  * [riderAt] is how far along the route to draw the rider, from 0 to 1, or null
  * to leave the rider off. [obscuredTop] and [obscuredBottom] are the parts of
- * the canvas covered by floating cards, so the route is drawn where it can be
- * seen.
+ * the canvas covered by floating controls and the sheet, so the route is drawn
+ * where it can be seen.
  */
 @Composable
 fun RoutePreview(
@@ -46,166 +63,292 @@ fun RoutePreview(
     description: String = "Route from pickup to drop-off",
 ) {
     val colors = PatulodTheme.colors
-    val dark = colors.isDark
-    val ground = if (dark) Color(0xFF1A1D16) else Color(0xFFE6EBD8)
-    val block = if (dark) Color(0xFF22261D) else Color(0xFFF1F4E8)
-    val road = if (dark) Color(0xFF34392E) else White
-    val tree = if (dark) Color(0xFF3E5A25) else Color(0xFFB4CC86)
-    val water = if (dark) Color(0xFF1D3443) else Color(0xFFB9D7E8)
-    val riderIcon = rememberVectorPainter(Icons.Filled.TwoWheeler)
+    val palette = if (colors.isDark) DarkMap else LightMap
+    val riderIcon = rememberVectorPainter(PatulodIcons.Ride)
+    // A new stage moves the rider along the road rather than teleporting it.
+    val riderProgress by animateFloatAsState(
+        targetValue = riderAt ?: 0f,
+        animationSpec = tween(900, easing = PatulodMotion.Standard),
+        label = "rider",
+    )
 
     Canvas(modifier.semantics { contentDescription = description }) {
-        drawRect(ground)
+        drawRect(palette.ground)
 
+        val margin = 44.dp.toPx()
         val top = obscuredTop.toPx()
         val bottom = size.height - obscuredBottom.toPx()
-        // Fit the whole route into what is visible, however small, with a margin.
-        val margin = 28.dp.toPx()
-        val band = (bottom - top - margin * 2).coerceAtLeast(96.dp.toPx())
-        fun y(fraction: Float) = top + margin + band * fraction
-        fun x(fraction: Float) = size.width * fraction
+        val band = (bottom - top).coerceAtLeast(160.dp.toPx())
+        val center = Offset(size.width / 2, top + band / 2)
+        // The grid spacing that fits a route four blocks across and two down into what is visible.
+        val spacing = min((band - margin * 2) / 2.8f, (size.width - margin * 2) / 4.4f)
+            .coerceIn(46.dp.toPx(), 96.dp.toPx())
 
-        // City blocks, then a creek, then roads over both.
-        val cols = listOf(0f, 0.2f, 0.5f, 0.8f, 1f)
-        val rows = listOf(-0.6f, 0.15f, 0.5f, 0.85f, 1.6f)
-        for (c in 0 until cols.size - 1) {
-            for (r in 0 until rows.size - 1) {
-                drawRoundRect(
-                    color = block,
-                    topLeft = Offset(x(cols[c]) + 10.dp.toPx(), y(rows[r]) + 10.dp.toPx()),
-                    size = Size(
-                        x(cols[c + 1]) - x(cols[c]) - 20.dp.toPx(),
-                        y(rows[r + 1]) - y(rows[r]) - 20.dp.toPx(),
-                    ),
-                    cornerRadius = CornerRadius(10.dp.toPx()),
-                )
-            }
+        // Everything in grid space is drawn turned about the centre; markers are placed upright.
+        val reach = max(size.width, size.height) * 1.5f
+        val cells = (reach / spacing).toInt() + 2
+        rotate(GRID_ANGLE, pivot = center) {
+            drawTown(palette, center, spacing, cells)
         }
 
-        val creek = Path().apply {
-            moveTo(x(-0.05f), y(0.98f))
-            cubicTo(x(0.25f), y(0.7f), x(0.35f), y(1.05f), x(0.62f), y(0.72f))
-            cubicTo(x(0.8f), y(0.5f), x(0.9f), y(0.62f), x(1.05f), y(0.4f))
-        }
-        drawPath(creek, water, style = Stroke(14.dp.toPx(), cap = StrokeCap.Round))
-
-        val roadWidth = 14.dp.toPx()
-        listOf(0.15f, 0.5f, 0.85f).forEach { r ->
-            drawLine(road, Offset(0f, y(r)), Offset(size.width, y(r)), roadWidth)
-        }
-        listOf(0.2f, 0.5f, 0.8f).forEach { c ->
-            drawLine(road, Offset(x(c), -size.height), Offset(x(c), size.height * 2), roadWidth)
-        }
-
-        // Trees in the blocks, at fixed places so the picture does not shift on recomposition.
-        listOf(
-            0.08f to 0.32f, 0.12f to 0.36f, 0.33f to 0.68f, 0.38f to 0.7f, 0.64f to 0.3f,
-            0.68f to 0.34f, 0.92f to 0.7f, 0.9f to 0.95f, 0.35f to 0.95f, 0.1f to 0.68f,
-        ).forEach { (tx, ty) -> drawCircle(tree, radius = 7.dp.toPx(), center = Offset(x(tx), y(ty))) }
-
-        // The route: pickup at top left, drop-off at bottom right, along the roads.
         val route = Path().apply {
-            moveTo(x(0.2f), y(0.15f))
-            lineTo(x(0.5f), y(0.15f))
-            lineTo(x(0.5f), y(0.5f))
-            lineTo(x(0.8f), y(0.5f))
-            lineTo(x(0.8f), y(0.85f))
+            moveTo(center.x - spacing * 2, center.y - spacing)
+            lineTo(center.x, center.y - spacing)
+            lineTo(center.x, center.y + spacing)
+            lineTo(center.x + spacing * 2, center.y + spacing)
         }
-        drawPath(route, Black, style = Stroke(9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawPath(route, colors.lime, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        rotate(GRID_ANGLE, pivot = center) {
+            drawPath(route, palette.route, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
 
-        drawStop(Offset(x(0.2f), y(0.15f)), fill = Black, ring = White)
-        drawStop(Offset(x(0.8f), y(0.85f)), fill = colors.lime, ring = Black)
+        val pickup = turned(Offset(center.x - spacing * 2, center.y - spacing), center)
+        val dropoff = turned(Offset(center.x + spacing * 2, center.y + spacing), center)
 
+        // The rider sits under the pins, as the reference's car sits under its pin.
         if (riderAt != null) {
             val measure = PathMeasure().apply { setPath(route, false) }
-            val at = measure.getPosition(measure.length * riderAt.coerceIn(0f, 1f))
+            val along = measure.getPosition(measure.length * riderProgress.coerceIn(0f, 1f))
+            val at = turned(along, center)
             val radius = 17.dp.toPx()
-            drawCircle(Black, radius = radius + 3.dp.toPx(), center = at)
-            drawCircle(colors.lime, radius = radius, center = at)
-            val iconSize = radius * 1.2f
+            drawCircle(Color(0x33000000), radius = radius + 4.dp.toPx(), center = at + Offset(0f, 2.dp.toPx()))
+            drawCircle(palette.route, radius = radius + 2.dp.toPx(), center = at)
+            drawCircle(White, radius = radius, center = at)
+            val iconSize = radius * 1.25f
             translate(at.x - iconSize / 2, at.y - iconSize / 2) {
                 with(riderIcon) { draw(Size(iconSize, iconSize), colorFilter = ColorFilter.tint(Black)) }
             }
         }
+        drawPin(pickup, colors.pickup)
+        drawPin(dropoff, colors.dropoff)
     }
 }
 
-private fun DrawScope.drawStop(center: Offset, fill: Color, ring: Color) {
-    drawCircle(ring, radius = 11.dp.toPx(), center = center)
-    drawCircle(fill, radius = 8.dp.toPx(), center = center)
+private data class MapPalette(
+    val ground: Color,
+    val building: Color,
+    val street: Color,
+    val casing: Color,
+    val park: Color,
+    val tree: Color,
+    val water: Color,
+    val route: Color,
+)
+
+private val LightMap = MapPalette(
+    ground = Color(0xFFF1F1EF),
+    building = Color(0xFFE3E2DF),
+    street = Color(0xFFFFFFFF),
+    casing = Color(0xFFDCDCDA),
+    park = Color(0xFFDDEDD3),
+    tree = Color(0xFFC6E0B8),
+    water = Color(0xFFCFE3F1),
+    route = Color(0xFF111111),
+)
+
+private val DarkMap = MapPalette(
+    ground = Color(0xFF1C1E21),
+    building = Color(0xFF26292D),
+    street = Color(0xFF34383D),
+    casing = Color(0xFF2A2D31),
+    park = Color(0xFF1F3225),
+    tree = Color(0xFF29432F),
+    water = Color(0xFF1B2D3A),
+    route = Color(0xFFF4F4F4),
+)
+
+/** [point], a grid-space position, turned the way the grid is drawn about [center]. */
+private fun turned(point: Offset, center: Offset): Offset {
+    val angle = Math.toRadians(GRID_ANGLE.toDouble())
+    val dx = point.x - center.x
+    val dy = point.y - center.y
+    return Offset(
+        center.x + (dx * cos(angle) - dy * sin(angle)).toFloat(),
+        center.y + (dx * sin(angle) + dy * cos(angle)).toFloat(),
+    )
+}
+
+/** A small, fixed hash, so the buildings stay put from one frame to the next. */
+private fun hash(a: Int, b: Int, salt: Int = 0): Int {
+    var h = a * 73_856_093 xor b * 19_349_663 xor salt * 83_492_791
+    h = h xor (h ushr 13)
+    h *= 0x5bd1e995
+    return (h xor (h ushr 15)) and 0x7fffffff
+}
+
+private fun DrawScope.drawTown(palette: MapPalette, center: Offset, spacing: Float, cells: Int) {
+    val street = 7.dp.toPx()
+    val avenue = 13.dp.toPx()
+    fun lineX(i: Int) = center.x + i * spacing
+    fun lineY(j: Int) = center.y + j * spacing
+
+    // Blocks: a park in one, buildings in the rest.
+    for (i in -cells until cells) {
+        for (j in -cells until cells) {
+            val left = lineX(i) + avenue / 2
+            val topY = lineY(j) + avenue / 2
+            val inner = spacing - avenue
+            if ((i == 1 && j == -2) || (i == -3 && j == 1) || (i == 2 && j == 2)) {
+                drawRoundRect(palette.park, Offset(left, topY), Size(inner, inner), CornerRadius(6.dp.toPx()))
+                for (t in 0 until 5) {
+                    val h = hash(i, j, t)
+                    drawCircle(
+                        palette.tree,
+                        radius = inner * 0.09f,
+                        center = Offset(left + inner * (0.2f + (h % 60) / 100f), topY + inner * (0.2f + (h / 60 % 60) / 100f)),
+                    )
+                }
+                continue
+            }
+            val pieces = 2 + hash(i, j) % 3
+            val gap = 3.dp.toPx()
+            val pieceWidth = (inner - gap * (pieces - 1)) / pieces
+            for (k in 0 until pieces) {
+                val h = hash(i, j, k + 1)
+                val depth = inner * (0.38f + (h % 40) / 100f)
+                val fromTop = h % 2 == 0
+                drawRoundRect(
+                    palette.building,
+                    Offset(left + k * (pieceWidth + gap), if (fromTop) topY else topY + inner - depth),
+                    Size(pieceWidth, depth),
+                    CornerRadius(2.dp.toPx()),
+                )
+            }
+        }
+    }
+
+    // A creek winding across the town.
+    val creek = Path().apply {
+        moveTo(lineX(-cells), lineY(3) + spacing * 0.5f)
+        cubicTo(lineX(-2), lineY(2), lineX(0), lineY(4), lineX(3), lineY(3) - spacing * 0.2f)
+        cubicTo(lineX(5), lineY(2), lineX(7), lineY(3), lineX(cells), lineY(2))
+    }
+    drawPath(creek, palette.water, style = Stroke(16.dp.toPx(), cap = StrokeCap.Round))
+
+    // Streets over the blocks: cased, then filled. Every third is an avenue.
+    val far = cells * spacing
+    for (pass in 0..1) {
+        for (n in -cells..cells) {
+            val wide = n % 3 == 0
+            val width = if (wide) avenue else street
+            val color = if (pass == 0) palette.casing else palette.street
+            val stroke = if (pass == 0) width + 2.dp.toPx() else width
+            drawLine(color, Offset(lineX(n), center.y - far), Offset(lineX(n), center.y + far), stroke)
+            drawLine(color, Offset(center.x - far, lineY(n)), Offset(center.x + far, lineY(n)), stroke)
+        }
+        // One road that ignores the grid, as every town has.
+        val color = if (pass == 0) palette.casing else palette.street
+        drawLine(
+            color,
+            Offset(lineX(-cells), lineY(-cells / 2)),
+            Offset(lineX(cells), lineY(cells / 2 + 2)),
+            if (pass == 0) avenue + 2.dp.toPx() else avenue,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/** A map pin whose point is at [tip]: a coloured head with a white dot, and a soft shadow. */
+private fun DrawScope.drawPin(tip: Offset, color: Color) {
+    val radius = 12.dp.toPx()
+    val head = Offset(tip.x, tip.y - radius * 2.1f)
+    drawOval(Color(0x33000000), Offset(tip.x - radius * 0.55f, tip.y - radius * 0.18f), Size(radius * 1.1f, radius * 0.36f))
+    val body = Path().apply {
+        moveTo(head.x - radius * 0.86f, head.y + radius * 0.5f)
+        quadraticBezierTo(tip.x - radius * 0.2f, tip.y - radius * 0.5f, tip.x, tip.y)
+        quadraticBezierTo(tip.x + radius * 0.2f, tip.y - radius * 0.5f, head.x + radius * 0.86f, head.y + radius * 0.5f)
+        close()
+    }
+    drawPath(body, color)
+    drawCircle(color, radius = radius, center = head)
+    drawCircle(White, radius = radius * 0.4f, center = head)
 }
 
 /**
- * The onboarding picture: a white road winding up a lime hill to a pin, with
- * houses and trees beside it. Drawn rather than bundled, so it scales to any
- * screen and costs nothing in the APK.
+ * The onboarding picture: the scooter on a quiet street between the two route
+ * pins, joined by a dotted line. Drawn and composed, so it scales to any
+ * screen and costs little in the APK.
  */
 @Composable
 fun OnboardingArt(modifier: Modifier = Modifier) {
-    val shade = Color(0xFFC2D65A)
-    val tree = Color(0xFF7E9A2C)
-    val trunk = Color(0xFF4F5F1C)
-    val window = Color(0xFF9DB33F)
-
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-
-        val road = Path().apply {
-            moveTo(w * 0.08f, h * 1.02f)
-            cubicTo(w * 0.35f, h * 0.82f, w * 0.95f, h * 0.78f, w * 0.72f, h * 0.55f)
-            cubicTo(w * 0.52f, h * 0.36f, w * 0.48f, h * 0.3f, w * 0.7f, h * 0.18f)
+    val colors = PatulodTheme.colors
+    Box(modifier) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            // A soft disc of the hills around Baguio behind the scooter: two ranges and their pines.
+            val radius = min(w, h) * 0.46f
+            val disc = Offset(w / 2, h * 0.5f)
+            drawCircle(colors.mist, radius = radius, center = disc)
+            val far = if (colors.isDark) Color(0xFF2A2A2A) else Color(0xFFE4E6E3)
+            val near = if (colors.isDark) Color(0xFF333333) else Color(0xFFD5DBD2)
+            val pine = if (colors.isDark) Color(0xFF2F4A35) else Color(0xFFB9CFB2)
+            clipPath(Path().apply { addOval(androidx.compose.ui.geometry.Rect(disc, radius)) }) {
+                val farRange = Path().apply {
+                    moveTo(disc.x - radius, h * 0.62f)
+                    lineTo(w * 0.24f, h * 0.44f)
+                    lineTo(w * 0.36f, h * 0.53f)
+                    lineTo(w * 0.52f, h * 0.36f)
+                    lineTo(w * 0.68f, h * 0.5f)
+                    lineTo(w * 0.8f, h * 0.42f)
+                    lineTo(disc.x + radius, h * 0.56f)
+                    lineTo(disc.x + radius, h)
+                    lineTo(disc.x - radius, h)
+                    close()
+                }
+                drawPath(farRange, far)
+                val nearRange = Path().apply {
+                    moveTo(disc.x - radius, h * 0.7f)
+                    quadraticBezierTo(w * 0.3f, h * 0.52f, w * 0.5f, h * 0.64f)
+                    quadraticBezierTo(w * 0.7f, h * 0.54f, disc.x + radius, h * 0.66f)
+                    lineTo(disc.x + radius, h)
+                    lineTo(disc.x - radius, h)
+                    close()
+                }
+                drawPath(nearRange, near)
+                fun tree(x: Float, baseY: Float, tall: Float) {
+                    val half = tall * 0.32f
+                    for (tier in 0..2) {
+                        val top = baseY - tall + tier * tall * 0.24f
+                        drawPath(
+                            Path().apply {
+                                moveTo(x, top)
+                                lineTo(x + half * (0.7f + tier * 0.15f), top + tall * 0.42f)
+                                lineTo(x - half * (0.7f + tier * 0.15f), top + tall * 0.42f)
+                                close()
+                            },
+                            pine,
+                        )
+                    }
+                }
+                tree(w * 0.2f, h * 0.68f, h * 0.13f)
+                tree(w * 0.27f, h * 0.64f, h * 0.17f)
+                tree(w * 0.74f, h * 0.63f, h * 0.15f)
+                tree(w * 0.81f, h * 0.66f, h * 0.11f)
+                tree(w * 0.6f, h * 0.62f, h * 0.09f)
+            }
+            // The route: a dotted arc from the red pin to the blue one.
+            val route = Path().apply {
+                moveTo(w * 0.16f, h * 0.26f)
+                cubicTo(w * 0.36f, h * 0.06f, w * 0.66f, h * 0.06f, w * 0.84f, h * 0.22f)
+            }
+            drawPath(
+                route,
+                colors.ink,
+                style = Stroke(
+                    width = 2.5.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.1f, 9.dp.toPx())),
+                ),
+            )
+            drawPin(Offset(w * 0.16f, h * 0.3f), colors.pickup)
+            drawPin(Offset(w * 0.84f, h * 0.26f), colors.dropoff)
         }
-        val roadWidth = w * 0.13f
-        drawPath(road, shade, style = Stroke(roadWidth * 1.18f, cap = StrokeCap.Round))
-        drawPath(road, White, style = Stroke(roadWidth, cap = StrokeCap.Round))
-        drawPath(
-            road,
-            Color(0xFF5A5A5A),
-            style = Stroke(
-                width = 3.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(14.dp.toPx(), 12.dp.toPx())),
-                cap = StrokeCap.Round,
-            ),
+        ArtImage(
+            PatulodArt.Scooter,
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth(0.78f)
+                .padding(bottom = 8.dp),
         )
-
-        fun house(left: Float, topY: Float, width: Float) {
-            val height = width * 0.62f
-            drawOval(shade, Offset(left - width * 0.1f, topY + height * 0.8f), Size(width * 1.3f, height * 0.4f))
-            drawRoundRect(White, Offset(left, topY), Size(width, height), CornerRadius(width * 0.08f))
-            drawRoundRect(window, Offset(left + width * 0.14f, topY + height * 0.3f), Size(width * 0.22f, height * 0.34f), CornerRadius(4f))
-            drawRoundRect(window, Offset(left + width * 0.5f, topY + height * 0.3f), Size(width * 0.22f, height * 0.34f), CornerRadius(4f))
-        }
-        house(w * 0.1f, h * 0.42f, w * 0.24f)
-        house(w * 0.68f, h * 0.84f, w * 0.26f)
-
-        fun tree(cx: Float, cy: Float, r: Float) {
-            drawOval(shade, Offset(cx - r, cy + r * 1.9f), Size(r * 2f, r * 0.6f))
-            drawLine(trunk, Offset(cx, cy), Offset(cx, cy + r * 2f), strokeWidth = r * 0.28f, cap = StrokeCap.Round)
-            drawCircle(tree, radius = r, center = Offset(cx, cy))
-        }
-        tree(w * 0.86f, h * 0.36f, w * 0.045f)
-        tree(w * 0.12f, h * 0.74f, w * 0.05f)
-        tree(w * 0.42f, h * 0.6f, w * 0.03f)
-        tree(w * 0.93f, h * 0.62f, w * 0.035f)
-
-        drawPin(Offset(w * 0.7f, h * 0.12f), radius = w * 0.07f)
-        drawPin(Offset(w * 0.24f, h * 0.36f), radius = w * 0.04f)
     }
-}
-
-/** A map pin whose point touches [tip]'s y plus its own height. */
-private fun DrawScope.drawPin(tip: Offset, radius: Float) {
-    val head = Offset(tip.x, tip.y - radius * 0.4f)
-    drawOval(Color(0xFFC2D65A), Offset(tip.x - radius * 0.7f, tip.y + radius * 1.55f), Size(radius * 1.4f, radius * 0.4f))
-    val pin = Path().apply {
-        moveTo(head.x - radius * 0.86f, head.y + radius * 0.5f)
-        lineTo(tip.x, tip.y + radius * 1.7f)
-        lineTo(head.x + radius * 0.86f, head.y + radius * 0.5f)
-        close()
-    }
-    drawPath(pin, Black)
-    drawCircle(Black, radius = radius, center = head)
-    drawCircle(Color(0xFFD5E970), radius = radius * 0.4f, center = head)
 }

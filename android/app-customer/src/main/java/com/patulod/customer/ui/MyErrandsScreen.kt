@@ -2,6 +2,7 @@ package com.patulod.customer.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +30,7 @@ import com.patulod.core.designsystem.FrameTitle
 import com.patulod.core.designsystem.FrameTopBar
 import com.patulod.core.designsystem.IconDisc
 import com.patulod.core.designsystem.MistCard
+import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.Radii
 import com.patulod.core.designsystem.errand.ErrandStatusChip
@@ -48,7 +48,8 @@ import com.patulod.customer.CustomerUiState
 fun MyErrandsScreen(
     state: CustomerUiState,
     startOnHistory: Boolean,
-    onBack: () -> Unit,
+    /** Null where the list is a tab of its own, with nothing to go back to. */
+    onBack: (() -> Unit)?,
     onOpenErrand: (String) -> Unit,
 ) {
     val colors = PatulodTheme.colors
@@ -61,7 +62,7 @@ fun MyErrandsScreen(
             .background(colors.frame),
     ) {
         FrameTopBar(
-            start = { CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+            start = { onBack?.let { CircleIconButton(PatulodIcons.Back, "Back", it) } },
         ) { FrameTitle("My errands") }
 
         LazyColumn(
@@ -95,7 +96,7 @@ fun MyErrandsScreen(
                 }
             }
             items(shown, key = { it.id }) { errand ->
-                ErrandRow(errand, state, onClick = { onOpenErrand(errand.id) })
+                Box(Modifier.animateItem()) { ErrandRow(errand, state, onClick = { onOpenErrand(errand.id) }) }
             }
         }
     }

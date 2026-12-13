@@ -1,17 +1,23 @@
 package com.patulod.core.designsystem
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,12 +35,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * The home layout from the reference: a black frame, a lime card with rounded
- * top corners, and a white sheet that rides up over the card's bottom edge.
- * The whole thing scrolls together under a fixed top bar.
+ * A home screen: the top bar, then one black card for what is going on right
+ * now (the errand in progress, or the empty state), then the rest of the page.
+ * Everything below the bar scrolls together.
  */
 @Composable
-fun LimeCardScaffold(
+fun HomeCardScaffold(
     topBar: @Composable () -> Unit,
     card: @Composable ColumnScope.() -> Unit,
     sheet: @Composable ColumnScope.() -> Unit,
@@ -43,115 +49,118 @@ fun LimeCardScaffold(
     Column(
         Modifier
             .fillMaxSize()
-            .background(colors.frame),
+            .background(colors.page),
     ) {
         topBar()
         Column(
             Modifier
                 .fillMaxSize()
-                // The sheet's own colour, so the gap its overlap leaves at the
-                // bottom is invisible in both themes.
-                .background(colors.surface)
                 .verticalScroll(rememberScrollState()),
         ) {
-            Box(
-                Modifier
+            val shape = RoundedCornerShape(Radii.card + 4.dp)
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
                     .fillMaxWidth()
-                    .background(colors.frame),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(topStart = Radii.sheet, topEnd = Radii.sheet))
-                        .background(colors.lime)
-                        .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 22.dp + Radii.sheet),
-                    content = card,
-                )
-            }
-            // Drawn a sheet-radius higher than it is laid out, so it overlaps the card.
-            ContentSheet(
-                modifier = Modifier.offset(y = -Radii.sheet),
-                horizontalPadding = 0.dp,
-            ) {
-                sheet()
-                Spacer(Modifier.navigationBarsPadding())
-            }
+                    .floating(shape, 8.dp)
+                    .clip(shape)
+                    .background(colors.accent)
+                    // An errand arriving or finishing changes the card's height: the page glides, not jumps.
+                    .animateContentSize(tween(PatulodMotion.LONG, easing = PatulodMotion.Standard))
+                    .padding(20.dp),
+                content = card,
+            )
+            sheet()
+            Spacer(Modifier.navigationBarsPadding())
         }
     }
 }
 
 /**
- * The tracking layout: a map under the black frame, an optional floating card
- * at its top, and a white sheet over its bottom. The sheet's body scrolls when
- * tall; [footer] stays pinned beneath it, so the one action that moves the
- * errand on is always in reach.
+ * The controls floating over the top of a map: a round button either side
+ * and a status pill between them. Pads itself below the status bar.
+ */
+@Composable
+fun MapTopBar(
+    modifier: Modifier = Modifier,
+    start: @Composable () -> Unit = {},
+    end: @Composable () -> Unit = {},
+    center: @Composable () -> Unit = {},
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        start()
+        Box(Modifier.weight(1f)) { center() }
+        end()
+    }
+}
+
+/**
+ * The tracking layout from the reference: the map fills the screen, under the
+ * status bar too; [overlay] floats over its top (usually a [MapTopBar]); a
+ * white sheet with a grab bar covers its bottom. The sheet's body scrolls when
+ * tall; [footer] stays pinned beneath it, so the one action that moves things
+ * on is always in reach.
  *
  * [map] draws what fills the space: `RouteMap` in the apps, or [RoutePreview].
- * It gets its modifier (size and rounded top corners) and how much of it the
- * floating card and the sheet cover, so it can keep the route in view.
+ * It gets its modifier and how much of it the overlay and the sheet cover, so
+ * it can keep the route in view.
  */
 @Composable
 fun MapSheetScaffold(
-    topBar: @Composable () -> Unit,
-    floating: (@Composable () -> Unit)?,
+    overlay: @Composable () -> Unit,
     map: @Composable (modifier: Modifier, obscuredTop: Dp, obscuredBottom: Dp) -> Unit,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
+    /** The most of the screen the sheet may take before its body scrolls. */
+    sheetMaxFraction: Float = 0.64f,
     sheet: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = PatulodTheme.colors
     val density = LocalDensity.current
     var sheetHeight by remember { mutableStateOf(0.dp) }
-    val floatingInset: Dp = if (floating != null) 96.dp else 0.dp
+    val statusBar = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
+    StatusBarIcons()
 
-    Column(
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(colors.frame),
+            .background(colors.page),
     ) {
-        topBar()
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            map(
+        // The sheet's rounded corners show map behind them, so the map runs a little under it.
+        map(Modifier.fillMaxSize(), statusBar + 64.dp, (sheetHeight - Radii.sheet).coerceAtLeast(0.dp))
+
+        Box(Modifier.align(Alignment.TopCenter)) { overlay() }
+
+        ContentSheet(
+            handle = true,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .heightIn(max = maxHeight * sheetMaxFraction)
+                .onSizeChanged { sheetHeight = with(density) { it.height.toDp() } },
+        ) {
+            Column(
                 Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 10.dp)
-                    .clip(RoundedCornerShape(topStart = Radii.sheet - 4.dp, topEnd = Radii.sheet - 4.dp)),
-                floatingInset,
-                sheetHeight,
-            )
-
-            if (floating != null) {
-                Box(
-                    Modifier
-                        .padding(horizontal = 20.dp)
-                        .padding(top = 10.dp),
-                ) { floating() }
-            }
-
-            ContentSheet(
-                handle = true,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .heightIn(max = maxHeight * 0.6f)
-                    .onSizeChanged { sheetHeight = with(density) { it.height.toDp() } },
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
             ) {
+                sheet()
+                if (footer == null) Spacer(Modifier.navigationBarsPadding().padding(bottom = 12.dp))
+            }
+            if (footer != null) {
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    sheet()
-                    if (footer == null) Spacer(Modifier.navigationBarsPadding())
-                }
-                if (footer != null) {
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(top = 12.dp, bottom = 12.dp),
-                        content = footer,
-                    )
-                }
+                        .navigationBarsPadding()
+                        .padding(top = 12.dp, bottom = 12.dp),
+                    content = footer,
+                )
             }
         }
     }

@@ -1,6 +1,19 @@
 package com.patulod.core.designsystem
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -15,10 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardDoubleArrowRight
-import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,7 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -53,75 +64,94 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 /**
- * The errand's progress as a dotted track: ticked discs behind, the vehicle on
- * the current step, and rings ahead.
+ * The errand's progress as the reference draws it: a row of short bars, the
+ * finished ones black, the one under way half filled, the rest grey.
  *
- * [current] is the index of the lit step. A value equal to [steps] means the
- * whole track is done and every marker is ticked.
+ * [steps] and [current] count milestones, as [ErrandCopy.markerIndex] gives
+ * them: [current] is the milestone reached, and a value equal to [steps] means
+ * the whole track is done. The bars are the stretches between milestones.
  */
 @Composable
 fun RouteProgress(
     steps: Int,
     current: Int,
     modifier: Modifier = Modifier,
-    tint: Color = PatulodTheme.colors.onLime,
-    vehicle: ImageVector = Icons.Filled.TwoWheeler,
+    tint: Color = PatulodTheme.colors.ink,
+    track: Color = PatulodTheme.colors.line,
     description: String? = null,
 ) {
-    val markerSize = 26.dp
-    Row(
-        modifier = modifier
+    val segments = (steps - 1).coerceAtLeast(1)
+    val filled = if (current >= segments) segments.toFloat() else current + 0.5f
+    StepBar(
+        segments = segments,
+        filled = filled,
+        tint = tint,
+        track = track,
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = description
+                ?: if (current >= steps) "All $steps steps done" else "Step ${current + 1} of $steps"
+        },
+    )
+}
+
+/**
+ * [segments] short bars filled up to [filled] (2.5 is two full bars and half
+ * of the third). A change fills the bars along rather than jumping.
+ */
+@Composable
+fun StepBar(
+    segments: Int,
+    filled: Float,
+    modifier: Modifier = Modifier,
+    tint: Color = PatulodTheme.colors.ink,
+    track: Color = PatulodTheme.colors.line,
+) {
+    val shown by animateFloatAsState(filled, tween(PatulodMotion.LONG * 2, easing = PatulodMotion.Standard), label = "steps")
+    Canvas(
+        modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) {
-                contentDescription = description
-                    ?: if (current >= steps) "All $steps steps done" else "Step ${current + 1} of $steps"
-            },
-        verticalAlignment = Alignment.CenterVertically,
+            .height(4.dp),
     ) {
-        for (index in 0 until steps) {
-            when {
-                index < current -> Box(
-                    Modifier
-                        .size(markerSize)
-                        .clip(CircleShape)
-                        .background(tint),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Filled.Check, null, tint = White, modifier = Modifier.size(16.dp))
-                }
-
-                index == current -> Icon(vehicle, null, tint = tint, modifier = Modifier.size(markerSize + 4.dp))
-
-                else -> Canvas(Modifier.size(markerSize)) {
-                    val faded = tint.copy(alpha = 0.35f)
-                    drawCircle(faded, radius = size.minDimension / 2 - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
-                    drawCircle(faded, radius = size.minDimension / 4.5f)
-                }
-            }
-            if (index < steps - 1) {
-                DottedLine(
-                    color = tint.copy(alpha = if (index < current) 1f else 0.45f),
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 6.dp),
-                )
+        val gap = 6.dp.toPx()
+        val width = (size.width - gap * (segments - 1)) / segments
+        val radius = CornerRadius(size.height / 2)
+        for (index in 0 until segments) {
+            val left = index * (width + gap)
+            drawRoundRect(track, topLeft = Offset(left, 0f), size = Size(width, size.height), cornerRadius = radius)
+            val part = (shown - index).coerceIn(0f, 1f)
+            if (part > 0f) {
+                drawRoundRect(tint, topLeft = Offset(left, 0f), size = Size(width * part, size.height), cornerRadius = radius)
             }
         }
     }
 }
 
+/**
+ * A thin bar with a black stretch gliding along it: still looking, such as
+ * while riders are being asked. It runs for as long as it is on screen.
+ */
 @Composable
-private fun DottedLine(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.height(2.dp)) {
-        val dot = 2.dp.toPx()
-        drawLine(
-            color = color,
-            start = Offset(0f, size.height / 2),
-            end = Offset(size.width, size.height / 2),
-            strokeWidth = dot,
-            cap = StrokeCap.Round,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.1f, dot * 2.6f)),
-        )
+fun SearchingBar(modifier: Modifier = Modifier, tint: Color = PatulodTheme.colors.ink, track: Color = PatulodTheme.colors.line) {
+    val travel by rememberInfiniteTransition(label = "searching").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1600, easing = PatulodMotion.Standard)),
+        label = "searching travel",
+    )
+    Canvas(
+        modifier
+            .fillMaxWidth()
+            .height(4.dp),
+    ) {
+        val radius = CornerRadius(size.height / 2)
+        drawRoundRect(track, size = size, cornerRadius = radius)
+        val length = size.width * 0.4f
+        val start = -length + (size.width + length) * travel
+        val left = start.coerceAtLeast(0f)
+        val right = (start + length).coerceAtMost(size.width)
+        if (right > left) {
+            drawRoundRect(tint, topLeft = Offset(left, 0f), size = Size(right - left, size.height), cornerRadius = radius)
+        }
     }
 }
 
@@ -153,6 +183,7 @@ fun SlideToConfirm(
     var offset by remember { mutableFloatStateOf(0f) }
     val travel = (trackWidth - thumbPx - insetPx * 2).coerceAtLeast(0f)
     val progress = if (travel > 0f) (offset / travel).coerceIn(0f, 1f) else 0f
+    val thumbColor by animateColorAsState(if (enabled) colors.action else colors.inkTertiary, PatulodMotion.change(), label = "thumb")
 
     Box(
         modifier = modifier
@@ -189,7 +220,7 @@ fun SlideToConfirm(
                 .offset { IntOffset(offset.roundToInt(), 0) }
                 .size(thumb)
                 .clip(RoundedCornerShape(Radii.thumb))
-                .background(if (enabled) colors.action else colors.inkTertiary)
+                .background(thumbColor)
                 .draggable(
                     enabled = enabled,
                     orientation = Orientation.Horizontal,
@@ -206,11 +237,31 @@ fun SlideToConfirm(
                 ),
             contentAlignment = Alignment.Center,
         ) {
+            // While the thumb waits at the start, its arrow nudges right now and then: this slides.
+            val nudge = if (enabled && offset == 0f) {
+                rememberInfiniteTransition(label = "slide hint").animateFloat(
+                    initialValue = 0f,
+                    targetValue = 0f,
+                    animationSpec = infiniteRepeatable(
+                        keyframes {
+                            durationMillis = 2200
+                            0f at 1200 using PatulodMotion.Standard
+                            1f at 1450 using PatulodMotion.Standard
+                            0f at 1750 using PatulodMotion.Standard
+                        },
+                    ),
+                    label = "nudge",
+                )
+            } else {
+                null
+            }
             Icon(
-                imageVector = Icons.Filled.KeyboardDoubleArrowRight,
+                imageVector = PatulodIcons.Slide,
                 contentDescription = null,
                 tint = if (enabled) colors.onAction else colors.mist,
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier
+                    .size(28.dp)
+                    .graphicsLayer { translationX = (nudge?.value ?: 0f) * 6.dp.toPx() },
             )
         }
     }
