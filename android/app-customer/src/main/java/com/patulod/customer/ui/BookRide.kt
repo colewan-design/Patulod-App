@@ -82,6 +82,8 @@ import com.patulod.core.designsystem.StatusBarIcons
 import com.patulod.core.maps.PlaceSearch
 import com.patulod.core.maps.PlaceSuggestion
 import com.patulod.core.maps.RouteMap
+import com.patulod.core.maps.rememberRoute
+import com.patulod.core.model.FareGuide
 import com.patulod.core.model.SavedPlace
 import com.patulod.core.network.ServiceAreaDto
 import com.patulod.core.network.box
@@ -454,6 +456,20 @@ internal fun RideConfirmStep(
 ) {
     val colors = PatulodTheme.colors
     var choosingTime by remember { mutableStateOf(false) }
+    // One road route for the map and for the distance, time and fare shown on the sheet.
+    val route = rememberRoute(pickup.pin, dropoff.pin)
+    val suggested = route?.let { FareGuide.suggest(it.distanceMeters) }
+    val suggestedPesos = suggested?.let { (it.centavos / 100).toString() }
+
+    // The suggestion fills an empty fare, and follows the route when a stop changes,
+    // until the customer types a fare of their own.
+    var filledWith by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(suggestedPesos) {
+        if (suggestedPesos != null && (feeText.isEmpty() || feeText == filledWith)) {
+            onFeeText(suggestedPesos)
+            filledWith = suggestedPesos
+        }
+    }
 
     MapSheetScaffold(
         overlay = {
@@ -469,6 +485,7 @@ internal fun RideConfirmStep(
                 obscuredTop = obscuredTop,
                 obscuredBottom = obscuredBottom,
                 description = "Route from ${pickup.label} to ${dropoff.label}",
+                route = route,
             )
         },
         sheetMaxFraction = 0.68f,
@@ -512,22 +529,34 @@ internal fun RideConfirmStep(
     ) {
         Spacer(Modifier.height(14.dp))
         // The one kind of ride there is, shown as the reference shows its chosen car.
-        Row(
+        Column(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(Radii.card))
                 .border(2.dp, colors.ink, RoundedCornerShape(Radii.card))
                 .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            ArtImage(PatulodArt.Scooter, Modifier.width(96.dp))
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text("Patulod", style = MaterialTheme.typography.titleMedium, color = colors.ink)
-                Text("Motorcycle · 1 passenger", style = MaterialTheme.typography.bodySmall, color = colors.inkSecondary)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
-                    Tag("Helmet provided")
-                    Tag("Riders quote", filled = true)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ArtImage(PatulodArt.Scooter, Modifier.width(84.dp))
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text("Patulod", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                    Text("Motorcycle · 1 passenger", style = MaterialTheme.typography.bodySmall, color = colors.inkSecondary)
+                    // The road the fare is for, once Directions has it.
+                    route?.let {
+                        Text("${it.distanceLabel} · ${it.durationLabel}", style = MaterialTheme.typography.bodySmall, color = colors.inkSecondary)
+                    }
                 }
+                // The reference puts the price on the chosen ride: here, the suggested fare.
+                if (suggested != null) {
+                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp)) {
+                        Text(suggested.peso(), style = PatulodTextStyles.money, color = colors.ink)
+                        Text("suggested", style = MaterialTheme.typography.bodySmall, color = colors.inkSecondary)
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 10.dp)) {
+                Tag("Helmet provided")
+                Tag("Riders quote", filled = true)
             }
         }
 
@@ -567,7 +596,14 @@ internal fun RideConfirmStep(
             error = errors["suggested_fee"],
         )
         Text(
-            text = "Riders can quote higher or lower. You choose whose offer to take.",
+            text = listOfNotNull(
+                if (route != null && suggested != null) {
+                    "Suggested for ${route.distanceLabel} by road. Change it if you like."
+                } else {
+                    null
+                },
+                "Riders can quote higher or lower. You choose whose offer to take.",
+            ).joinToString(" "),
             style = MaterialTheme.typography.bodySmall,
             color = colors.inkSecondary,
             modifier = Modifier.padding(top = 6.dp),

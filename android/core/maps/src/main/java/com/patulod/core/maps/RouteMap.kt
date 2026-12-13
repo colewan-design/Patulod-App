@@ -9,8 +9,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +77,8 @@ fun RouteMap(
     obscuredTop: Dp = 0.dp,
     obscuredBottom: Dp = 0.dp,
     description: String = "Route from pickup to drop-off",
+    /** The road between the stops. Pass one from [rememberRoute] to show its distance elsewhere too. */
+    route: Route? = rememberRoute(pickup, dropoff),
 ) {
     val token = stringResource(R.string.mapbox_access_token)
     if (pickup == null || dropoff == null || token.isBlank() || LocalInspectionMode.current) {
@@ -87,9 +87,6 @@ fun RouteMap(
         // Set during composition, not in a SideEffect: the MapView below is created before
         // side effects run, and it reads the token when it is made. The write is idempotent.
         if (MapboxOptions.accessToken != token) MapboxOptions.accessToken = token
-        val route by produceState<Route?>(initialValue = null, pickup, dropoff) {
-            value = Directions.route(pickup, dropoff, token)
-        }
         MapboxRouteMap(pickup, dropoff, route, modifier, riderAt, obscuredTop, obscuredBottom, description)
     }
 }
