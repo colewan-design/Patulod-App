@@ -62,11 +62,10 @@ import com.patulod.core.designsystem.SecondaryButton
 import com.patulod.core.designsystem.SlideToConfirm
 import com.patulod.core.designsystem.dial
 import com.patulod.core.designsystem.errand.art
-import com.patulod.core.designsystem.errand.plate
 import com.patulod.core.designsystem.errand.ratingLine
 import com.patulod.core.designsystem.errand.routeFraction
 import com.patulod.core.designsystem.errand.timeLabel
-import com.patulod.core.designsystem.errand.vehicleKind
+import com.patulod.core.designsystem.errand.motorcycleLine
 import com.patulod.core.maps.RouteMap
 import com.patulod.core.model.Errand
 import com.patulod.core.model.ErrandCopy
@@ -206,7 +205,7 @@ fun TrackErrandScreen(
                         Column(Modifier.weight(1f)) {
                             rider.plate?.let { PlateBadge(it) }
                             Text(
-                                text = rider.vehicleKind,
+                                text = rider.motorcycleLine,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.inkSecondary,
                                 modifier = Modifier.padding(top = 6.dp),

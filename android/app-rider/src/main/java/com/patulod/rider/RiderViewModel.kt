@@ -23,6 +23,8 @@ import com.patulod.core.network.OfferDto
 import com.patulod.core.network.OfferTerms
 import com.patulod.core.network.ReviewDto
 import com.patulod.core.network.UserDto
+import com.patulod.core.network.VehicleDto
+import com.patulod.core.network.VehicleRequest
 import com.patulod.core.network.apiCall
 import com.patulod.core.network.toErrand
 import com.patulod.core.network.toProfile
@@ -94,6 +96,8 @@ data class RiderUiState(
     val areas: List<ServiceAreaDto> = emptyList(),
     /** This rider's own profile: stars, reviews, and what they earned. */
     val ownProfile: RiderProfile? = null,
+    /** The motorcycle as customers see it (make and model, colour) and its plate; null until read. */
+    val vehicle: VehicleDto? = null,
 ) {
     /** "Baguio City", the name of [area]; null for every area. */
     val areaName: String? get() = area?.let { slug -> areas.firstOrNull { it.slug == slug }?.name ?: slug }
@@ -458,6 +462,35 @@ class RiderViewModel @Inject constructor(
                 _state.update { it.copy(ownProfile = profile) }
             } catch (e: ApiException) {
                 _messages.tryEmit(e.message)
+            }
+        }
+    }
+
+    /** Reads the motorcycle and plate from this rider's application, for service settings. */
+    fun loadVehicle() {
+        viewModelScope.launch {
+            try {
+                apiCall { session.api.riderApplication() }.body()?.let { application ->
+                    _state.update {
+                        it.copy(vehicle = VehicleDto(application.vehicleModel, application.vehicleColor, application.plateNumber))
+                    }
+                }
+            } catch (_: ApiException) {
+                // Settings still opens; the fields start empty.
+            }
+        }
+    }
+
+    /** Saves the make, model and colour customers see; [onDone] hears whether it worked. */
+    fun saveVehicle(model: String, color: String, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val saved = apiCall { session.api.setVehicle(VehicleRequest(model.trim(), color.trim())) }
+                _state.update { it.copy(vehicle = saved) }
+                onDone(true)
+            } catch (e: ApiException) {
+                _messages.tryEmit(e.fieldErrors.values.firstOrNull() ?: e.message)
+                onDone(false)
             }
         }
     }

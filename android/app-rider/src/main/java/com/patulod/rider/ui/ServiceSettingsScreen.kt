@@ -17,6 +17,11 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,24 +33,35 @@ import com.patulod.core.designsystem.FrameTopBar
 import com.patulod.core.designsystem.InfoRow
 import com.patulod.core.designsystem.MistCard
 import com.patulod.core.designsystem.PatulodIcons
+import com.patulod.core.designsystem.PatulodTextField
 import com.patulod.core.designsystem.PatulodTheme
+import com.patulod.core.designsystem.PrimaryButton
 import com.patulod.core.designsystem.Radii
 import com.patulod.core.designsystem.SectionHeader
 import com.patulod.core.network.ServiceAreaDto
+import com.patulod.core.network.VehicleDto
 
 /**
  * Service settings (plan §6, rider "Profile"): the area whose errands the
- * feed shows, kept on this phone, and what Komyuter knows about the vehicle.
+ * feed shows, kept on this phone, and the motorcycle as customers see it on
+ * offers and at the pickup. Make, model and colour can change here; the
+ * plate was checked against the OR/CR, so it can't.
  */
 @Composable
 fun ServiceSettingsScreen(
     areas: List<ServiceAreaDto>,
     selected: String?,
-    vehicle: String?,
+    vehicle: VehicleDto?,
     onSelect: (slug: String?) -> Unit,
+    onSaveVehicle: (model: String, color: String, onDone: (Boolean) -> Unit) -> Unit,
     onBack: () -> Unit,
 ) {
     val colors = PatulodTheme.colors
+    // Filled once the saved details arrive; kept as typed after that.
+    var model by rememberSaveable(vehicle?.vehicleModel) { mutableStateOf(vehicle?.vehicleModel.orEmpty()) }
+    var color by rememberSaveable(vehicle?.vehicleColor) { mutableStateOf(vehicle?.vehicleColor.orEmpty()) }
+    var saving by remember { mutableStateOf(false) }
+    val changed = model.trim() != vehicle?.vehicleModel.orEmpty() || color.trim() != vehicle?.vehicleColor.orEmpty()
     Column(
         Modifier
             .fillMaxSize()
@@ -78,8 +94,37 @@ fun ServiceSettingsScreen(
                 Text("Loading the areas…", style = MaterialTheme.typography.bodySmall, color = colors.inkSecondary)
             }
 
-            SectionHeader("Your vehicle", modifier = Modifier.padding(top = 16.dp))
-            InfoRow("Vehicle", vehicle ?: "Motorcycle")
+            SectionHeader("Your motorcycle", modifier = Modifier.padding(top = 16.dp))
+            Text(
+                text = if (vehicle != null && vehicle.vehicleModel == null) {
+                    "Add your motorcycle: customers see it, with your plate, when they choose between offers."
+                } else {
+                    "Customers see these, with your plate, when they choose between offers and at the pickup."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.inkSecondary,
+            )
+            PatulodTextField(
+                value = model,
+                onValueChange = { model = it.take(60) },
+                placeholder = "Make and model, like Honda Click 125i",
+                enabled = !saving,
+            )
+            PatulodTextField(
+                value = color,
+                onValueChange = { color = it.take(30) },
+                placeholder = "Colour, like Red",
+                enabled = !saving,
+            )
+            vehicle?.plateNumber?.let { InfoRow("Plate", it) }
+            PrimaryButton(
+                text = if (saving) "Saving…" else "Save motorcycle",
+                enabled = changed && model.isNotBlank() && color.isNotBlank() && !saving,
+                onClick = {
+                    saving = true
+                    onSaveVehicle(model, color) { saving = false }
+                },
+            )
             Text(
                 text = "Your plate and license were checked when you applied. To change them, contact Komyuter support.",
                 style = MaterialTheme.typography.bodySmall,

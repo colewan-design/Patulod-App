@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.patulod.core.designsystem.Arrival
 import com.patulod.core.designsystem.ArtImage
@@ -42,6 +43,7 @@ import com.patulod.core.designsystem.PatulodMotion
 import com.patulod.core.designsystem.PatulodTextStyles
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PersonRow
+import com.patulod.core.designsystem.PlateBadge
 import com.patulod.core.designsystem.PrimaryButton
 import com.patulod.core.designsystem.Radii
 import com.patulod.core.designsystem.SearchingBar
@@ -233,14 +235,19 @@ private fun OfferCard(
             ) {
                 ArtImage(if (ride) PatulodArt.Scooter else art)
             }
+            // Which bike to expect: make and model, colour, and its plate, before choosing.
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Text(rider.vehicleKind, style = MaterialTheme.typography.titleSmall, color = colors.ink)
+                Text(rider.vehicleKind, style = MaterialTheme.typography.titleSmall, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    text = if (ride) "At your pickup in ${offer.minutes} min" else "Done in about ${offer.minutes} min",
+                    text = listOfNotNull(
+                        rider.color,
+                        if (ride) "at your pickup in ${offer.minutes} min" else "done in about ${offer.minutes} min",
+                    ).joinToString(" · ").replaceFirstChar { it.uppercase() },
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkSecondary,
                 )
             }
+            rider.plate?.let { PlateBadge(it, Modifier.padding(start = 8.dp), compact = true) }
         }
         offer.note?.let {
             Text(

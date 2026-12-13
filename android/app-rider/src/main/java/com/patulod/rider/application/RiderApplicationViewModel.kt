@@ -41,6 +41,11 @@ internal class RiderApplicationViewModel @Inject constructor(
     var application by mutableStateOf<RiderApplicationDto?>(null)
         private set
 
+    /** Make and model, "Honda Click 125i": customers see it on offers and at the pickup. */
+    var model by mutableStateOf("")
+        private set
+    var color by mutableStateOf("")
+        private set
     var plate by mutableStateOf("")
         private set
     var licenseNumber by mutableStateOf("")
@@ -64,7 +69,7 @@ internal class RiderApplicationViewModel @Inject constructor(
         private set
 
     val ready: Boolean
-        get() = plate.isNotBlank() && licenseNumber.isNotBlank() && expiry != null &&
+        get() = model.isNotBlank() && color.isNotBlank() && plate.isNotBlank() && licenseNumber.isNotBlank() && expiry != null &&
             PhotoSlot.entries.all { it in photos } && preparing == null && !submitting
 
     init {
@@ -78,6 +83,8 @@ internal class RiderApplicationViewModel @Inject constructor(
                 val response = apiCall { session.api.riderApplication() }
                 application = response.body()
                 application?.let { last ->
+                    if (model.isBlank()) model = last.vehicleModel.orEmpty()
+                    if (color.isBlank()) color = last.vehicleColor.orEmpty()
                     if (plate.isBlank()) plate = last.plateNumber
                     if (licenseNumber.isBlank()) licenseNumber = last.licenseNumber
                     if (expiry == null) expiry = LocalDate.parse(last.licenseExpiresOn).takeIf { it.isAfter(LocalDate.now()) }
@@ -100,6 +107,16 @@ internal class RiderApplicationViewModel @Inject constructor(
                 checking = false
             }
         }
+    }
+
+    fun onModel(value: String) {
+        model = value.take(60)
+        errors = errors - "vehicle_model"
+    }
+
+    fun onColor(value: String) {
+        color = value.take(30)
+        errors = errors - "vehicle_color"
     }
 
     fun onPlate(value: String) {
@@ -153,6 +170,8 @@ internal class RiderApplicationViewModel @Inject constructor(
                 val text = "text/plain".toMediaType()
                 val fields = mapOf(
                     "vehicle_type" to "motorcycle",
+                    "vehicle_model" to model.trim(),
+                    "vehicle_color" to color.trim(),
                     "plate_number" to plate.trim(),
                     "license_number" to licenseNumber.trim(),
                     "license_expires_on" to expiry.toString(),

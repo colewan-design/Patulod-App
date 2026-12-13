@@ -101,6 +101,10 @@ interface PatulodApi {
     @PUT("rider/availability")
     suspend fun setAvailability(@Body body: AvailabilityRequest): AvailabilityResponse
 
+    /** The motorcycle's make, model and colour. Approved riders only. */
+    @PUT("rider/vehicle")
+    suspend fun setVehicle(@Body body: VehicleRequest): VehicleDto
+
     /** Where to connect for live updates; 204 (a null body) when the server doesn't broadcast. */
     @GET("realtime")
     suspend fun realtime(): Response<RealtimeDto>

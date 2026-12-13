@@ -95,6 +95,10 @@ fun PublicRiderDto.toRider(): Rider = Rider(
     completedErrands = completedErrands,
     verified = verified,
     vehicle = vehicle,
+    motorcycle = vehicleModel,
+    color = vehicleColor,
+    // A server from before plate_number put it in "Motorcycle · NBC 1234".
+    plate = plateNumber ?: vehicle?.substringAfter(" · ", missingDelimiterValue = "")?.takeIf { it.isNotBlank() },
     avatarUrl = avatarUrl,
     prefersMessages = prefersMessages ?: false,
 )
@@ -109,6 +113,8 @@ fun RiderProfileDto.toProfile(): RiderProfile = RiderProfile(
         completedErrands = completedErrands,
         verified = verified,
         vehicle = vehicle,
+        motorcycle = vehicleModel,
+        color = vehicleColor,
         avatarUrl = avatarUrl,
     ),
     earnings = earnings?.let {

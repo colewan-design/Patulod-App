@@ -52,13 +52,13 @@ val ErrandCategory.tileLabel: String
         else -> label
     }
 
-/** "NBC 1234" from "Motorcycle · NBC 1234", or null while the plate is withheld. */
-val Rider.plate: String?
-    get() = vehicle?.substringAfter(" · ", missingDelimiterValue = "")?.takeIf { it.isNotBlank() }
-
-/** "Motorcycle" from "Motorcycle · NBC 1234". */
+/** "Honda Click 125i", or "Motorcycle" while the rider hasn't said which. */
 val Rider.vehicleKind: String
-    get() = vehicle?.substringBefore(" · ")?.takeIf { it.isNotBlank() } ?: "Motorcycle"
+    get() = motorcycle ?: vehicle?.substringBefore(" · ")?.takeIf { it.isNotBlank() } ?: "Motorcycle"
+
+/** "Honda Click 125i · Red": what to look for at the pickup, as far as it's known. */
+val Rider.motorcycleLine: String
+    get() = listOfNotNull(vehicleKind, color).joinToString(" · ")
 
 /** "4.9 · 128 trips", or "New rider" before anyone has rated them. */
 val Rider.ratingLine: String

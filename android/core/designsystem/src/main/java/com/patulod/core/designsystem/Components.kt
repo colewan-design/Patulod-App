@@ -61,7 +61,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -851,19 +853,26 @@ fun MapStatusPill(
  * capitals over the number. What a passenger checks before getting on.
  */
 @Composable
-fun PlateBadge(plate: String, modifier: Modifier = Modifier, region: String = "PILIPINAS") {
+fun PlateBadge(plate: String, modifier: Modifier = Modifier, region: String = "PILIPINAS", compact: Boolean = false) {
     val colors = PatulodTheme.colors
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(if (compact) 8.dp else 10.dp)
     Column(
         modifier = modifier
             .clip(shape)
             .background(colors.surface)
-            .border(2.dp, colors.ink, shape)
-            .padding(horizontal = 14.dp, vertical = 4.dp),
+            .border(if (compact) 1.5.dp else 2.dp, colors.ink, shape)
+            .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = if (compact) 2.dp else 4.dp)
+            .semantics(mergeDescendants = true) { contentDescription = "Plate $plate" },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(region, style = PatulodTextStyles.overline, color = colors.inkSecondary)
-        Text(plate, style = PatulodTextStyles.plate, color = colors.ink, maxLines = 1)
+        Text(
+            text = plate,
+            // Compact: small enough to sit inside an offer card beside the bike's name.
+            style = if (compact) PatulodTextStyles.plate.copy(fontSize = 16.sp, lineHeight = 20.sp) else PatulodTextStyles.plate,
+            color = colors.ink,
+            maxLines = 1,
+        )
     }
 }
 

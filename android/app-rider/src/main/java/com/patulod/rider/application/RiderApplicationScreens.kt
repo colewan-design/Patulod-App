@@ -200,6 +200,9 @@ private fun StatusScreen(
                 Spacer(Modifier.height(10.dp))
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        sent.vehicleModel?.let { model ->
+                            InfoRow("Motorcycle", listOfNotNull(model, sent.vehicleColor).joinToString(" · "))
+                        }
                         InfoRow("Plate", sent.plateNumber)
                         InfoRow("License", sent.licenseNumber)
                         InfoRow("License expires", formatDate(LocalDate.parse(sent.licenseExpiresOn)))
@@ -292,9 +295,19 @@ private fun ApplicationForm(vm: RiderApplicationViewModel, onBack: (() -> Unit)?
 
             Spacer(Modifier.height(24.dp))
             SectionHeader("Your motorcycle")
-            Spacer(Modifier.height(10.dp))
-            InfoRow("Vehicle", "Motorcycle")
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Customers see these on your offers, so they know which bike to look for.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.inkSecondary,
+            )
+            Spacer(Modifier.height(12.dp))
+            Label("Make and model")
+            PatulodTextField(vm.model, vm::onModel, "Honda Click 125i", error = vm.errors["vehicle_model"], enabled = !vm.submitting)
+            Spacer(Modifier.height(12.dp))
+            Label("Colour")
+            PatulodTextField(vm.color, vm::onColor, "Red", error = vm.errors["vehicle_color"], enabled = !vm.submitting)
+            Spacer(Modifier.height(12.dp))
             Label("Plate number")
             PatulodTextField(vm.plate, vm::onPlate, "ABC 1234", error = vm.errors["plate_number"], enabled = !vm.submitting)
 

@@ -42,6 +42,7 @@ import com.patulod.core.designsystem.Radii
 import com.patulod.core.designsystem.StatusChip
 import com.patulod.core.model.RiderProfile
 import com.patulod.core.model.RiderReview
+import com.patulod.core.designsystem.errand.motorcycleLine
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -105,7 +106,7 @@ fun RiderProfileScreen(
                         }
                         Text(
                             text = listOfNotNull(
-                                rider.vehicle,
+                                rider.motorcycleLine,
                                 profile.ridingSince?.let { "riding with Komyuter since ${it.format(MonthYear)}" },
                             ).joinToString(" · ").replaceFirstChar { it.uppercase() },
                             style = MaterialTheme.typography.bodyMedium,

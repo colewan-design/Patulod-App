@@ -86,6 +86,12 @@ data class Rider(
     val completedErrands: Int,
     val verified: Boolean,
     val vehicle: String? = null,
+    /** "Honda Click 125i"; null until the rider has said. */
+    val motorcycle: String? = null,
+    /** "Red" */
+    val color: String? = null,
+    /** "NBC 1234", on an offer and once they carry the errand; null where it's withheld. */
+    val plate: String? = null,
     /** Where the API serves their profile photo; null without one. */
     val avatarUrl: String? = null,
     /** Shown once assigned: they'd rather be messaged than called. */

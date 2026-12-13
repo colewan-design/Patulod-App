@@ -345,11 +345,20 @@ private fun RiderHome(
                     )
                 }
                 screen(Routes.SETTINGS) {
-                    LaunchedEffect(Unit) { viewModel.loadAreas() }
+                    LaunchedEffect(Unit) {
+                        viewModel.loadAreas()
+                        viewModel.loadVehicle()
+                    }
                     ServiceSettingsScreen(
                         areas = state.areas,
                         selected = state.area,
-                        vehicle = state.ownProfile?.rider?.vehicle,
+                        vehicle = state.vehicle,
+                        onSaveVehicle = { model, color, onDone ->
+                            viewModel.saveVehicle(model, color) { saved ->
+                                onDone(saved)
+                                if (saved) say("Saved. Customers see your $model on your offers.")
+                            }
+                        },
                         onSelect = { slug ->
                             viewModel.setArea(slug)
                             nav.popBackStack()

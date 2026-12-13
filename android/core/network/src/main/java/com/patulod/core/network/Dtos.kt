@@ -77,6 +77,9 @@ data class ProfileUpdate(
 data class RiderApplicationDto(
     val status: RiderStatus,
     @SerialName("vehicle_type") val vehicleType: String,
+    /** "Honda Click 125i"; null for riders approved before it was asked. */
+    @SerialName("vehicle_model") val vehicleModel: String? = null,
+    @SerialName("vehicle_color") val vehicleColor: String? = null,
     @SerialName("plate_number") val plateNumber: String,
     @SerialName("license_number") val licenseNumber: String,
     @SerialName("license_expires_on") val licenseExpiresOn: String,
@@ -91,6 +94,20 @@ data class AvailabilityRequest(val available: Boolean)
 
 @Serializable
 data class AvailabilityResponse(@SerialName("is_available") val isAvailable: Boolean)
+
+/** The motorcycle as customers see it (PUT rider/vehicle). The plate can't change here. */
+@Serializable
+data class VehicleRequest(
+    @SerialName("vehicle_model") val vehicleModel: String,
+    @SerialName("vehicle_color") val vehicleColor: String,
+)
+
+@Serializable
+data class VehicleDto(
+    @SerialName("vehicle_model") val vehicleModel: String? = null,
+    @SerialName("vehicle_color") val vehicleColor: String? = null,
+    @SerialName("plate_number") val plateNumber: String? = null,
+)
 
 /** An area Komyuter serves (GET service-areas). Each stop of an errand names one. */
 @Serializable
@@ -123,7 +140,10 @@ data class StopDto(
     val longitude: Double? = null,
 )
 
-/** A rider as a customer sees them. [mobile] and the plate in [vehicle] only once assigned. */
+/**
+ * A rider as a customer sees them. The plate comes with an offer and with the
+ * errand they carry; [mobile] only once assigned.
+ */
 @Serializable
 data class PublicRiderDto(
     val id: Long,
@@ -135,6 +155,9 @@ data class PublicRiderDto(
     @SerialName("rating_average") val ratingAverage: Double? = null,
     @SerialName("rating_count") val ratingCount: Int = 0,
     val vehicle: String? = null,
+    @SerialName("vehicle_model") val vehicleModel: String? = null,
+    @SerialName("vehicle_color") val vehicleColor: String? = null,
+    @SerialName("plate_number") val plateNumber: String? = null,
     @SerialName("avatar_url") val avatarUrl: String? = null,
     /** Only once assigned: they'd rather be messaged than called. */
     @SerialName("prefers_messages") val prefersMessages: Boolean? = null,
@@ -223,6 +246,8 @@ data class RiderProfileDto(
     @SerialName("rating_average") val ratingAverage: Double? = null,
     @SerialName("rating_count") val ratingCount: Int = 0,
     val vehicle: String? = null,
+    @SerialName("vehicle_model") val vehicleModel: String? = null,
+    @SerialName("vehicle_color") val vehicleColor: String? = null,
     @SerialName("riding_since") val ridingSince: String? = null,
     /** Reviews by stars: "5" → how many, down to "1". */
     @SerialName("rating_breakdown") val ratingBreakdown: Map<String, Int> = emptyMap(),

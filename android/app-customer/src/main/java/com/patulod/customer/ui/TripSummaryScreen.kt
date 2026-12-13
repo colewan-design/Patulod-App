@@ -52,7 +52,6 @@ import com.patulod.core.designsystem.StarPicker
 import com.patulod.core.designsystem.StarWords
 import com.patulod.core.designsystem.StatusBarIcons
 import com.patulod.core.designsystem.errand.art
-import com.patulod.core.designsystem.errand.plate
 import com.patulod.core.designsystem.errand.timeLabel
 import com.patulod.core.designsystem.errand.vehicleKind
 import com.patulod.core.model.Errand
