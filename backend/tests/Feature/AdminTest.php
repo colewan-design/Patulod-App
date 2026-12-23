@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
+use App\Http\Requests\Admin\ApproveRiderRequest;
 use App\Mail\OneTimeCodeMail;
 use App\Models\AdminAuditLog;
 use App\Models\RiderProfile;
@@ -114,7 +115,7 @@ class AdminTest extends TestCase
         $this->actingAs($admin, 'web')->getJson('/api/v1/admin/rider-applications?status=pending')
             ->assertOk()->assertJsonPath('data.0.id', $application->id)->assertJsonPath('meta.total', 1);
 
-        $this->actingAs($admin, 'web')->postJson("/api/v1/admin/rider-applications/{$application->id}/approve")
+        $this->actingAs($admin, 'web')->postJson("/api/v1/admin/rider-applications/{$application->id}/approve", ['checks' => ApproveRiderRequest::CHECKS])
             ->assertOk()->assertJsonPath('status', 'approved')->assertJsonPath('reviewer.id', $admin->id);
 
         $this->assertSame(['customer', 'rider'], $application->user->fresh()->roleNames());
@@ -122,7 +123,7 @@ class AdminTest extends TestCase
             'admin_id' => $admin->id, 'action' => 'rider.approved', 'subject_type' => 'RiderProfile', 'subject_id' => $application->id,
         ]);
 
-        $this->actingAs($admin, 'web')->postJson("/api/v1/admin/rider-applications/{$application->id}/approve")->assertStatus(409);
+        $this->actingAs($admin, 'web')->postJson("/api/v1/admin/rider-applications/{$application->id}/approve", ['checks' => ApproveRiderRequest::CHECKS])->assertStatus(409);
     }
 
     public function test_rejecting_and_suspending_need_a_reason(): void
@@ -144,7 +145,7 @@ class AdminTest extends TestCase
         $admin = User::factory()->admin()->create();
         $own = $this->pendingApplication($admin);
 
-        $this->actingAs($admin, 'web')->postJson("/api/v1/admin/rider-applications/{$own->id}/approve")->assertStatus(409);
+        $this->actingAs($admin, 'web')->postJson("/api/v1/admin/rider-applications/{$own->id}/approve", ['checks' => ApproveRiderRequest::CHECKS])->assertStatus(409);
         $this->assertFalse($admin->fresh()->roles->contains('role', Role::Rider));
     }
 

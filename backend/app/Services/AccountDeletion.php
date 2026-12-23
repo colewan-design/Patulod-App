@@ -137,6 +137,7 @@ class AccountDeletion
         OneTimeCode::where('email', OneTimeCodes::normalize($user->email))->delete();
         EarlyAccessSignup::where('email', OneTimeCodes::normalize($user->email))->delete();
         UserBlock::where('blocker_id', $user->id)->orWhere('blocked_id', $user->id)->delete();
+        $user->warnings()->delete();
         $user->savedPlaces()->delete();
         $user->notifications()->delete();
         $user->deviceTokens()->delete();

@@ -36,6 +36,22 @@
       </v-col>
     </v-row>
 
+    <v-card class="pa-5 mt-6">
+      <div class="text-h6 font-weight-bold">Asked for outside these areas</div>
+      <p class="muted mb-2">How often customers picked a place in a town you don't serve. Only the town is counted.</p>
+      <p v-if="!outside.length" class="muted mb-0">None in the last six months.</p>
+      <v-table v-else density="compact">
+        <thead><tr><th class="pl-0">Month</th><th>Town</th><th class="text-right pr-0">Requests</th></tr></thead>
+        <tbody>
+          <tr v-for="row in outside" :key="row.month + row.town">
+            <td class="tabular pl-0">{{ row.month }}</td>
+            <td>{{ row.town }}</td>
+            <td class="tabular text-right pr-0">{{ row.requests }}</td>
+          </tr>
+        </tbody>
+      </v-table>
+    </v-card>
+
     <v-dialog v-model="editing" max-width="720">
       <v-card v-if="draftArea" class="pa-2">
         <v-card-title class="text-h6 font-weight-bold">{{ draftArea.name }} boundary</v-card-title>
@@ -65,19 +81,31 @@ import { dateTime } from '../utils/format'
 // Optional: a Mapbox public token (URL-restricted to this portal) for boundary previews.
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN
 
+/** At most 80 points a ring: the preview's outline travels in its URL, which has a length limit. */
+function outline(boundary) {
+  const thin = (ring) => {
+    const step = Math.ceil(ring.length / 80)
+    return ring.filter((_, i) => i % step === 0 || i === ring.length - 1).map((p) => p.map((n) => Number(n.toFixed(4))))
+  }
+  return {
+    type: boundary.type,
+    coordinates: boundary.type === 'MultiPolygon' ? boundary.coordinates.map((rings) => rings.map(thin)) : boundary.coordinates.map(thin),
+  }
+}
+
 export default {
   name: 'ServiceAreasView',
   data() {
     return { saving: null, editing: false, draftArea: null, draft: '', draftError: '' }
   },
   computed: {
-    ...mapState(useServiceAreaStore, ['areas', 'loading']),
+    ...mapState(useServiceAreaStore, ['areas', 'outside', 'loading']),
   },
   created() {
-    this.fetch().catch((error) => useSnackbarStore().error(messageOf(error)))
+    Promise.all([this.fetch(), this.fetchOutside()]).catch((error) => useSnackbarStore().error(messageOf(error)))
   },
   methods: {
-    ...mapActions(useServiceAreaStore, ['fetch', 'update']),
+    ...mapActions(useServiceAreaStore, ['fetch', 'fetchOutside', 'update']),
     async toggle(area, enabled) {
       this.saving = area.id
       try {
@@ -127,7 +155,7 @@ export default {
       const feature = {
         type: 'Feature',
         properties: { stroke: '#000000', 'stroke-width': 3, fill: '#d5e970', 'fill-opacity': 0.35 },
-        geometry: area.boundary,
+        geometry: outline(area.boundary),
       }
       const overlay = encodeURIComponent(JSON.stringify(feature))
       return `https://api.mapbox.com/styles/v1/mapbox/light-v11/static/geojson(${overlay})/auto/640x320@2x?padding=24&access_token=${MAPBOX_TOKEN}`

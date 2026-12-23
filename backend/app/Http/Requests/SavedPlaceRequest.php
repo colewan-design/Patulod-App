@@ -45,7 +45,7 @@ class SavedPlaceRequest extends FormRequest
                 }
                 $area = ServiceArea::find($this->input('service_area_id'));
                 if ($area !== null && ! $area->contains((float) $this->input('latitude'), (float) $this->input('longitude'))) {
-                    $validator->errors()->add('latitude', "That pin is outside {$area->name}. Move it, or choose the right area.");
+                    $validator->errors()->add('latitude', ServiceArea::outsideMessage($area, (float) $this->input('latitude'), (float) $this->input('longitude')));
                 }
             },
         ];

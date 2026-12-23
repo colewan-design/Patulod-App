@@ -54,7 +54,7 @@ class UserController extends Controller
         $user = $this->withRecord(User::query())->withRiderRecord()->findOrFail($user->id);
         $user->setRelation('recentErrands', Errand::where('customer_id', $user->id)->orWhere('rider_id', $user->id)
             ->latest('id')->limit(10)->get());
-        $user->load(['reportsReceived' => fn ($reports) => $reports->with('errand:id,code')->latest('id')->limit(10)]);
+        $user->load(['reportsReceived' => fn ($reports) => $reports->with('errand:id,code')->latest('id')->limit(10), 'warnings' => fn ($warnings) => $warnings->limit(10)]);
 
         return new UserResource($user);
     }
@@ -63,6 +63,14 @@ class UserController extends Controller
     public function suspend(ReviewReasonRequest $request, User $user, Accounts $accounts): UserResource
     {
         $accounts->suspend($user, $request->user(), $request->validated('reason'));
+
+        return $this->show($user);
+    }
+
+    /** They see the reason in their app. It counts towards nothing by itself. */
+    public function warn(ReviewReasonRequest $request, User $user, Accounts $accounts): UserResource
+    {
+        $accounts->warn($user, $request->user(), $request->validated('reason'));
 
         return $this->show($user);
     }
@@ -86,6 +94,8 @@ class UserController extends Controller
             'riddenErrands as unfinished_carried_count' => $unfinished,
             'reportsReceived',
             'reportsReceived as open_reports_count' => fn (Builder $reports) => $reports->where('status', ReportStatus::Open->value),
+            'confirmedReports',
+            'warnings',
             'reportsFiled',
         ]);
     }

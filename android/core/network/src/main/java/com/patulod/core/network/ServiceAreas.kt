@@ -26,9 +26,20 @@ val ServiceAreaDto.outline: Boundary
 /** The first area that contains [point], or null when it is outside every one. */
 fun List<ServiceAreaDto>.areaAt(point: GeoPoint): ServiceAreaDto? = firstOrNull { it.outline.contains(point) }
 
-/** One box around every area, for keeping a place search local. Null when no area has an outline. */
+/** "We're not there yet. Komyuter serves Baguio City and La Trinidad." */
+val List<ServiceAreaDto>.notThereYet: String
+    get() = "We're not there yet. Komyuter serves ${joinToString(" and ") { it.name }}."
+
+/**
+ * One box around every area and the towns next to it, for keeping a place
+ * search local. A place just outside is still found, so the person hears that
+ * Komyuter isn't there yet instead of seeing nothing. Null when no area has an outline.
+ */
 val List<ServiceAreaDto>.box: BoundingBox?
-    get() = mapNotNull { it.outline.box }.reduceOrNull(BoundingBox::union)
+    get() = mapNotNull { it.outline.box }.reduceOrNull(BoundingBox::union)?.widened(NEXT_TOWN_DEGREES)
+
+/** About 6 km. */
+private const val NEXT_TOWN_DEGREES = 0.06
 
 /** [[lng, lat], …] rings as GeoPoints. */
 private fun JsonArray.toRings(): List<List<GeoPoint>> = map { ring ->

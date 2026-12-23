@@ -4,19 +4,23 @@ namespace App\Services;
 
 use App\Enums\ReportReason;
 use App\Enums\ReportStatus;
+use App\Enums\Role;
 use App\Exceptions\ErrandConflict;
+use App\Mail\ReportFiledMail;
 use App\Models\AdminAuditLog;
 use App\Models\Errand;
 use App\Models\Report;
 use App\Models\User;
 use App\Notifications\PushNotice;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 /**
  * Reports about the other side of an errand (plan §5.1, §5.3, §9). Filing one
  * changes nothing by itself: the errand goes on, and the reported person isn't
- * told. An administrator reads it, acts where needed (call the errand off,
- * suspend the account) and closes it, and the reporter hears that it was
+ * told. The administrators get an email. One reads it, acts where needed (warn
+ * the person, call the errand off, suspend the account) and closes it, and the reporter hears that it was
  * looked at.
  */
 class Reports
@@ -35,7 +39,7 @@ class Reports
                 throw new ErrandConflict("You already reported this. We're looking into it.");
             }
 
-            return Report::create([
+            $report = Report::create([
                 'errand_id' => $errand->id,
                 'reporter_id' => $reporter->id,
                 'reported_id' => $reported->id,
@@ -44,7 +48,21 @@ class Reports
                 'details' => filled($details) ? $details : null,
                 'status' => ReportStatus::Open,
             ]);
+            DB::afterCommit(fn () => $this->tellAdministrators($report));
+
+            return $report;
         });
+    }
+
+    /** All but an administrator the report is about: the reported person isn't told. */
+    private function tellAdministrators(Report $report): void
+    {
+        User::whereHas('roles', fn (Builder $roles) => $roles->where('role', Role::Admin->value))
+            ->whereNull('suspended_at')
+            ->whereKeyNot($report->reported_id)
+            ->get()
+            // One email each, so the administrators' addresses stay apart.
+            ->each(fn (User $admin) => Mail::to($admin->email)->queue(new ReportFiledMail($report)));
     }
 
     /** Closes a report as resolved or dismissed. The note stays with the administrators. */

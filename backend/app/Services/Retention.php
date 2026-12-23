@@ -10,6 +10,7 @@ use App\Models\Errand;
 use App\Models\ErrandPhoto;
 use App\Models\RiderProfile;
 use App\Models\User;
+use App\Models\UserWarning;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -42,6 +43,7 @@ class Retention
         // Reports first: an errand they were holding is then cleaned up in the same run.
         return [
             'reports' => $this->deleteOldReports(),
+            'warnings' => UserWarning::where('created_at', '<', $this->cutoff('report_days'))->delete(),
             'errand details' => $this->removeErrandDetails(),
             'errand names' => $this->removeErrandNames(),
             'rider documents' => $this->lapseInactiveRiders(),

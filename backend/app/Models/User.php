@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ErrandStatus;
+use App\Enums\ReportStatus;
 use App\Enums\Role;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -56,10 +57,16 @@ class User extends Authenticatable
             : "users/{$this->id}/avatar?v={$this->avatar_updated_at?->timestamp}";
     }
 
-    /** The other side would rather be messaged than called. */
+    /** This person wants messages only: the other side never gets their number. */
     public function prefersMessages(): bool
     {
         return $this->contact_preference === 'message_only';
+    }
+
+    /** The number as the other side of an errand may see it. Administrators see it regardless. */
+    public function sharedMobile(): ?string
+    {
+        return $this->prefersMessages() ? null : $this->mobile;
     }
 
     /**
@@ -103,6 +110,20 @@ class User extends Authenticatable
     public function reportsFiled(): HasMany
     {
         return $this->hasMany(Report::class, 'reporter_id');
+    }
+
+    /** @return HasMany<Report, $this> Recent reports an administrator found to be true (config `patulod.reports.window_days`). */
+    public function confirmedReports(): HasMany
+    {
+        return $this->reportsReceived()
+            ->where('status', ReportStatus::Resolved->value)
+            ->where('closed_at', '>=', now()->subDays(config('patulod.reports.window_days')));
+    }
+
+    /** @return HasMany<UserWarning, $this> Latest first. */
+    public function warnings(): HasMany
+    {
+        return $this->hasMany(UserWarning::class)->latest('id');
     }
 
     /** An administrator is keeping this account out: see App\Services\Accounts. */

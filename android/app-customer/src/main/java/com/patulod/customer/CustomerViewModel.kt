@@ -12,6 +12,8 @@ import com.patulod.customer.di.RidesEnabled
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import com.patulod.core.model.Errand
+import com.patulod.core.model.ErrandRules
+import com.patulod.core.model.GeoPoint
 import com.patulod.core.model.MAX_PHOTOS_PER_KIND
 import com.patulod.core.model.Offer
 import com.patulod.core.model.PhotoKind
@@ -21,12 +23,14 @@ import com.patulod.core.network.ApiException
 import com.patulod.core.network.CancelErrand
 import com.patulod.core.network.ErrandDto
 import com.patulod.core.network.NewErrand
+import com.patulod.core.network.PinDto
 import com.patulod.core.network.ReviewDto
 import com.patulod.core.network.ServiceAreaDto
 import com.patulod.core.network.apiCall
 import com.patulod.core.network.toErrand
 import com.patulod.core.network.toOffer
 import com.patulod.core.network.toProfile
+import com.patulod.core.network.toRules
 import com.patulod.core.network.toSavedPlace
 import com.patulod.core.network.NewSavedPlace
 import com.patulod.core.model.SavedPlace
@@ -59,6 +63,8 @@ data class CustomerUiState(
     val ridesEnabled: Boolean,
     /** The areas Komyuter serves, for the post-errand form. */
     val areas: List<ServiceAreaDto> = emptyList(),
+    /** The fee suggestion's rates and the item limits: the app's own until the API answers. */
+    val rules: ErrandRules = ErrandRules(),
     /** The first load is still under way. */
     val loading: Boolean = true,
     /** Why nothing could be loaded, shown until a load works. */
@@ -137,6 +143,7 @@ class CustomerViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { loadAreas() }
+        viewModelScope.launch { loadRules() }
         viewModelScope.launch { showCached() }
         loadSavedPlaces()
         viewModelScope.launch {
@@ -413,9 +420,31 @@ class CustomerViewModel @Inject constructor(
         }
     }
 
-    /** Loads the areas if the first try failed (the form needs them). */
+    private suspend fun loadRules() {
+        try {
+            val rules = apiCall { session.api.errandRules() }.toRules()
+            _state.update { it.copy(rules = rules) }
+        } catch (_: ApiException) {
+            // The app's own rates and limits do meanwhile; the API checks what is posted.
+        }
+    }
+
+    /** Loads the areas if the first try failed (the form needs them), and the rules that go with them. */
     fun ensureAreas() {
-        if (_state.value.areas.isEmpty()) viewModelScope.launch { loadAreas() }
+        if (_state.value.areas.isNotEmpty()) return
+        viewModelScope.launch { loadAreas() }
+        viewModelScope.launch { loadRules() }
+    }
+
+    /** Someone wanted a place Komyuter doesn't serve. Only its town is counted; a miss is no loss. */
+    fun countOutside(point: GeoPoint) {
+        viewModelScope.launch {
+            try {
+                apiCall { session.api.countOutside(PinDto(point.latitude, point.longitude)) }
+            } catch (_: ApiException) {
+                // Nothing to tell anyone.
+            }
+        }
     }
 
     private fun act(onDone: (Boolean) -> Unit = {}, call: suspend () -> ErrandDto) {

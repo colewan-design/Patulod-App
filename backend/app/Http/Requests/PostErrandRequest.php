@@ -15,8 +15,7 @@ use Illuminate\Validation\Validator;
  * pickup and drop-off, the customer's fee suggestion and, for pabili, the
  * purchase budget and who pays for the goods first.
  *
- * Each stop names its service area. A map pin is optional (it needs a Mapbox
- * token on the phone); when there is one, it must fall inside that area.
+ * Each stop names its service area and carries a map pin inside it.
  * The road distance comes from the phone, which already asked Mapbox for the
  * route; it is for information only and sets no fee.
  * The client sends an Idempotency-Key header so a retry never posts twice.
@@ -41,7 +40,7 @@ class PostErrandRequest extends FormRequest
             ...$this->stopRules('dropoff'),
             'distance_meters' => ['nullable', 'integer', 'min:1', 'max:200000'],
             'suggested_fee' => ['nullable', ...$centavos(1_000_000)],
-            'purchase_budget' => ['nullable', 'required_if:category,pabili', 'prohibited_unless:category,pabili', ...$centavos(2_000_000)],
+            'purchase_budget' => ['nullable', 'required_if:category,pabili', 'prohibited_unless:category,pabili', ...$centavos(config('patulod.items.max_purchase_budget'))],
             'purchase_funding' => ['nullable', 'required_if:category,pabili', 'prohibited_unless:category,pabili', Rule::enum(PurchaseFunding::class)],
             'payment_method' => ['required', Rule::enum(PaymentMethod::class)],
             'needed_by' => ['nullable', 'date', 'after:now', 'before:'.now()->addHours(config('patulod.errands.max_lead_hours'))->toIso8601String()],
@@ -54,6 +53,9 @@ class PostErrandRequest extends FormRequest
             'idempotency_key.required' => 'Send an Idempotency-Key header with each new errand.',
             'category.in' => "Komyuter can't take that kind of errand yet.",
             'purchase_budget.required_if' => 'Say how much the items may cost, up to.',
+            'purchase_budget.max' => 'A pabili can cost up to ₱'.number_format(config('patulod.items.max_purchase_budget') / 100).'.',
+            'pickup.latitude.required' => 'Pin the pickup on the map.',
+            'dropoff.latitude.required' => 'Pin the drop-off on the map.',
             'purchase_funding.required_if' => 'Say who pays for the items first.',
             'pickup.service_area_id.exists' => 'Choose an area Komyuter serves.',
             'dropoff.service_area_id.exists' => 'Choose an area Komyuter serves.',
@@ -61,7 +63,7 @@ class PostErrandRequest extends FormRequest
         ];
     }
 
-    /** A pin, when given, has to be inside the area the customer chose for that stop. */
+    /** A pin has to be inside the area the customer chose for that stop. */
     public function after(): array
     {
         return [
@@ -77,7 +79,7 @@ class PostErrandRequest extends FormRequest
 
                     $area = ServiceArea::find($this->input("{$stop}.service_area_id"));
                     if ($area !== null && ! $area->contains((float) $latitude, (float) $longitude)) {
-                        $validator->errors()->add("{$stop}.latitude", "That pin is outside {$area->name}. Move it, or choose the right area.");
+                        $validator->errors()->add("{$stop}.latitude", ServiceArea::outsideMessage($area, (float) $latitude, (float) $longitude));
                     }
                 }
             },
@@ -94,8 +96,8 @@ class PostErrandRequest extends FormRequest
             "{$stop}.landmark" => ['nullable', 'string', 'max:160'],
             "{$stop}.locality" => ['nullable', 'string', 'max:60'],
             "{$stop}.service_area_id" => ['required', 'integer', Rule::exists('service_areas', 'id')->where('enabled', true)],
-            "{$stop}.latitude" => ['nullable', "required_with:{$stop}.longitude", 'numeric', 'between:-90,90'],
-            "{$stop}.longitude" => ['nullable', "required_with:{$stop}.latitude", 'numeric', 'between:-180,180'],
+            "{$stop}.latitude" => ['required', 'numeric', 'between:-90,90'],
+            "{$stop}.longitude" => ['required', 'numeric', 'between:-180,180'],
         ];
     }
 }

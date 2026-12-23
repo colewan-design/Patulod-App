@@ -154,12 +154,88 @@ class ErrandTest extends TestCase
         $this->assertSame(0, Errand::count());
     }
 
-    public function test_a_stop_without_a_pin_needs_only_its_area(): void
+    public function test_both_stops_need_a_pin_inside_an_area_we_serve(): void
     {
-        $this->postErrand(User::factory()->create(), $this->parcel([
-            'pickup' => ['latitude' => null, 'longitude' => null],
-            'dropoff' => ['latitude' => null, 'longitude' => null, 'service_area_id' => $this->areaId('la-trinidad'), 'locality' => 'Pico'],
-        ]))->assertCreated()->assertJsonPath('dropoff.area', 'Pico, La Trinidad')->assertJsonPath('dropoff.latitude', null);
+        $customer = User::factory()->create();
+
+        $this->postErrand($customer, $this->parcel(['pickup' => ['latitude' => null, 'longitude' => null]]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['pickup.latitude' => 'Pin the pickup on the map.']);
+        // Asin Road in Tuba, just past the Baguio boundary.
+        $this->postErrand($customer, $this->parcel(['dropoff' => ['latitude' => 16.4030, 'longitude' => 120.5080]]))
+            ->assertJsonValidationErrors(['dropoff.latitude' => "We're not there yet. Komyuter serves Baguio City and La Trinidad."]);
+        // In La Trinidad, with Baguio City chosen.
+        $this->postErrand($customer, $this->parcel(['dropoff' => ['latitude' => 16.4616, 'longitude' => 120.5877]]))
+            ->assertJsonValidationErrors(['dropoff.latitude' => 'That pin is outside Baguio City.']);
+
+        // Between the two is fine.
+        $this->postErrand($customer, $this->parcel([
+            'dropoff' => ['latitude' => 16.4616, 'longitude' => 120.5877, 'service_area_id' => $this->areaId('la-trinidad'), 'locality' => 'Pico'],
+        ]))->assertCreated()->assertJsonPath('dropoff.area', 'Pico, La Trinidad');
+    }
+
+    public function test_a_pabili_costs_no_more_than_the_limit(): void
+    {
+        $customer = User::factory()->create();
+        $this->postErrand($customer, $this->pabili(['purchase_budget' => 300_001]))
+            ->assertJsonValidationErrors(['purchase_budget' => 'A pabili can cost up to ₱3,000.']);
+        $this->postErrand($customer, $this->pabili(['purchase_budget' => 300_000]))->assertCreated();
+    }
+
+    public function test_the_apps_read_the_fee_rates_and_limits(): void
+    {
+        $this->getJson('/api/v1/errand-rules')->assertOk()
+            ->assertJsonPath('fees', ['base' => 6000, 'base_meters' => 2000, 'per_km' => 1000, 'extras' => ['pabili' => 3000, 'queueing' => 5000]])
+            ->assertJsonPath('items.max_purchase_budget', 300000);
+    }
+
+    public function test_requests_from_outside_are_counted_by_town_only(): void
+    {
+        $customer = User::factory()->create();
+        $ask = fn (float $latitude, float $longitude) => $this->actingAs($customer, 'sanctum')
+            ->postJson('/api/v1/outside-areas', compact('latitude', 'longitude'));
+        $ask(16.4030, 120.5080)->assertNoContent();     // Tuba
+        $ask(16.4030, 120.5081)->assertNoContent();
+        $ask(14.5995, 120.9842)->assertNoContent();     // Manila
+        $ask(16.41312, 120.59666)->assertNoContent();   // Session Road: served, so not counted
+
+        $month = now()->format('Y-m');
+        $this->app['auth']->forgetGuards();
+        $this->actingAs(User::factory()->admin()->create(), 'web')->getJson('/api/v1/admin/outside-areas')->assertOk()
+            ->assertExactJson([
+                ['month' => $month, 'town' => 'Tuba', 'requests' => 2],
+                ['month' => $month, 'town' => 'Elsewhere', 'requests' => 1],
+            ]);
+    }
+
+    public function test_phone_numbers_go_with_the_conversation(): void
+    {
+        $this->freezeSecond();
+        $rider = User::factory()->rider()->create();
+        $errand = Errand::factory()->assignedTo($rider)->create();
+        $customer = $errand->customer;
+        $seen = function () use ($errand, $rider, $customer): array {
+            $this->app['auth']->forgetGuards();
+            $forRider = $this->actingAs($rider->fresh(), 'sanctum')->getJson("/api/v1/errands/{$errand->id}")->assertOk()->json('customer.mobile');
+            $this->app['auth']->forgetGuards();
+
+            return [$forRider, $this->actingAs($customer->fresh(), 'sanctum')->getJson("/api/v1/errands/{$errand->id}")->assertOk()->json('rider.mobile')];
+        };
+
+        $this->assertSame([$customer->mobile, $rider->mobile], $seen());
+
+        $errand->forceFill(['status' => ErrandStatus::Completed, 'completed_at' => now()])->save();
+        $this->travel(23)->hours();
+        $this->assertSame([$customer->mobile, $rider->mobile], $seen());
+        $this->travel(2)->hours();
+        $this->assertSame([null, null], $seen());
+
+        // "Message only" keeps the number private even while the errand runs.
+        $errand->forceFill(['status' => ErrandStatus::Assigned, 'completed_at' => null])->save();
+        $customer->forceFill(['contact_preference' => 'message_only'])->save();
+        $this->assertSame([null, $rider->mobile], $seen());
+        $rider->forceFill(['contact_preference' => 'message_only'])->save();
+        $this->assertSame([null, null], $seen());
     }
 
     public function test_rides_can_be_posted_once_switched_on(): void

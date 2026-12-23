@@ -1,6 +1,7 @@
 package com.patulod.feature.account
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -45,8 +47,10 @@ import com.patulod.core.designsystem.PatulodTextField
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PrimaryButton
 import com.patulod.core.designsystem.Radii
+import com.patulod.core.designsystem.dial
 import com.patulod.core.model.ErrandSide
 import com.patulod.core.model.ReportReason
+import com.patulod.core.model.SafetyCopy
 import com.patulod.core.network.ApiException
 import com.patulod.core.network.NewBlock
 import com.patulod.core.network.NewReport
@@ -144,6 +148,7 @@ fun ReportSheet(
     onDone: (message: String, blocked: Boolean) -> Unit,
 ) {
     val colors = PatulodTheme.colors
+    val context = LocalContext.current
     val vm: ReportViewModel = viewModel(key = "report") { ReportViewModel(session) }
     val state by vm.state.collectAsStateWithLifecycle()
     var chosen by rememberSaveable(target.errandId, target.offerId) { mutableStateOf<String?>(null) }
@@ -177,6 +182,18 @@ fun ReportSheet(
                 text = "Komyuter looks into every report. ${target.who.replaceFirstChar { it.uppercase() }} isn't told.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.inkSecondary,
+            )
+            Text(
+                text = "In danger? Call ${SafetyCopy.EMERGENCY_NUMBER} first",
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.danger,
+                modifier = Modifier
+                    .padding(top = 12.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.dangerSoft)
+                    .clickable(role = Role.Button, onClickLabel = "Call ${SafetyCopy.EMERGENCY_NUMBER}") { context.dial(SafetyCopy.EMERGENCY_NUMBER) }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
             )
             Spacer(Modifier.height(14.dp))
 
@@ -241,6 +258,12 @@ fun ReportSheet(
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.danger, modifier = Modifier.padding(top = 12.dp))
             }
 
+            Text(
+                text = SafetyCopy.REPORT_LIMITS,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkSecondary,
+                modifier = Modifier.padding(top = 14.dp),
+            )
             Spacer(Modifier.height(16.dp))
             PrimaryButton(
                 text = when {

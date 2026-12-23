@@ -83,7 +83,9 @@ import com.patulod.core.maps.PlaceSearch
 import com.patulod.core.maps.PlaceSuggestion
 import com.patulod.core.maps.RouteMap
 import com.patulod.core.maps.rememberRoute
-import com.patulod.core.model.FareGuide
+import com.patulod.core.model.ErrandCategory
+import com.patulod.core.model.FeeGuide
+import com.patulod.core.model.GeoPoint
 import com.patulod.core.model.SavedPlace
 import com.patulod.core.network.ServiceAreaDto
 import com.patulod.core.network.box
@@ -111,6 +113,7 @@ internal fun RidePlanStep(
     savedPlaces: List<SavedPlace>,
     search: PlaceSearch?,
     say: (String) -> Unit,
+    onOutside: (GeoPoint) -> Unit,
     startWith: RideField,
     onBack: () -> Unit,
     onPlanned: () -> Unit,
@@ -151,6 +154,7 @@ internal fun RidePlanStep(
         }
         val problem = stop.fill(place, fromNameField = true, areas = areas)
         if (problem != null) {
+            onOutside(place.point)
             say(problem)
             return false
         }
@@ -439,7 +443,9 @@ internal fun RideConfirmStep(
     errors: Map<String, String>,
     search: PlaceSearch?,
     say: (String) -> Unit,
+    onOutside: (GeoPoint) -> Unit,
     savedPlaces: List<SavedPlace>,
+    fees: FeeGuide,
     feeText: String,
     onFeeText: (String) -> Unit,
     note: String,
@@ -458,7 +464,7 @@ internal fun RideConfirmStep(
     var choosingTime by remember { mutableStateOf(false) }
     // One road route for the map and for the distance, time and fare shown on the sheet.
     val route = rememberRoute(pickup.pin, dropoff.pin)
-    val suggested = route?.let { FareGuide.suggest(it.distanceMeters) }
+    val suggested = route?.let { fees.suggest(it.distanceMeters, ErrandCategory.Ride) }
     val suggestedPesos = suggested?.let { (it.centavos / 100).toString() }
 
     // The suggestion fills an empty fare, and follows the route when a stop changes,
@@ -517,7 +523,7 @@ internal fun RideConfirmStep(
                 PrimaryButton(
                     text = when {
                         busy -> "Finding riders…"
-                        !ready -> "Add the street for each stop"
+                        !ready -> "Add the street and pin for each stop"
                         else -> "Find riders"
                     },
                     enabled = ready && !busy,
@@ -577,12 +583,12 @@ internal fun RideConfirmStep(
             }
         }
 
-        // A typed stop has a name but no street yet: ask for it here.
+        // A typed stop has a name but no street or pin yet: ask for them here.
         if (!pickup.isComplete) {
-            StopFields("Pickup street", "Place name, like Home", pickup, areas, errors, "pickup", search, say, savedPlaces)
+            StopFields("Pickup street", "Place name, like Home", pickup, areas, errors, "pickup", search, say, onOutside, savedPlaces)
         }
         if (!dropoff.isComplete) {
-            StopFields("Destination street", "Place name, like SM City Baguio", dropoff, areas, errors, "dropoff", search, say, savedPlaces)
+            StopFields("Destination street", "Place name, like SM City Baguio", dropoff, areas, errors, "dropoff", search, say, onOutside, savedPlaces)
         }
 
         FieldLabel("Suggest a fare")

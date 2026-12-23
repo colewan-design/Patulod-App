@@ -25,8 +25,9 @@ export default function Privacy() {
       <ul>
         <li><strong>Your account:</strong> name, email, mobile number, whether you prefer calls or messages, and a profile photo if you add one.</li>
         <li><strong>Errands:</strong> what you ask for, the addresses, landmarks and map pins you enter, fees, offers, messages, photos and ratings, plus places you save.</li>
-        <li><strong>Rider applications:</strong> motorcycle details, plate number, license number and expiry date, and photos of your license, OR/CR and face.</li>
-        <li><strong>Safety:</strong> reports, blocks, and decisions our administrators make about an account.</li>
+        <li><strong>Rider applications:</strong> motorcycle details, plate number, license number and expiry date, and photos of your license, OR/CR and face. If the motorcycle isn’t registered to you, also its owner’s signed authorization, so tell the owner you’re sending it.</li>
+        <li><strong>Safety:</strong> reports, blocks, warnings, and decisions our administrators make about an account.</li>
+        <li><strong>Places we don’t serve yet:</strong> if you pick one, we add to a count for that town. We don’t keep the place or who asked.</li>
         <li><strong>Technical details:</strong> when you last used the app, a notification address for your phone, and server logs that include IP addresses.</li>
         <li><strong>Early access:</strong> your email, and whether you’re interested as a customer or a rider.</li>
       </ul>
@@ -38,8 +39,9 @@ export default function Privacy() {
       <h2>Who sees it</h2>
       <ul>
         <li><strong>Riders looking for errands</strong> see what you need, your reference photos and the general area. They see the pickup address only when it’s a store or restaurant.</li>
-        <li><strong>The rider you choose</strong> sees your first name, photo, mobile number, and the full addresses and pins.</li>
-        <li><strong>Customers</strong> see the first name, photo, motorcycle, plate number and ratings of riders who send them offers, and the mobile number of the rider they choose.</li>
+        <li><strong>The rider you choose</strong> sees your first name, photo, and the full addresses and pins.</li>
+        <li><strong>Customers</strong> see the first name, photo, motorcycle, plate number and ratings of riders who send them offers.</li>
+        <li><strong>Mobile numbers</strong> are shown to the customer and the chosen rider from the moment the rider is chosen until 24 hours after the errand ends. If you choose “message only” in your account, the other person never sees yours.</li>
         <li><strong>Our administrators</strong> can see accounts, errands and rider documents. They can read a conversation only when someone has reported that errand.</li>
         <li><strong>Companies that run parts of the service:</strong> Hostinger (servers and email), Mapbox (maps, address search and routes) and Google Firebase (phone notifications). They may process data outside the Philippines.</li>
         <li><strong>Authorities,</strong> when the law requires it.</li>
@@ -51,7 +53,7 @@ export default function Privacy() {
         <li><strong>The basic record of an errand</strong> (dates, areas, fees and ratings): 2 years after it ends. Then we remove its link to you.</li>
         <li><strong>Rider document photos:</strong> while you’re an active rider. If you don’t use Komyuter for 90 days, we delete them, and you’d need to apply again to ride. The rest of the application goes 90 days after that.</li>
         <li><strong>Rejected or abandoned rider applications:</strong> 90 days after the decision, or after you were last active.</li>
-        <li><strong>Reports, and the errands they’re about:</strong> 1 year after we close the report.</li>
+        <li><strong>Reports, and the errands they’re about:</strong> 1 year after we close the report. <strong>Warnings:</strong> 1 year.</li>
         <li><strong>A suspended rider’s application:</strong> for as long as the suspension lasts.</li>
         <li><strong>Notifications in the app:</strong> 60 days. <strong>Web server logs:</strong> about 14 days.</li>
         <li><strong>The early-access list:</strong> until Komyuter has opened and we’ve told you, or until you ask us to remove you.</li>

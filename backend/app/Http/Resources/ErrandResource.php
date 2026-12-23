@@ -13,7 +13,9 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * An errand as the person asking may see it (plan §7, §9).
  *
  * - Its customer and its assigned rider see everything, including the other
- *   side's first name and mobile number.
+ *   side's first name. The mobile number goes with the conversation: once
+ *   messaging closes it is withheld again, and someone who chose messages
+ *   only never shares theirs.
  * - A rider browsing open errands sees what to do, the fees, the areas, the
  *   customer's reference photos, and the pickup's street only for stores and
  *   restaurants. Never the customer's name or number, the drop-off street, a
@@ -31,6 +33,7 @@ class ErrandResource extends JsonResource
         $isCustomer = $viewerId !== null && $viewerId === $this->customer_id;
         $isRider = $viewerId !== null && $viewerId === $this->rider_id;
         $isParty = $isCustomer || $isRider;
+        $canMessage = $isParty && $this->acceptsMessages();
         $myReview = $isParty && $this->relationLoaded('reviews') ? $this->reviews->firstWhere('reviewer_id', $viewerId) : null;
         $myOffer = ! $isCustomer && $this->relationLoaded('offers') ? $this->offers->firstWhere('rider_id', $viewerId) : null;
 
@@ -60,18 +63,18 @@ class ErrandResource extends JsonResource
             'cancel_reason' => $isParty ? $this->cancel_reason : null,
             'offer_count' => $isCustomer && $this->status === ErrandStatus::Open ? (int) ($this->pending_offers_count ?? 0) : 0,
             'rider' => $isParty && $this->rider !== null
-                ? (new RiderSummaryResource($this->rider))->withContact()
+                ? (new RiderSummaryResource($this->rider))->withContact($canMessage)
                 : null,
             'customer' => $isRider ? [
                 'name' => $this->customer->firstName(),
-                'mobile' => $this->customer->mobile,
+                'mobile' => $canMessage ? $this->customer->sharedMobile() : null,
                 'avatar_url' => $this->customer->avatarUrl(),
                 'prefers_messages' => $this->customer->prefersMessages(),
             ] : null,
             'my_offer' => $myOffer === null ? null : new OfferResource($myOffer),
             'my_review' => $myReview === null ? null : ['rating' => $myReview->rating, 'comment' => $myReview->comment],
             'can_review' => $isParty && $this->rider_id !== null && $this->status === ErrandStatus::Completed && $myReview === null,
-            'can_message' => $isParty && $this->acceptsMessages(),
+            'can_message' => $canMessage,
             // The other side's messages this person hasn't opened yet.
             'unread_messages' => $isParty ? (int) ($this->unread_messages_count ?? 0) : 0,
             'photos' => $this->whenLoaded('photos', fn () => $this->photos

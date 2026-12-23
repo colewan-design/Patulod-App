@@ -20,12 +20,24 @@ class ReportResource extends JsonResource
         $person = fn (?User $user): ?array => $user === null ? null : [
             ...$user->only(['id', 'name', 'email', 'mobile']),
             'suspended' => $user->isSuspended(),
+            // Counted for the reported person on the detail only.
+            ...(isset($user->confirmed_reports_count) ? [
+                'confirmed_reports' => (int) $user->confirmed_reports_count,
+                'warnings' => (int) $user->warnings_count,
+                'review_suggested' => $user->confirmed_reports_count >= config('patulod.reports.review_after'),
+            ] : []),
         ];
+        // By the end of the day it came in, Philippine time, or within a few days.
+        $answerBy = $this->reason->isUrgent()
+            ? $this->created_at->copy()->setTimezone('Asia/Manila')->endOfDay()
+            : $this->created_at->copy()->addDays(config('patulod.reports.answer_days'));
 
         return [
             'id' => $this->id,
             'status' => $this->status->value,
             'reason' => $this->reason->value,
+            'urgent' => $this->reason->isUrgent(),
+            'answer_by' => $answerBy->toIso8601String(),
             'details' => $this->details,
             'reporter_role' => $this->reporter_role,
             'reporter' => $person($this->reporter),

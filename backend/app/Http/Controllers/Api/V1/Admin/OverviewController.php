@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Enums\ErrandStatus;
+use App\Enums\ReportReason;
 use App\Enums\ReportStatus;
 use App\Enums\RiderStatus;
 use App\Http\Controllers\Controller;
@@ -15,6 +16,7 @@ use App\Models\ServiceArea;
 use App\Models\User;
 use App\Services\CancellationReviews;
 use App\Services\Errands;
+use App\Services\OutsideAreas;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -44,10 +46,17 @@ class OverviewController extends Controller
             'cancellation_reviews' => $cancellations->due()->count(),
             'reports' => [
                 'open' => Report::where('status', ReportStatus::Open->value)->count(),
+                'urgent' => Report::where('status', ReportStatus::Open->value)->whereIn('reason', ReportReason::urgent())->count(),
                 'filed_7d' => Report::where('created_at', '>=', $weekAgo)->count(),
             ],
             'suspended_users' => User::whereNotNull('suspended_at')->count(),
         ]);
+    }
+
+    /** Requests from towns Komyuter doesn't serve, by month. */
+    public function outsideAreas(OutsideAreas $outside): JsonResponse
+    {
+        return response()->json($outside->recent());
     }
 
     public function auditLogs(Request $request): AnonymousResourceCollection

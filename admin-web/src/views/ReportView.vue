@@ -10,6 +10,7 @@
       <div class="d-flex flex-wrap align-center ga-3 mb-2">
         <h1 class="page-title">{{ reasonLabel(report.reason) }}</h1>
         <report-status-chip :status="report.status" />
+        <v-chip v-if="report.urgent && report.status === 'open'" color="error" class="font-weight-bold">Today</v-chip>
         <v-spacer />
         <template v-if="report.status === 'open'">
           <v-btn variant="outlined" size="large" @click="openClose('dismissed')">No action needed</v-btn>
@@ -17,7 +18,7 @@
         </template>
       </div>
       <p class="muted mb-6">
-        {{ report.reporter_role === 'customer' ? 'A customer about a rider' : 'A rider about the customer' }}, {{ formatDateTime(report.filed_at) }}
+        {{ report.reporter_role === 'customer' ? 'A customer about a rider' : 'A rider about the customer' }}, {{ formatDateTime(report.filed_at) }}<template v-if="report.status === 'open'">. Answer by {{ formatDateTime(report.answer_by) }}.</template>
       </p>
 
       <v-alert v-if="report.status !== 'open'" type="info" variant="tonal" class="mb-6" :title="closedTitle">{{ report.note }}</v-alert>
@@ -38,8 +39,17 @@
               </div>
               <v-chip v-if="person.user.suspended" color="error" class="font-weight-bold">Suspended</v-chip>
               <v-spacer />
+              <v-btn
+                v-if="person.user.id === report.reported.id && !person.user.suspended"
+                variant="outlined"
+                @click="openWarn"
+              >Warn</v-btn>
               <v-btn variant="outlined" :to="{ name: 'user', params: { id: String(person.user.id) } }">Account</v-btn>
             </div>
+            <p v-if="person.user.confirmed_reports !== undefined" class="text-body-2 mt-3 mb-0" :class="person.user.review_suggested ? 'text-error font-weight-bold' : 'muted'">
+              Confirmed reports in the last 90 days: {{ person.user.confirmed_reports }}. Warnings: {{ person.user.warnings }}.
+              <template v-if="person.user.review_suggested">That's enough to suspend the account.</template>
+            </p>
           </v-card>
 
           <v-card v-if="report.earlier.length" class="pa-5">
@@ -107,6 +117,8 @@
       :error="closeError"
       @submit="close"
     />
+
+    <warn-dialog v-if="report" v-model="warnOpen" :user-id="report.reported.id" @warned="fetchOne(id)" />
   </div>
 </template>
 
@@ -116,6 +128,7 @@ import { mdiArrowLeft } from '@mdi/js'
 import ErrandStatusChip from '../components/ErrandStatusChip.vue'
 import ReasonDialog from '../components/ReasonDialog.vue'
 import ReportStatusChip from '../components/ReportStatusChip.vue'
+import WarnDialog from '../components/WarnDialog.vue'
 import { useReportStore } from '../stores/reports'
 import { useSnackbarStore } from '../stores/snackbar'
 import { fieldErrors, messageOf } from '../api/http'
@@ -123,12 +136,13 @@ import { dateTime, mobile, relative, reportReason } from '../utils/format'
 
 export default {
   name: 'ReportView',
-  components: { ErrandStatusChip, ReasonDialog, ReportStatusChip },
+  components: { ErrandStatusChip, ReasonDialog, ReportStatusChip, WarnDialog },
   props: {
     id: { type: String, required: true },
   },
   data() {
     return {
+      warnOpen: false,
       closeOpen: false,
       closing: false,
       closeError: '',
@@ -173,6 +187,9 @@ export default {
       } finally {
         this.loadingMessages = false
       }
+    },
+    openWarn() {
+      this.warnOpen = true
     },
     openClose(outcome) {
       this.outcome = outcome

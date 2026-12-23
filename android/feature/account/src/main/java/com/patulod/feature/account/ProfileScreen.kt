@@ -208,9 +208,9 @@ fun ProfileScreen(session: Session, user: UserDto, audience: String, onBack: () 
                 )
                 Text(
                     text = if (vm.preference == ContactPreference.MessageOnly) {
-                        "The other side is asked to message you in the app rather than call."
+                        "The other person never sees your number, so they can't call you, even if they can't find you. Watch for messages while an errand is on."
                     } else {
-                        "The other side may call your number or message you in the app."
+                        "The customer or rider on your errand sees your number from the moment a rider is chosen until 24 hours after it ends."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkSecondary,

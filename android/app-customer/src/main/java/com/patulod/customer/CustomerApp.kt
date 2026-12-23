@@ -311,6 +311,8 @@ private fun SignedIn(
                         PostErrandScreen(
                             initialCategory = category,
                             areas = state.areas,
+                            rules = state.rules,
+                            onOutside = viewModel::countOutside,
                             onBack = {
                                 viewModel.clearDraftPhotos()
                                 nav.popBackStack()
@@ -499,6 +501,8 @@ private fun SignedIn(
                         areas = state.areas,
                         onBack = { nav.popBackStack() },
                         onAdd = viewModel::addSavedPlace,
+                        onOutside = viewModel::countOutside,
+                        say = say,
                         onDelete = viewModel::deleteSavedPlace,
                     )
                 }

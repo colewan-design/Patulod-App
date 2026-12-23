@@ -212,7 +212,7 @@ fun ActiveErrandScreen(
         errand.customerName?.let { InfoRow(if (ride) "Passenger" else "Customer", it) }
         if (errand.customerPrefersMessages && !errand.status.isTerminal) {
             Text(
-                text = "${customerFirst ?: "They"} would rather be messaged than called.",
+                text = "${customerFirst ?: "The customer"} takes messages only, so their number isn't shown.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.inkSecondary,
             )

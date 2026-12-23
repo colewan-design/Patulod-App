@@ -60,6 +60,7 @@ const ACTIONS = {
   'service_area.updated': 'Changed a service area',
   'errand.cancelled': 'Cancelled an errand',
   'user.suspended': 'Suspended an account',
+  'user.warned': 'Warned a person',
   'user.reinstated': 'Let an account back in',
   'report.resolved': 'Closed a report: acted on it',
   'report.dismissed': 'Closed a report: no action needed',
@@ -75,7 +76,7 @@ const LINKS = {
 
 const ERRAND_PHOTOS = { reference: 'reference', pickup: 'proof-of-pickup', completion: 'proof-of-completion' }
 
-const DOCUMENTS = { license_photo: "driver's license", orcr_photo: 'OR/CR', selfie: 'selfie' }
+const DOCUMENTS = { license_photo: "driver's license", orcr_photo: 'OR/CR', selfie: 'selfie', owner_authorization: "owner's authorization" }
 
 export default {
   name: 'AuditLogView',

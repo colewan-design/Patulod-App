@@ -26,7 +26,7 @@ class RiderApplications
     /**
      * Sends a first application, or a new one after a rejection.
      *
-     * @param  array{vehicle_type: string, plate_number: string, license_number: string, license_expires_on: string}  $details
+     * @param  array{vehicle_type: string, plate_number: string, license_number: string, license_expires_on: string, owns_motorcycle?: bool}  $details
      * @param  array<string, UploadedFile>  $photos  keyed by RiderDocumentType value
      */
     public function submit(User $user, array $details, array $photos): RiderProfile
@@ -43,10 +43,9 @@ class RiderApplications
 
         // Files first, then the rows; if the rows fail, the new files go.
         $stored = [];
-        foreach (RiderDocumentType::cases() as $type) {
-            $file = $photos[$type->value];
+        foreach ($photos as $type => $file) {
             $stored[] = [
-                'type' => $type,
+                'type' => RiderDocumentType::from($type),
                 'path' => $file->store("rider-documents/{$user->id}", self::DISK),
                 'mime' => $file->getMimeType(),
                 'size' => $file->getSize(),
@@ -59,6 +58,8 @@ class RiderApplications
                     ...$details,
                     'status' => RiderStatus::Pending,
                     'is_available' => false,
+                    // The form asks for it every time (SubmitRiderApplicationRequest).
+                    'adult_confirmed_at' => now(),
                     'submitted_at' => now(),
                     'reviewed_at' => null,
                     'reviewed_by' => null,
@@ -83,10 +84,11 @@ class RiderApplications
         return $profile->load('documents');
     }
 
-    public function approve(RiderProfile $profile, User $admin): RiderProfile
+    /** @param  list<string>  $checks  what the administrator checked, for the audit log */
+    public function approve(RiderProfile $profile, User $admin, array $checks = []): RiderProfile
     {
         return $this->decide($profile, $admin, [RiderStatus::Pending], RiderStatus::Approved, 'rider.approved', null,
-            'Only an application waiting for review can be approved.');
+            'Only an application waiting for review can be approved.', $checks === [] ? [] : ['checks' => $checks]);
     }
 
     public function reject(RiderProfile $profile, User $admin, string $reason): RiderProfile
@@ -116,12 +118,13 @@ class RiderApplications
         string $action,
         ?string $reason,
         string $conflict,
+        array $meta = [],
     ): RiderProfile {
         if ($profile->user_id === $admin->id) {
             throw new RiderStatusConflict('Another administrator has to review your own rider account.');
         }
 
-        return DB::transaction(function () use ($profile, $admin, $from, $to, $action, $reason, $conflict) {
+        return DB::transaction(function () use ($profile, $admin, $from, $to, $action, $reason, $conflict, $meta) {
             $profile = RiderProfile::whereKey($profile->getKey())->lockForUpdate()->firstOrFail();
             $was = $profile->status;
             if (! in_array($was, $from, true)) {
@@ -142,7 +145,7 @@ class RiderApplications
                 $profile->user->revokeRole(Role::Rider);
             }
 
-            AdminAuditLog::record($admin, $action, $profile, $reason, ['from' => $was->value, 'to' => $to->value]);
+            AdminAuditLog::record($admin, $action, $profile, $reason, ['from' => $was->value, 'to' => $to->value, ...$meta]);
 
             return $profile->load('user', 'documents', 'reviewer');
         });

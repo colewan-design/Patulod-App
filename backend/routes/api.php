@@ -12,8 +12,10 @@ use App\Http\Controllers\Api\V1\ErrandOfferController;
 use App\Http\Controllers\Api\V1\ErrandPhotoController;
 use App\Http\Controllers\Api\V1\ErrandReportController;
 use App\Http\Controllers\Api\V1\ErrandReviewController;
+use App\Http\Controllers\Api\V1\ErrandRulesController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\OutsideAreaController;
 use App\Http\Controllers\Api\V1\RealtimeController;
 use App\Http\Controllers\Api\V1\RiderApplicationController;
 use App\Http\Controllers\Api\V1\RiderAvailabilityController;
@@ -38,6 +40,7 @@ Route::prefix('v1')->group(function () {
     Route::post('auth/email-code', [AuthController::class, 'requestCode'])->middleware('throttle:email-code');
     Route::post('auth/verify', [AuthController::class, 'verify'])->middleware('throttle:verify-code');
     Route::get('service-areas', [ServiceAreaController::class, 'index']);
+    Route::get('errand-rules', ErrandRulesController::class);
     Route::post('early-access', EarlyAccessController::class)->middleware('throttle:early-access');
 
     Route::middleware('auth:sanctum')->group(function () {
@@ -56,6 +59,8 @@ Route::prefix('v1')->group(function () {
         Route::delete('me/places/{place}', [SavedPlaceController::class, 'destroy']);
         Route::get('me/blocks', [BlockController::class, 'index']);
         Route::delete('me/blocks/{user}', [BlockController::class, 'destroy'])->whereNumber('user');
+
+        Route::post('outside-areas', OutsideAreaController::class)->middleware('throttle:outside-areas');
 
         // The in-app history, one per app (?app=customer or rider).
         Route::get('notifications', [NotificationController::class, 'index']);
@@ -128,6 +133,7 @@ Route::prefix('v1')->group(function () {
             Route::get('users', [Admin\UserController::class, 'index']);
             Route::get('users/{user}', [Admin\UserController::class, 'show']);
             Route::post('users/{user}/suspend', [Admin\UserController::class, 'suspend']);
+            Route::post('users/{user}/warn', [Admin\UserController::class, 'warn']);
             Route::post('users/{user}/reinstate', [Admin\UserController::class, 'reinstate']);
 
             Route::get('reports', [Admin\ReportController::class, 'index']);
@@ -136,6 +142,7 @@ Route::prefix('v1')->group(function () {
             Route::post('reports/{report}/close', [Admin\ReportController::class, 'close']);
 
             Route::get('service-areas', [Admin\ServiceAreaController::class, 'index']);
+            Route::get('outside-areas', [Admin\OverviewController::class, 'outsideAreas']);
             Route::patch('service-areas/{serviceArea}', [Admin\ServiceAreaController::class, 'update']);
         });
     });

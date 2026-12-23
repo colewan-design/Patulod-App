@@ -58,11 +58,18 @@ object SafetyCopy {
     /** The national emergency number. */
     const val EMERGENCY_NUMBER = "911"
 
-    /** Errands that aren't allowed, from the plan's prohibited list. */
+    /** Under every report: what to do first, and what Komyuter can't do. */
+    const val REPORT_LIMITS = "Komyuter never holds the money, so we can't give refunds or decide who owes whom."
+
+    /** Errands that aren't allowed. The Terms on the website list the same. */
     val notAllowed: List<String> = listOf(
         "Anything illegal to have, sell or carry",
         "Drugs, and medicine that needs a prescription",
-        "Weapons, explosives, fuel and other dangerous things",
+        "Weapons, fireworks, fuel and other dangerous things",
+        "Cash, jewellery and bank cards",
+        "Original IDs, passports and land titles",
+        "Alcohol, cigarettes and vapes",
+        "Live animals, and people",
         "Anything that needs a license, a permit or a signature the rider can't give",
     )
 
@@ -75,7 +82,7 @@ object SafetyCopy {
         ErrandSide.Rider -> listOf(
             "Read the whole errand before you offer. If it isn't allowed, report it.",
             "You never have to use your own money. Agree how the goods are paid for first.",
-            "Look at what you're given to carry. You can say no.",
+            "You may look inside before you take something. If it isn't allowed or safe to carry, say no.",
         )
     }
 
@@ -98,6 +105,7 @@ object SafetyCopy {
             "Leave if you feel unsafe. No errand is worth it.",
             "Report the $other from the errand or your conversation. Komyuter looks into it, and they aren't told.",
             "Block them, and you won't be matched again.",
+            REPORT_LIMITS,
         )
     }
 }

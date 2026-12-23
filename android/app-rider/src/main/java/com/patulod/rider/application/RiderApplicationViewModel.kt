@@ -52,6 +52,15 @@ internal class RiderApplicationViewModel @Inject constructor(
         private set
     var expiry by mutableStateOf<LocalDate?>(null)
         private set
+    var isAdult by mutableStateOf(false)
+        private set
+
+    /** Registered to the applicant; null until they say. Someone else's needs the owner's authorization. */
+    var ownsMotorcycle by mutableStateOf<Boolean?>(null)
+        private set
+
+    /** The photos this application needs. */
+    val slots: List<PhotoSlot> get() = PhotoSlot.entries.filter { it != PhotoSlot.OwnerAuthorization || ownsMotorcycle == false }
     val photos = mutableStateMapOf<PhotoSlot, Photo>()
 
     /** The slot whose photo is being read and compressed. */
@@ -70,7 +79,7 @@ internal class RiderApplicationViewModel @Inject constructor(
 
     val ready: Boolean
         get() = model.isNotBlank() && color.isNotBlank() && plate.isNotBlank() && licenseNumber.isNotBlank() && expiry != null &&
-            PhotoSlot.entries.all { it in photos } && preparing == null && !submitting
+            isAdult && ownsMotorcycle != null && slots.all { it in photos } && preparing == null && !submitting
 
     init {
         load()
@@ -87,6 +96,7 @@ internal class RiderApplicationViewModel @Inject constructor(
                     if (color.isBlank()) color = last.vehicleColor.orEmpty()
                     if (plate.isBlank()) plate = last.plateNumber
                     if (licenseNumber.isBlank()) licenseNumber = last.licenseNumber
+                    if (ownsMotorcycle == null) ownsMotorcycle = last.ownsMotorcycle
                     if (expiry == null) expiry = LocalDate.parse(last.licenseExpiresOn).takeIf { it.isAfter(LocalDate.now()) }
                 }
             } catch (_: ApiException) {
@@ -127,6 +137,16 @@ internal class RiderApplicationViewModel @Inject constructor(
     fun onLicenseNumber(value: String) {
         licenseNumber = value.uppercase().take(32)
         errors = errors - "license_number"
+    }
+
+    fun onAdult(value: Boolean) {
+        isAdult = value
+        errors = errors - "is_adult"
+    }
+
+    fun onOwnsMotorcycle(value: Boolean) {
+        ownsMotorcycle = value
+        errors = errors - "owns_motorcycle"
     }
 
     fun onExpiry(value: LocalDate) {
@@ -175,9 +195,11 @@ internal class RiderApplicationViewModel @Inject constructor(
                     "plate_number" to plate.trim(),
                     "license_number" to licenseNumber.trim(),
                     "license_expires_on" to expiry.toString(),
+                    "is_adult" to if (isAdult) "1" else "0",
+                    "owns_motorcycle" to if (ownsMotorcycle == true) "1" else "0",
                 ).mapValues { (_, value) -> value.toRequestBody(text) }
                 val jpeg = "image/jpeg".toMediaType()
-                val parts = PhotoSlot.entries.map { slot ->
+                val parts = slots.map { slot ->
                     MultipartBody.Part.createFormData(slot.field, "${slot.field}.jpg", photos.getValue(slot).bytes.toRequestBody(jpeg))
                 }
 

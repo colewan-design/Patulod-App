@@ -102,7 +102,7 @@ class AccountSuspensionTest extends TestCase
         $this->withToken($token)->getJson('/api/v1/me')->assertUnauthorized();
         $this->withoutToken();
         $this->signIn('jun@example.com')->assertForbidden()
-            ->assertJsonPath('message', 'This account is suspended: Threatened a rider. Contact Komyuter support at support@omaykan.com if you think this is a mistake.');
+            ->assertJsonPath('message', 'This account is suspended: Threatened a rider. If you think this is a mistake, write to support@omaykan.com within 14 days.');
 
         $this->actingAs($this->admin, 'web')->postJson("/api/v1/admin/users/{$rider->id}/reinstate")->assertOk()
             ->assertJsonPath('suspended_at', null);

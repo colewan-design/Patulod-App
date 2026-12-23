@@ -17,6 +17,9 @@ import com.patulod.core.model.Rider
 import com.patulod.core.model.Earnings
 import com.patulod.core.model.Notice
 import com.patulod.core.model.RiderProfile
+import com.patulod.core.model.ErrandRules
+import com.patulod.core.model.FeeGuide
+import com.patulod.core.model.ItemLimits
 import com.patulod.core.model.SavedPlace
 import com.patulod.core.model.RiderReview
 import java.time.LocalDateTime
@@ -167,6 +170,21 @@ fun SavedPlaceDto.toSavedPlace(): SavedPlace = SavedPlace(
     serviceAreaId = serviceAreaId,
     area = area,
     point = if (latitude != null && longitude != null) GeoPoint(latitude, longitude) else null,
+)
+
+fun ErrandRulesDto.toRules(): ErrandRules = ErrandRules(
+    fees = FeeGuide(
+        base = Money(fees.base),
+        baseMeters = fees.baseMeters,
+        perKm = Money(fees.perKm),
+        extras = fees.extras.mapNotNull { (wire, extra) -> ErrandCategory.fromWire(wire)?.let { it to Money(extra) } }.toMap(),
+    ),
+    items = ItemLimits(
+        maxWeightKg = items.maxWeightKg,
+        maxSideCm = items.maxSideCm,
+        maxValue = Money(items.maxValue),
+        maxPurchaseBudget = Money(items.maxPurchaseBudget),
+    ),
 )
 
 fun OfferDto.toOffer(): Offer = Offer(

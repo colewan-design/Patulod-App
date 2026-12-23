@@ -30,9 +30,9 @@ export const useRiderStore = defineStore('riders', {
       return data
     },
 
-    /** action: approve | reject | suspend | reinstate. Rejections and suspensions need a reason. */
-    async decide(id, action, reason) {
-      const { data } = await http.post(`/rider-applications/${id}/${action}`, reason ? { reason } : {})
+    /** action: approve | reject | suspend | reinstate. Rejections and suspensions need a `reason`, approvals the `checks` made. */
+    async decide(id, action, body) {
+      const { data } = await http.post(`/rider-applications/${id}/${action}`, body ?? {})
       // The reply carries freshly signed photo links. Keep the ones on screen when the
       // photos are the same, so a decision doesn't re-download them (and log three more views).
       const sameDocs = (a = [], b = []) => a.length === b.length && a.every((d, i) => d.id === b[i]?.id)

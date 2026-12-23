@@ -38,10 +38,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.patulod.core.model.Support
 import com.patulod.core.designsystem.Avatar
 import com.patulod.core.designsystem.InfoRow
 import com.patulod.core.designsystem.PatulodIcons
@@ -212,8 +220,14 @@ fun ProfileScreen(session: Session, user: UserDto, intro: String, modifier: Modi
                 colors = CheckboxDefaults.colors(checkedColor = colors.action, checkmarkColor = colors.onAction),
             )
             Text(
-                text = "I agree to Komyuter's Terms of Service and Privacy Notice, and to my email, name and number " +
-                    "being used to run my errands.",
+                text = buildAnnotatedString {
+                    val underlined = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline, fontWeight = FontWeight.SemiBold))
+                    append("I agree to Komyuter's ")
+                    withLink(LinkAnnotation.Url(Support.TERMS_URL, underlined)) { append("Terms") }
+                    append(" and ")
+                    withLink(LinkAnnotation.Url(Support.PRIVACY_URL, underlined)) { append("Privacy Notice") }
+                    append(", and to my email, name and number being used to run my errands.")
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.ink,
                 modifier = Modifier.padding(start = 12.dp, top = 2.dp),

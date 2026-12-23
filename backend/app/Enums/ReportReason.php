@@ -21,6 +21,32 @@ enum ReportReason: string
     /** Anything else; the details are required. */
     case Other = 'other';
 
+    /** Someone may be in danger: looked at the same day, before anything else. */
+    public function isUrgent(): bool
+    {
+        return in_array($this, self::urgent(), true);
+    }
+
+    /** @return list<self> */
+    public static function urgent(): array
+    {
+        return [self::Unsafe, self::Harassment];
+    }
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Unsafe => 'Unsafe or threatening',
+            self::Harassment => 'Harassment or rudeness',
+            self::NoShow => "Didn't show up or went silent",
+            self::Payment => 'Payment problem',
+            self::Items => 'Items missing, wrong or damaged',
+            self::Prohibited => "Errand isn't allowed",
+            self::Fake => 'Fake errand or account',
+            self::Other => 'Something else',
+        };
+    }
+
     /** @return list<string> the reasons one side may give */
     public static function valuesFor(string $role): array
     {

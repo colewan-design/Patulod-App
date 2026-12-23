@@ -35,6 +35,12 @@ export const useUserStore = defineStore('users', {
       return data
     },
 
+    async warn(id, reason) {
+      const { data } = await http.post(`/users/${id}/warn`, { reason })
+      this.current = data
+      return data
+    },
+
     async reinstate(id) {
       const { data } = await http.post(`/users/${id}/reinstate`)
       this.current = data

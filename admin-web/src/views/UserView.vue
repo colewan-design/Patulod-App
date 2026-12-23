@@ -11,11 +11,17 @@
         <span class="muted">{{ roleLabel(user.roles) }}</span>
         <v-spacer />
         <v-btn v-if="user.suspended_at" color="primary" size="large" :loading="busy" @click="reinstate">Let them back in</v-btn>
-        <v-btn v-else-if="!isAdmin" variant="outlined" color="error" size="large" @click="openSuspend">Suspend account</v-btn>
+        <template v-else>
+          <v-btn variant="outlined" size="large" @click="warnOpen = true">Warn</v-btn>
+          <v-btn v-if="!isAdmin" variant="outlined" color="error" size="large" @click="openSuspend">Suspend account</v-btn>
+        </template>
       </div>
 
       <v-alert v-if="user.suspended_at" type="error" variant="tonal" class="mb-6" :title="`Suspended ${formatDateTime(user.suspended_at)}`">
         {{ user.suspension_reason }}
+      </v-alert>
+      <v-alert v-else-if="user.review_suggested" type="warning" variant="tonal" class="mb-6" :title="`${user.reports_confirmed} confirmed reports in 90 days`">
+        Under our rules that's enough to suspend the account. Read them first.
       </v-alert>
 
       <v-row>
@@ -49,6 +55,8 @@
               <dt>Errands carried</dt><dd class="tabular">{{ user.errands_carried }}</dd>
               <dt>Unfinished now</dt><dd class="tabular">{{ user.errands_unfinished }}</dd>
               <dt>Reports about them</dt><dd class="tabular">{{ user.reports_received }}</dd>
+              <dt>Confirmed, last 90 days</dt><dd class="tabular">{{ user.reports_confirmed }}</dd>
+              <dt>Warnings</dt><dd class="tabular">{{ user.warnings_count }}</dd>
               <dt>Reports they sent</dt><dd class="tabular">{{ user.reports_filed }}</dd>
             </dl>
           </v-card>
@@ -68,6 +76,14 @@
                 </tr>
               </tbody>
             </v-table>
+          </v-card>
+
+          <v-card v-if="user.warnings.length" class="pa-5 mb-4">
+            <div class="text-overline muted">Warnings</div>
+            <div v-for="warning in user.warnings" :key="warning.id" class="mt-2">
+              <div class="muted text-body-2">{{ formatDateTime(warning.at) }}</div>
+              <div>{{ warning.reason }}</div>
+            </div>
           </v-card>
 
           <v-card class="pa-5">
@@ -97,6 +113,8 @@
       :error="suspendError"
       @submit="suspend"
     />
+
+    <warn-dialog v-if="user" v-model="warnOpen" :user-id="user.id" />
   </div>
 </template>
 
@@ -107,6 +125,7 @@ import ErrandStatusChip from '../components/ErrandStatusChip.vue'
 import ReasonDialog from '../components/ReasonDialog.vue'
 import ReportStatusChip from '../components/ReportStatusChip.vue'
 import RiderStatusChip from '../components/RiderStatusChip.vue'
+import WarnDialog from '../components/WarnDialog.vue'
 import { useUserStore } from '../stores/users'
 import { useSnackbarStore } from '../stores/snackbar'
 import { fieldErrors, messageOf } from '../api/http'
@@ -114,13 +133,14 @@ import { dateTime, errandCategory, mobile, relative, reportReason, roleLabel } f
 
 export default {
   name: 'UserView',
-  components: { ErrandStatusChip, ReasonDialog, ReportStatusChip, RiderStatusChip },
+  components: { ErrandStatusChip, ReasonDialog, ReportStatusChip, RiderStatusChip, WarnDialog },
   props: {
     id: { type: String, required: true },
   },
   data() {
     return {
       busy: false,
+      warnOpen: false,
       suspendOpen: false,
       suspendError: '',
       icons: { back: mdiArrowLeft },

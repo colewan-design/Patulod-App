@@ -24,7 +24,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -56,6 +59,7 @@ import com.patulod.core.auth.AccountSheet
 import com.patulod.core.auth.DeleteAccountDialog
 import com.patulod.core.auth.Session
 import com.patulod.core.designsystem.ChipTone
+import com.patulod.core.designsystem.ChoiceChips
 import com.patulod.core.designsystem.CircleIconButton
 import com.patulod.core.designsystem.FrameTitle
 import com.patulod.core.designsystem.FrameTopBar
@@ -74,6 +78,7 @@ import com.patulod.core.network.RiderApplicationDto
 import com.patulod.core.network.RiderStatus
 import com.patulod.core.network.UserDto
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.patulod.feature.account.TipCard
 import com.patulod.feature.photos.Photo
 import com.patulod.feature.photos.Photos
 import kotlinx.coroutines.launch
@@ -153,12 +158,12 @@ private fun StatusScreen(
         RiderStatus.Rejected -> StatusCopy(
             chip = "Not approved", tone = ChipTone.Alert,
             title = "Your application needs another try",
-            body = "Fix what's below and apply again. You'll take the three photos again.",
+            body = "Fix what's below and apply again. You'll take the photos again.",
         )
         RiderStatus.Suspended -> StatusCopy(
             chip = "Suspended", tone = ChipTone.Alert,
             title = "Your rider access is paused",
-            body = "You can still use Komyuter as a customer. Write to ${Support.EMAIL} if you think this is a mistake.",
+            body = "You can still use Komyuter as a customer. If you think this is a mistake, write to ${Support.EMAIL} within 14 days.",
         )
         RiderStatus.Approved -> StatusCopy(
             chip = "Approved", tone = ChipTone.Done,
@@ -296,10 +301,37 @@ private fun ApplicationForm(vm: RiderApplicationViewModel, onBack: (() -> Unit)?
                 .padding(horizontal = 20.dp, vertical = 20.dp),
         ) {
             Text(
-                "Komyuter checks every rider before their first errand. Have your driver's license and your motorcycle's OR/CR with you.",
+                "Komyuter checks every rider before their first errand.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = colors.inkSecondary,
             )
+
+            TipCard(
+                "What you need",
+                listOf(
+                    "To be 18 or older",
+                    "A motorcycle or scooter, with its current OR/CR",
+                    "A valid professional driver's license that covers motorcycles",
+                    "The owner's signed authorization, if it isn't registered to you",
+                ),
+                Modifier.padding(top = 16.dp),
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .fillMaxWidth()
+                    .toggleable(value = vm.isAdult, enabled = !vm.submitting, role = Role.Checkbox, onValueChange = vm::onAdult)
+                    .padding(vertical = 10.dp),
+            ) {
+                Checkbox(
+                    checked = vm.isAdult,
+                    onCheckedChange = null,
+                    colors = CheckboxDefaults.colors(checkedColor = colors.action, checkmarkColor = colors.onAction),
+                )
+                Text("I'm 18 or older", style = MaterialTheme.typography.bodyLarge, color = colors.ink, modifier = Modifier.padding(start = 12.dp))
+            }
+            vm.errors["is_adult"]?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.danger) }
 
             Spacer(Modifier.height(24.dp))
             SectionHeader("Your motorcycle")
@@ -319,6 +351,19 @@ private fun ApplicationForm(vm: RiderApplicationViewModel, onBack: (() -> Unit)?
             Label("Plate number")
             PatulodTextField(vm.plate, vm::onPlate, "ABC 1234", error = vm.errors["plate_number"], enabled = !vm.submitting)
 
+            Spacer(Modifier.height(12.dp))
+            Label("Is it registered to you?")
+            ChoiceChips(
+                options = listOf("Yes, it's mine", "No, someone else's"),
+                selected = when (vm.ownsMotorcycle) {
+                    true -> 0
+                    false -> 1
+                    null -> -1
+                },
+                onSelect = { if (!vm.submitting) vm.onOwnsMotorcycle(it == 0) },
+            )
+            vm.errors["owns_motorcycle"]?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.danger) }
+
             Spacer(Modifier.height(24.dp))
             SectionHeader("Your license")
             Spacer(Modifier.height(10.dp))
@@ -337,7 +382,7 @@ private fun ApplicationForm(vm: RiderApplicationViewModel, onBack: (() -> Unit)?
                 color = colors.inkSecondary,
             )
             Spacer(Modifier.height(12.dp))
-            PhotoSlot.entries.forEach { slot ->
+            vm.slots.forEach { slot ->
                 PhotoCard(
                     slot = slot,
                     photo = vm.photos[slot],
@@ -398,6 +443,7 @@ private fun PhotoCard(
                             PhotoSlot.License -> PatulodIcons.License
                             PhotoSlot.Orcr -> PatulodIcons.OrCr
                             PhotoSlot.Selfie -> PatulodIcons.Selfie
+                            PhotoSlot.OwnerAuthorization -> PatulodIcons.OrCr
                         },
                         contentDescription = null,
                         tint = colors.inkTertiary,

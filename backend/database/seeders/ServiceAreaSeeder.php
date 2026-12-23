@@ -6,30 +6,21 @@ use App\Models\ServiceArea;
 use Illuminate\Database\Seeder;
 
 /**
- * The launch areas (plan §7). The boundaries are the bounding boxes Mapbox
- * Geocoding gives for each place (November 2026): generous rectangles that
- * also take in some neighbouring land. Refine them in the admin portal before
- * launch; the seeder only creates areas that don't exist yet.
+ * The launch areas (plan §7), with their official boundaries
+ * (resources/geo). Only creates areas that don't exist yet: administrators
+ * can redraw them in the portal.
  */
 class ServiceAreaSeeder extends Seeder
 {
     public function run(): void
     {
-        $areas = [
-            'baguio-city' => ['Baguio City', [120.5438, 16.3575, 120.6360, 16.4345]],
-            'la-trinidad' => ['La Trinidad', [120.5436, 16.4286, 120.6591, 16.5137]],
-        ];
+        $boundaries = json_decode(file_get_contents(resource_path('geo/service-areas.json')), true, flags: JSON_THROW_ON_ERROR);
 
-        foreach ($areas as $slug => [$name, [$west, $south, $east, $north]]) {
+        foreach (['baguio-city' => 'Baguio City', 'la-trinidad' => 'La Trinidad'] as $slug => $name) {
             ServiceArea::firstOrCreate(['slug' => $slug], [
                 'name' => $name,
                 'enabled' => true,
-                'boundary' => [
-                    'type' => 'Polygon',
-                    'coordinates' => [[
-                        [$west, $south], [$east, $south], [$east, $north], [$west, $north], [$west, $south],
-                    ]],
-                ],
+                'boundary' => $boundaries[$slug],
             ]);
         }
     }

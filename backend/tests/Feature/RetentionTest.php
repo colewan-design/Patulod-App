@@ -135,6 +135,17 @@ class RetentionTest extends TestCase
         $this->assertNotNull($closedLongAgo->refresh()->details_removed_at);
     }
 
+    public function test_warnings_go_after_a_year(): void
+    {
+        $user = User::factory()->create();
+        $user->warnings()->create(['reason' => 'Old one.'])->forceFill(['created_at' => now()->subDays(366)])->save();
+        $user->warnings()->create(['reason' => 'Recent one.'])->forceFill(['created_at' => now()->subDays(364)])->save();
+
+        $this->artisan('patulod:clean-up')->assertSuccessful();
+
+        $this->assertSame(['Recent one.'], $user->warnings()->pluck('reason')->all());
+    }
+
     public function test_after_two_years_an_errand_names_nobody(): void
     {
         $old = $this->doneErrand(731);

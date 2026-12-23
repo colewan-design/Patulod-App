@@ -11,6 +11,8 @@ use App\Models\AdminAuditLog;
 use App\Models\Errand;
 use App\Models\Offer;
 use App\Models\User;
+use App\Models\UserWarning;
+use App\Notifications\PushNotice;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -49,6 +51,34 @@ class Accounts
             AdminAuditLog::record($admin, 'user.suspended', $user, $reason, ['errands_cancelled' => $calledOff]);
 
             return $user->refresh();
+        });
+    }
+
+    /**
+     * Tells someone what they did wrong. They find it in the app they use on
+     * that side of an errand: riders in the rider app, everyone else in the
+     * customer app.
+     */
+    public function warn(User $user, User $admin, string $reason): UserWarning
+    {
+        if ($user->is($admin)) {
+            throw new ErrandConflict("You can't warn yourself.");
+        }
+        if ($user->deleted_at !== null || $user->suspended_at !== null) {
+            throw new ErrandConflict("This person can't sign in, so they wouldn't see a warning.");
+        }
+
+        return DB::transaction(function () use ($user, $admin, $reason): UserWarning {
+            $warning = $user->warnings()->create(['admin_id' => $admin->id, 'reason' => $reason]);
+            AdminAuditLog::record($admin, 'user.warned', $user, $reason);
+            $appeal = 'Think this is a mistake? Write to '.config('patulod.support_email').' within '.config('patulod.reports.appeal_days').' days.';
+            DB::afterCommit(fn () => $user->notify(new PushNotice(
+                $user->hasRole(Role::Rider) ? 'rider' : 'customer',
+                'A warning about your account',
+                rtrim($reason, '. ').'. '.$appeal,
+            )));
+
+            return $warning;
         });
     }
 

@@ -24,28 +24,27 @@ Nothing known.
 
 ## 3. Decisions only you can make
 
-These hold up the legal pages, the data clean-up and rider onboarding.
+All six were decided on 23 December and are built, but not deployed. Before deploying, the owner checks the boundary map and the Terms.
 
-- [ ] Rider eligibility: minimum age, and whether other vehicles are ever allowed
-- [ ] When phone numbers are revealed (today: once a rider is assigned)
-- [ ] Who handles disputes, and what they can do
-- [ ] Parcel size and weight limits, and allowed and restricted items
-- [ ] Exact service boundaries (today: rough rectangles), and how requests that cross them work
-- [ ] Komyuter's own suggested-fare rates (today: the 2019 Metro Manila pilot rates, in `FareGuide.kt`)
+- [x] Rider eligibility (decided 23 December): 18 or older, motorcycles and scooters only for the pilot, a valid professional driver's licence covering motorcycles (counsel to confirm), current OR/CR, and the owner's signed authorization if the motorcycle isn't theirs.
+- [x] Phone numbers (decided 23 December): shown to both sides once a rider is chosen, hidden 24 hours after the errand ends (when messaging closes), and never shown for people who chose "message only".
+- [x] Disputes (decided 23 December): the owner handles them during the pilot, with a backup administrator still to be named. Safety and harassment reports the same day, others within 3 days. Outcomes are a warning, cancelling the errand or suspending the account; never refunds or rulings on who owes whom. Suspend at once for threats, violence, theft, harassment, illegal items or a fake identity, and after three confirmed smaller problems in 90 days. Appeals to support within 14 days.
+- [x] Items (decided 23 December): up to 15 kg, about 45 x 45 x 45 cm, parcels worth up to PHP 5,000, and a Pabili budget cap of PHP 3,000 (now 20,000). Also not allowed: cash, jewellery, bank cards, original IDs and land titles, alcohol, cigarettes and vapes, live animals, passengers. Riders may look inside and refuse.
+- [x] Service areas (decided 23 December): the official boundaries of Baguio City and La Trinidad instead of rectangles, checked on a map before going live. Errands between the two are fine; both ends must be inside. Pins required for pickup and drop-off.
+- [x] Suggested fees (decided 23 December): PHP 60 for the first 2 km, PHP 10 for each km after, plus PHP 30 for Pabili and PHP 50 for queueing. Kept on the server and only a suggestion. Compare with agreed fees after about 50 errands.
 
 ## 4. Build
 
 ### Needed before the pilot
 
-- [ ] Terms page. The footer link goes nowhere (`#top`). It needs the decisions in section 3.
-- [ ] Link the privacy notice and terms from the apps' sign-up screen, where people agree to them.
+- [ ] Deploy the six decisions and the Terms page (`/terms`), once the owner has approved the boundary map and the Terms. The migration swaps the old rectangles for the official boundaries.
+- [ ] Name a backup administrator (they handle appeals and reports about the owner)
 
 ### Can wait
 
 - [ ] Changing the email address on an account
 - [ ] Admin portal: announcements, and export of aggregate reports
 - [ ] Errand categories and their rules managed by admins (today: fixed in code)
-- [ ] Move the fare rates to the server, so they can change without an app update
 - [ ] OpenAPI spec
 - [ ] Customer app: restyle My errands, Notifications and Account to match the newer screens
 - [ ] Decide whether the website and admin portal drop lime for the new look
@@ -54,7 +53,7 @@ These hold up the legal pages, the data clean-up and rider onboarding.
 ## 5. Test
 
 - [ ] Release build of each app, end to end against production with a real account. Rebuild first: the rider APK dates from 13 December, before the 3D work.
-- [ ] On real phones: place search, and the 3D motorcycles on a low-end Android phone (start-up, smoothness, memory)
+- [ ] On real phones: place search, setting a pin on the map, sending a rider application with photos, and the 3D motorcycles on a low-end Android phone (start-up, smoothness, memory)
 - [ ] Device cases: notifications denied, app killed in the background, network loss, battery restrictions
 - [ ] Android tests: view models and coroutines, API client (MockWebServer), Compose screens. Only the core model, map and place-search logic has unit tests today.
 - [ ] Security review
@@ -75,9 +74,7 @@ These hold up the legal pages, the data clean-up and rider onboarding.
 
 ## 7. Legal
 
-- [ ] Terms of service, covering direct payment and that Komyuter can't guarantee refunds
-- [ ] Have counsel check the privacy notice and the retention periods
-- [ ] Policy on prohibited and restricted errands
+- [ ] Have counsel check the Terms, the privacy notice, the retention periods and the licence rule for riders
 - [ ] Review by Philippine counsel: data privacy, marketplace, courier, rider verification, business registration
 - [ ] Passenger rides: confirm transport authorization and insurance before switching them on. They are off in production.
 

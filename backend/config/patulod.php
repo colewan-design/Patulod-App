@@ -36,10 +36,45 @@ return [
         'max_pending_per_rider' => 5,
     ],
 
+    /*
+     * The fee the customer app suggests, in centavos: `base` covers the first
+     * `base_meters` by road, then `per_km`, plus the category's extra. Only a
+     * suggestion: riders quote their own fee.
+     */
+    'fees' => [
+        'base' => 6_000,
+        'base_meters' => 2_000,
+        'per_km' => 1_000,
+        'extras' => ['pabili' => 3_000, 'queueing' => 5_000],
+    ],
+
+    /* What one errand may carry. The Terms (website/src/Terms.jsx) state the same limits. */
+    'items' => [
+        'max_weight_kg' => 15,
+        'max_side_cm' => 45,
+        /* Centavos: what a parcel may be worth, as nothing is insured, and what a pabili may cost. */
+        'max_value' => 500_000,
+        'max_purchase_budget' => 300_000,
+    ],
+
+    'reports' => [
+        /* Safety and harassment are looked at the same day; anything else within this many days. */
+        'answer_days' => 3,
+        /*
+         * The portal points out an account with this many confirmed reports
+         * within window_days. An administrator still decides.
+         */
+        'review_after' => 3,
+        'window_days' => 90,
+        /* How long someone has to appeal a warning or a suspension. */
+        'appeal_days' => 14,
+    ],
+
     'messages' => [
         /*
          * Hours after an errand is done or cancelled that its customer and
-         * rider can still message each other. After that it is read-only.
+         * rider can still message each other, and see each other's number.
+         * After that the conversation is read-only and the numbers are gone.
          */
         'open_hours_after' => 24,
 
@@ -74,7 +109,7 @@ return [
         'errand_details_days' => 90,
         /* After an errand ends: who took part. */
         'errand_history_days' => 730,
-        /* After the last report on an errand is closed: the reports, and what they held back. */
+        /* After the last report on an errand is closed: the reports, and what they held back. Warnings too. */
         'report_days' => 365,
         /* Rider documents after the rider was last active, and applications after a rejection. */
         'rider_days' => 90,

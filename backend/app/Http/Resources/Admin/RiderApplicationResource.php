@@ -29,6 +29,8 @@ class RiderApplicationResource extends JsonResource
             'plate_number' => $this->plate_number,
             'license_number' => $this->license_number,
             'license_expires_on' => $this->license_expires_on->toDateString(),
+            'owns_motorcycle' => $this->owns_motorcycle,
+            'adult_confirmed_at' => $this->adult_confirmed_at?->toIso8601String(),
             'is_available' => $this->is_available,
             'submitted_at' => $this->submitted_at->toIso8601String(),
             'reviewed_at' => $this->reviewed_at?->toIso8601String(),

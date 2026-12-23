@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\RiderStatus;
 use App\Enums\Role;
+use App\Models\AdminAuditLog;
 use App\Models\User;
 use App\Services\RiderApplications;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -34,6 +35,8 @@ class RiderApplicationTest extends TestCase
             'plate_number' => 'nbc 1234',
             'license_number' => 'n01-23-456789',
             'license_expires_on' => now()->addYear()->toDateString(),
+            'is_adult' => '1',
+            'owns_motorcycle' => '1',
             'license_photo' => UploadedFile::fake()->image('license.jpg', 800, 500),
             'orcr_photo' => UploadedFile::fake()->image('orcr.jpg', 800, 1100),
             'selfie' => UploadedFile::fake()->image('selfie.jpg', 600, 800),
@@ -96,6 +99,41 @@ class RiderApplicationTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors(['vehicle_model', 'vehicle_color']);
 
         $this->assertNull($user->fresh()->riderProfile);
+    }
+
+    public function test_riders_are_adults_with_a_right_to_the_motorcycle(): void
+    {
+        $user = User::factory()->create();
+        $this->apply($user, ['is_adult' => '0'])->assertJsonValidationErrors(['is_adult' => 'Riders have to be 18 or older.']);
+        $this->apply($user, ['is_adult' => null])->assertJsonValidationErrors('is_adult');
+        $this->apply($user, ['owns_motorcycle' => null])->assertJsonValidationErrors('owns_motorcycle');
+        $this->apply($user, ['owns_motorcycle' => '0'])->assertJsonValidationErrors('owner_authorization');
+
+        $letter = UploadedFile::fake()->image('letter.jpg');
+        $this->apply($user, ['owns_motorcycle' => '0', 'owner_authorization' => $letter])->assertCreated()
+            ->assertJsonPath('owns_motorcycle', false)
+            ->assertJsonPath('documents', ['license_photo', 'orcr_photo', 'selfie', 'owner_authorization']);
+        $this->assertNotNull($user->fresh()->riderProfile->adult_confirmed_at);
+
+        // Nobody else's papers are kept when the motorcycle is the rider's own.
+        $this->apply($other = User::factory()->create(), ['owner_authorization' => $letter])->assertCreated();
+        $this->assertCount(3, $other->fresh()->riderProfile->documents);
+    }
+
+    public function test_approving_takes_every_check(): void
+    {
+        $this->apply($user = User::factory()->create(), ['owns_motorcycle' => '0', 'owner_authorization' => UploadedFile::fake()->image('letter.jpg')])
+            ->assertCreated();
+        $id = $user->fresh()->riderProfile->id;
+        $admin = $this->admin();
+        $this->app['auth']->forgetGuards();
+        $approve = fn (array $checks) => $this->actingAs($admin, 'web')->postJson("/api/v1/admin/rider-applications/{$id}/approve", ['checks' => $checks]);
+
+        $approve([])->assertUnprocessable();
+        $approve(['age', 'licence', 'expiry', 'orcr'])->assertJsonValidationErrors('checks');
+        $approve(['age', 'licence', 'expiry', 'orcr', 'owner_authorization'])->assertOk()->assertJsonPath('status', 'approved');
+        $this->assertSame(['age', 'licence', 'expiry', 'orcr', 'owner_authorization'],
+            AdminAuditLog::firstWhere('action', 'rider.approved')->meta['checks']);
     }
 
     public function test_an_approved_rider_describes_their_motorcycle_but_cannot_change_the_plate(): void

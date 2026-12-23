@@ -58,20 +58,24 @@ import com.patulod.core.designsystem.PatulodMotion
 import com.patulod.core.designsystem.PatulodTextField
 import com.patulod.core.designsystem.PatulodTextStyles
 import com.patulod.core.designsystem.PatulodTheme
+import com.patulod.core.designsystem.PillButton
 import com.patulod.core.designsystem.PrimaryButton
 import com.patulod.core.designsystem.Radii
 import com.patulod.core.designsystem.errand.icon
 import com.patulod.core.designsystem.pressScale
 import com.patulod.core.maps.FoundPlace
+import com.patulod.core.maps.PinPicker
 import com.patulod.core.maps.PlaceSearch
 import com.patulod.core.maps.rememberPlaceSearch
 import com.patulod.core.maps.rememberRoute
 import com.patulod.core.model.GeoPoint
 import com.patulod.core.network.areaAt
 import com.patulod.core.network.box
+import com.patulod.core.network.notThereYet
 import com.patulod.core.network.outline
 import com.patulod.core.model.ErrandCategory
 import com.patulod.core.model.ErrandCopy
+import com.patulod.core.model.ErrandRules
 import com.patulod.core.model.Money
 import com.patulod.core.model.PurchaseFunding
 import com.patulod.core.model.SafetyCopy
@@ -107,8 +111,9 @@ internal val PaymentMethods = listOf("cash" to "Cash", "gcash" to "GCash")
  * Then a review step, then post.
  *
  * Places are searched with Mapbox as the customer types, and picking one sets
- * its map pin and area. Without a Mapbox token in the build they are typed,
- * with the area chosen from the ones Komyuter serves.
+ * its map pin and area; a spot no search knows is pinned on the map by hand.
+ * Both stops need a pin inside an area Komyuter serves, so a build without a
+ * Mapbox token can't post.
  */
 @Composable
 fun PostErrandScreen(
@@ -125,6 +130,9 @@ fun PostErrandScreen(
     savedPlaces: List<SavedPlace> = emptyList(),
     /** A saved place chosen on the home screen: the drop-off or destination, filled in once. */
     initialDropoff: SavedPlace? = null,
+    rules: ErrandRules = ErrandRules(),
+    /** A place outside every area was chosen. */
+    onOutside: (GeoPoint) -> Unit = {},
 ) {
     val colors = PatulodTheme.colors
     var choosingPhoto by rememberSaveable { mutableStateOf(false) }
@@ -156,7 +164,9 @@ fun PostErrandScreen(
     var errors by remember { mutableStateOf(emptyMap<String, String>()) }
 
     val fee = feeText.toLongOrNull()?.takeIf { it in 1..9_999 }?.let(Money::pesos)
-    val budget = budgetText.toLongOrNull()?.takeIf { it in 1..20_000 }?.let(Money::pesos)
+    val maxBudget = rules.items.maxPurchaseBudget
+    val typedBudget = budgetText.toLongOrNull()?.let(Money::pesos)
+    val budget = typedBudget?.takeIf { it.centavos in 1..maxBudget.centavos }
     val ready = areas.isNotEmpty() &&
         (ride || description.trim().length >= 3) &&
         pickup.isComplete && dropoff.isComplete &&
@@ -185,9 +195,19 @@ fun PostErrandScreen(
     var rideStep by rememberSaveable { mutableIntStateOf(0) }
     var rideField by rememberSaveable { mutableStateOf(RideField.Destination) }
 
-    // Asked for once the stops are settled (the review, or the ride's map), so riders see how far it is.
-    val settled = reviewing || (ride && rideStep == 1)
+    // Once both pins are set: the distance riders see, and what the suggested fee is worked out from.
+    val settled = !ride || rideStep == 1
     val route = rememberRoute(pickup.pin.takeIf { settled }, dropoff.pin.takeIf { settled })
+    // The suggestion fills an empty fee, and follows the route and the category, until the
+    // customer types a fee of their own. The ride's confirm step does the same for itself.
+    val suggestedPesos = if (ride) null else route?.let { rules.fees.suggest(it.distanceMeters, category) }?.let { (it.centavos / 100).toString() }
+    var filledWith by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(suggestedPesos) {
+        if (suggestedPesos != null && (feeText.isEmpty() || feeText == filledWith)) {
+            feeText = suggestedPesos
+            filledWith = suggestedPesos
+        }
+    }
 
     fun submit() {
         busy = true
@@ -213,6 +233,7 @@ fun PostErrandScreen(
                 savedPlaces = savedPlaces,
                 search = search,
                 say = say,
+                onOutside = onOutside,
                 startWith = rideField,
                 onBack = onBack,
                 onPlanned = { rideStep = 1 },
@@ -225,7 +246,9 @@ fun PostErrandScreen(
                 errors = errors,
                 search = search,
                 say = say,
+                onOutside = onOutside,
                 savedPlaces = savedPlaces,
+                fees = rules.fees,
                 feeText = feeText,
                 onFeeText = { feeText = it },
                 note = description,
@@ -307,6 +330,14 @@ fun PostErrandScreen(
                         minLines = 2,
                         error = errors["description"],
                     )
+                    if (!ride) {
+                        Text(
+                            text = rules.items.summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.inkSecondary,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
 
                     if (!ride) {
                         FieldLabel("Photos")
@@ -336,7 +367,7 @@ fun PostErrandScreen(
                             prefix = "₱",
                             numeric = true,
                             textStyle = PatulodTextStyles.money,
-                            error = errors["purchase_budget"],
+                            error = errors["purchase_budget"] ?: if (typedBudget != null && budget == null) "Between ₱1 and ${maxBudget.peso()}." else null,
                         )
                         Text(
                             text = "This is your money for the items, not the rider's fee. Who pays first?",
@@ -361,8 +392,8 @@ fun PostErrandScreen(
                         )
                     }
 
-                    StopFields(copy.pickupTitle, copy.pickupHint, pickup, areas, errors, "pickup", search, say, savedPlaces)
-                    StopFields(copy.dropoffTitle, copy.dropoffHint, dropoff, areas, errors, "dropoff", search, say, savedPlaces)
+                    StopFields(copy.pickupTitle, copy.pickupHint, pickup, areas, errors, "pickup", search, say, onOutside, savedPlaces)
+                    StopFields(copy.dropoffTitle, copy.dropoffHint, dropoff, areas, errors, "dropoff", search, say, onOutside, savedPlaces)
 
                     FieldLabel("When")
                     ChoiceChips(options = Timings.map { it.first }, selected = timingIndex, onSelect = { timingIndex = it })
@@ -378,7 +409,10 @@ fun PostErrandScreen(
                         error = errors["suggested_fee"],
                     )
                     Text(
-                        text = "Riders can quote higher or lower. You choose whose offer to take.",
+                        text = listOfNotNull(
+                            if (route != null && feeText == filledWith) "Suggested for ${route.distanceLabel} by road. Change it if you like." else null,
+                            "Riders can quote higher or lower. You choose whose offer to take.",
+                        ).joinToString(" "),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.inkSecondary,
                         modifier = Modifier.padding(top = 6.dp),
@@ -434,7 +468,11 @@ fun PostErrandScreen(
                     }
                 } else {
                     PrimaryButton(
-                        text = if (ready) "Review" else copy.incompleteHint,
+                        text = when {
+                            ready -> "Review"
+                            pickup.needsOnlyPin || dropoff.needsOnlyPin -> "Set the pin on the map"
+                            else -> copy.incompleteHint
+                        },
                         enabled = ready,
                         onClick = {
                             errors = emptyMap()
@@ -517,9 +555,10 @@ private fun Review(
 }
 
 /**
- * Name, street, area and landmark for one end of the errand. With a Mapbox
- * token, the name and street fields suggest places as the customer types;
- * picking one fills the street, barangay and area and sets the map pin.
+ * Name, street, landmark and map pin for one end of the errand. The name and
+ * street fields suggest places as the customer types; picking one fills the
+ * street and barangay and sets the pin, which can also be set or moved on the
+ * map. The pin decides the area. [onOutside] hears of a place in no area.
  */
 @Composable
 internal fun StopFields(
@@ -531,14 +570,19 @@ internal fun StopFields(
     errorPrefix: String,
     search: PlaceSearch?,
     say: (String) -> Unit,
+    onOutside: (GeoPoint) -> Unit,
     saved: List<SavedPlace> = emptyList(),
 ) {
     val colors = PatulodTheme.colors
     val within = remember(areas) { areas.box }
     val pick: (FoundPlace, Boolean) -> Unit = { place, fromName ->
-        stop.fill(place, fromNameField = fromName, areas = areas)?.let(say)
+        stop.fill(place, fromNameField = fromName, areas = areas)?.let {
+            say(it)
+            onOutside(place.point)
+        }
     }
-    val pickFailed = { say("Couldn't load that place. Type the address instead.") }
+    val pickFailed = { say("Couldn't load that place. Type the address and set the pin on the map.") }
+    var pinning by rememberSaveable(errorPrefix) { mutableStateOf(false) }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
@@ -583,8 +627,8 @@ internal fun StopFields(
             value = stop.address,
             onValueChange = {
                 stop.address = it.take(160)
-                // A typed-over address may no longer be where the pin is.
-                stop.clearPin()
+                // Adding a house number keeps the pin; starting over doesn't.
+                if (it.isBlank()) stop.clearPin()
             },
             placeholder = if (search != null) "Street address, or search for it" else "Street address",
             search = search,
@@ -609,32 +653,45 @@ internal fun StopFields(
             error = errors["$errorPrefix.landmark"],
             modifier = Modifier.padding(top = 8.dp),
         )
-        if (areas.isNotEmpty()) {
-            ChoiceChips(
-                options = areas.map { it.name },
-                selected = stop.areaIndex.coerceIn(0, areas.lastIndex),
-                onSelect = { index ->
-                    stop.areaIndex = index
-                    // The API refuses a pin outside the chosen area, so a mismatched pin goes.
-                    stop.pin?.let { if (!areas[index].outline.contains(it)) stop.clearPin() }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+            Icon(PatulodIcons.Pin, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(18.dp))
+            Text(
+                text = when {
+                    search == null -> "This build has no map, so it can't set pins."
+                    stop.pin != null -> "Pinned in ${areas.getOrNull(stop.areaIndex)?.name ?: "your area"}"
+                    else -> "No pin yet. Search above, or set it on the map."
                 },
-                modifier = Modifier.padding(top = 10.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkSecondary,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 6.dp, end = 8.dp),
             )
-        }
-        if (stop.pin != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                Icon(PatulodIcons.Pin, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(16.dp))
-                Text(
-                    text = "Pinned on the map",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkSecondary,
-                    modifier = Modifier.padding(start = 4.dp),
-                )
+            if (search != null && within != null) {
+                PillButton(if (stop.pin == null) "Set pin" else "Check pin", { pinning = true })
             }
         }
         (errors["$errorPrefix.service_area_id"] ?: errors["$errorPrefix.latitude"])?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.danger, modifier = Modifier.padding(top = 6.dp))
         }
+    }
+
+    if (pinning && within != null) {
+        PinPicker(
+            title = title,
+            pin = stop.pin,
+            center = within.center,
+            areas = remember(areas) { areas.map { it.outline } },
+            onPick = { point ->
+                val problem = stop.setPin(point, areas)
+                pinning = false
+                if (problem != null) {
+                    say(problem)
+                    onOutside(point)
+                }
+            },
+            onDismiss = { pinning = false },
+        )
     }
 }
 
@@ -704,7 +761,7 @@ internal class StopForm(
     var landmark by mutableStateOf(landmark)
     var areaIndex by mutableIntStateOf(areaIndex)
 
-    /** The map pin from a picked place. Null when the address was typed. */
+    /** From a picked place or set by hand; always inside the area at [areaIndex]. Null until then. */
     var pin by mutableStateOf(pin)
         private set
 
@@ -712,7 +769,10 @@ internal class StopForm(
     var session: String = session
         private set
 
-    val isComplete: Boolean get() = label.isNotBlank() && address.isNotBlank()
+    val isComplete: Boolean get() = label.isNotBlank() && address.isNotBlank() && pin != null
+
+    /** Everything is typed; only the pin is missing. */
+    val needsOnlyPin: Boolean get() = label.isNotBlank() && address.isNotBlank() && pin == null
 
     /** Keeps what was typed as the place's name, with no street or pin yet. */
     fun useTyped(text: String) {
@@ -735,6 +795,14 @@ internal class StopForm(
         pin = null
     }
 
+    /** Puts the pin on [point], and the stop in its area. Returns a message instead when it is in none. */
+    fun setPin(point: GeoPoint, areas: List<ServiceAreaDto>): String? {
+        val area = areas.areaAt(point) ?: return areas.notThereYet
+        areaIndex = areas.indexOf(area)
+        pin = point
+        return null
+    }
+
     /**
      * Fills this stop from a picked place: its area, pin, street and
      * barangay, and its name when picked from the name field (or when the name
@@ -743,17 +811,14 @@ internal class StopForm(
      */
     fun fill(place: FoundPlace, fromNameField: Boolean, areas: List<ServiceAreaDto>): String? {
         session = UUID.randomUUID().toString()
-        val area = areas.areaAt(place.point)
-            ?: return "${place.name} is outside the areas Komyuter serves. Choose a place in ${areas.joinToString(" or ") { it.name }}."
+        setPin(place.point, areas)?.let { return it }
         if (fromNameField || (label.isBlank() && place.isPlace)) label = place.name.take(80)
         place.address?.let { address = it.take(160) }
         place.locality?.let { locality = it.take(60) }
-        areaIndex = areas.indexOf(area)
-        pin = place.point
         return null
     }
 
-    /** Fills every field from a saved place, its pin included. */
+    /** Fills every field from a saved place, its pin included if it has one inside an area served now. */
     fun fillSaved(place: SavedPlace, areas: List<ServiceAreaDto>) {
         session = UUID.randomUUID().toString()
         label = place.label
@@ -761,7 +826,8 @@ internal class StopForm(
         locality = place.locality.orEmpty()
         landmark = place.landmark.orEmpty()
         areas.indexOfFirst { it.id == place.serviceAreaId }.takeIf { it >= 0 }?.let { areaIndex = it }
-        pin = place.point
+        pin = null
+        place.point?.let { setPin(it, areas) }
     }
 
     fun toNewStop(areas: List<ServiceAreaDto>): NewStop = NewStop(

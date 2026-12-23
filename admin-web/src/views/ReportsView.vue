@@ -2,7 +2,8 @@
   <div>
     <h1 class="page-title">Reports</h1>
     <p class="muted mb-6">
-      What customers and riders told us about each other. Open ones are oldest first. The person reported isn't told.
+      What customers and riders told us about each other. Safety and harassment come first and need an answer the same day;
+      the rest, oldest first, within three days. The person reported isn't told.
     </p>
 
     <v-card>
@@ -27,7 +28,10 @@
         @click:row="open"
       >
         <template #[`item.reason`]="{ item }">
-          <div class="font-weight-medium">{{ reasonLabel(item.reason) }}</div>
+          <div class="font-weight-medium">
+            {{ reasonLabel(item.reason) }}
+            <v-chip v-if="item.urgent && item.status === 'open'" color="error" size="small" class="font-weight-bold ml-1">Today</v-chip>
+          </div>
           <div class="muted text-body-2 clamp">{{ item.details || 'No details given.' }}</div>
         </template>
         <template #[`item.reported`]="{ item }">
@@ -46,7 +50,8 @@
         </template>
         <template #[`item.filed_at`]="{ item }">
           <div class="text-no-wrap">{{ formatRelative(item.filed_at) }}</div>
-          <div class="muted text-body-2 text-no-wrap">{{ formatDateTime(item.filed_at) }}</div>
+          <div v-if="isLate(item)" class="text-error text-body-2 text-no-wrap">Answer overdue</div>
+          <div v-else class="muted text-body-2 text-no-wrap">{{ formatDateTime(item.filed_at) }}</div>
         </template>
       </v-data-table-server>
     </v-card>
@@ -112,6 +117,9 @@ export default {
     },
     open(_event, { item }) {
       this.$router.push({ name: 'report', params: { id: String(item.id) } })
+    },
+    isLate(item) {
+      return item.status === 'open' && new Date(item.answer_by) < new Date()
     },
     reasonLabel(reason) {
       return reportReason[reason] ?? reason

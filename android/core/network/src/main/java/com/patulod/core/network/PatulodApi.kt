@@ -93,7 +93,7 @@ interface PatulodApi {
     @GET("rider/application")
     suspend fun riderApplication(): Response<RiderApplicationDto>
 
-    /** Text fields by name, and the three photos: license_photo, orcr_photo, selfie. */
+    /** Text fields by name, and the photos: license_photo, orcr_photo, selfie and, for someone else's motorcycle, owner_authorization. */
     @Multipart
     @POST("rider/application")
     suspend fun submitRiderApplication(
@@ -125,6 +125,14 @@ interface PatulodApi {
     /** The areas Komyuter serves. Public. */
     @GET("service-areas")
     suspend fun serviceAreas(): List<ServiceAreaDto>
+
+    /** The fee suggestion's rates and the item limits. Public. */
+    @GET("errand-rules")
+    suspend fun errandRules(): ErrandRulesDto
+
+    /** Someone picked a place outside every area. The API keeps a count for the town, nothing else. */
+    @POST("outside-areas")
+    suspend fun countOutside(@Body body: PinDto): Response<Unit>
 
     // The customer's errands.
 

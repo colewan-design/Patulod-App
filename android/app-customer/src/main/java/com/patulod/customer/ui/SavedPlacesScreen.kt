@@ -17,7 +17,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import com.patulod.core.designsystem.ChoiceChips
 import com.patulod.core.designsystem.CircleIconButton
 import com.patulod.core.designsystem.FrameTitle
 import com.patulod.core.designsystem.FrameTopBar
@@ -37,6 +35,8 @@ import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PillButton
 import com.patulod.core.designsystem.PrimaryButton
 import com.patulod.core.designsystem.Radii
+import com.patulod.core.maps.rememberPlaceSearch
+import com.patulod.core.model.GeoPoint
 import com.patulod.core.model.SavedPlace
 import com.patulod.core.network.ApiException
 import com.patulod.core.network.NewSavedPlace
@@ -53,6 +53,8 @@ fun SavedPlacesScreen(
     areas: List<ServiceAreaDto>,
     onBack: () -> Unit,
     onAdd: (NewSavedPlace, onDone: (ApiException?) -> Unit) -> Unit,
+    onOutside: (GeoPoint) -> Unit,
+    say: (String) -> Unit,
     onDelete: (id: String) -> Unit,
 ) {
     val colors = PatulodTheme.colors
@@ -106,7 +108,7 @@ fun SavedPlacesScreen(
             }
             item {
                 if (adding) {
-                    AddPlaceForm(areas = areas, onAdd = onAdd, onDone = { adding = false })
+                    AddPlaceForm(areas = areas, onAdd = onAdd, onOutside = onOutside, say = say, onDone = { adding = false })
                 } else {
                     PillButton(if (places.isEmpty()) "Add your first place" else "Add a place", { adding = true })
                 }
@@ -119,44 +121,51 @@ fun SavedPlacesScreen(
 private fun AddPlaceForm(
     areas: List<ServiceAreaDto>,
     onAdd: (NewSavedPlace, onDone: (ApiException?) -> Unit) -> Unit,
+    onOutside: (GeoPoint) -> Unit,
+    say: (String) -> Unit,
     onDone: () -> Unit,
 ) {
     val colors = PatulodTheme.colors
     var name by rememberSaveable { mutableStateOf("") }
-    var label by rememberSaveable { mutableStateOf("") }
-    var address by rememberSaveable { mutableStateOf("") }
-    var locality by rememberSaveable { mutableStateOf("") }
-    var landmark by rememberSaveable { mutableStateOf("") }
-    var areaIndex by rememberSaveable { mutableIntStateOf(0) }
+    // The same fields and pin as an errand's stop, so it fills one completely.
+    val stop = rememberSaveable(saver = StopForm.Saver) { StopForm() }
+    val search = rememberPlaceSearch()
     var saving by remember { mutableStateOf(false) }
     var errors by remember { mutableStateOf(emptyMap<String, String>()) }
     var problem by remember { mutableStateOf<String?>(null) }
 
-    MistCard(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth()) {
         Text("New place", style = MaterialTheme.typography.titleSmall, color = colors.ink)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
             PatulodTextField(name, { name = it.take(30) }, "Call it, like Home or Office", error = errors["name"])
-            PatulodTextField(label, { label = it.take(80) }, "Place name, like Lopez Bldg", error = errors["label"])
-            PatulodTextField(address, { address = it.take(160) }, "Street address", error = errors["address"])
-            PatulodTextField(locality, { locality = it.take(60) }, "Barangay (optional)", error = errors["locality"])
-            PatulodTextField(landmark, { landmark = it.take(160) }, "Landmark (optional)", error = errors["landmark"])
-            if (areas.isNotEmpty()) {
-                ChoiceChips(options = areas.map { it.name }, selected = areaIndex.coerceIn(0, areas.lastIndex), onSelect = { areaIndex = it })
-            }
+            StopFields(
+                title = "Where it is",
+                nameHint = "Place name, like Lopez Bldg",
+                stop = stop,
+                areas = areas,
+                errors = errors.mapKeys { "place.${it.key}" },
+                errorPrefix = "place",
+                search = search,
+                say = say,
+                onOutside = onOutside,
+            )
             problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.danger) }
             PrimaryButton(
                 text = if (saving) "Saving…" else "Save place",
-                enabled = !saving && areas.isNotEmpty() && name.isNotBlank() && label.isNotBlank() && address.isNotBlank(),
+                enabled = !saving && areas.isNotEmpty() && name.isNotBlank() && stop.isComplete,
                 onClick = {
                     saving = true
+                    val where = stop.toNewStop(areas)
                     onAdd(
                         NewSavedPlace(
                             name = name.trim(),
-                            label = label.trim(),
-                            address = address.trim(),
-                            landmark = landmark.trim().ifBlank { null },
-                            locality = locality.trim().ifBlank { null },
-                            serviceAreaId = areas[areaIndex.coerceIn(0, areas.lastIndex)].id,
+                            label = where.label,
+                            address = where.address,
+                            landmark = where.landmark,
+                            locality = where.locality,
+                            serviceAreaId = where.serviceAreaId,
+                            latitude = where.latitude,
+                            longitude = where.longitude,
                         ),
                     ) { failure ->
                         saving = false

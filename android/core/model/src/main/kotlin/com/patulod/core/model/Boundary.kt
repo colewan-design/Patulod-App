@@ -46,6 +46,9 @@ data class Boundary(val polygons: List<List<List<GeoPoint>>>) {
 data class BoundingBox(val west: Double, val south: Double, val east: Double, val north: Double) {
     val center: GeoPoint get() = GeoPoint((south + north) / 2, (west + east) / 2)
 
+    /** The same box with [degrees] more on every side. */
+    fun widened(degrees: Double): BoundingBox = BoundingBox(west - degrees, south - degrees, east + degrees, north + degrees)
+
     fun union(other: BoundingBox): BoundingBox = BoundingBox(
         west = minOf(west, other.west),
         south = minOf(south, other.south),

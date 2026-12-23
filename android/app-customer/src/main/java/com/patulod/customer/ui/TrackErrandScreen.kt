@@ -236,7 +236,7 @@ fun TrackErrandScreen(
                 }
                 if (rider.prefersMessages && !status.isTerminal) {
                     Text(
-                        text = "${rider.firstName} would rather be messaged than called.",
+                        text = "${rider.firstName} takes messages only, so their number isn't shown.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.inkSecondary,
                         modifier = Modifier.padding(top = 8.dp),

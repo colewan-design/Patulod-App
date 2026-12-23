@@ -100,8 +100,8 @@ class RealtimeTest extends TestCase
         $errandId = $this->actingAs($customer, 'sanctum')->postJson('/api/v1/errands', [
             'category' => 'parcel',
             'description' => 'Signed documents in a brown envelope',
-            'pickup' => ['label' => 'Office', 'address' => 'Session Rd', 'service_area_id' => $baguio],
-            'dropoff' => ['label' => 'Home', 'address' => 'Kayang St', 'service_area_id' => $baguio],
+            'pickup' => ['label' => 'Office', 'address' => 'Session Rd', 'service_area_id' => $baguio, 'latitude' => 16.41312, 'longitude' => 120.59666],
+            'dropoff' => ['label' => 'Home', 'address' => 'Kayang St', 'service_area_id' => $baguio, 'latitude' => 16.41458, 'longitude' => 120.59445],
             'payment_method' => 'cash',
         ], ['Idempotency-Key' => (string) Str::uuid()])->assertCreated()->json('id');
         Event::assertDispatched(ErrandChanged::class, fn (ErrandChanged $e) => $e->feedChanged

@@ -13,7 +13,7 @@
         <v-spacer />
         <template v-if="app.status === 'pending'">
           <v-btn variant="outlined" color="error" size="large" @click="openReason('reject')">Reject</v-btn>
-          <v-btn color="primary" size="large" :loading="busy === 'approve'" @click="confirmApprove = true">Approve rider</v-btn>
+          <v-btn color="primary" size="large" :loading="busy === 'approve'" @click="openApprove">Approve rider</v-btn>
         </template>
         <v-btn v-else-if="app.status === 'approved'" variant="outlined" color="error" size="large" @click="openReason('suspend')">
           Suspend
@@ -34,6 +34,7 @@
             <dl class="facts">
               <dt>Email</dt><dd>{{ app.applicant.email }}</dd>
               <dt>Mobile</dt><dd class="tabular">{{ formatMobile(app.applicant.mobile) }}</dd>
+              <dt>18 or older</dt><dd>{{ app.adult_confirmed_at ? 'They say so' : 'Not asked' }}</dd>
               <dt>Submitted</dt><dd>{{ formatDateTime(app.submitted_at) }}</dd>
             </dl>
           </v-card>
@@ -50,6 +51,7 @@
               <dt>Vehicle</dt><dd class="text-capitalize">{{ app.vehicle_type }}</dd>
               <dt>Make and model</dt><dd>{{ app.vehicle_model || 'Not given (applied before it was asked)' }}</dd>
               <dt>Colour</dt><dd>{{ app.vehicle_color || 'Not given' }}</dd>
+              <dt>Owner</dt><dd>{{ ownerLabel }}</dd>
               <dt>Plate</dt><dd class="tabular">{{ app.plate_number }}</dd>
             </dl>
           </v-card>
@@ -100,11 +102,15 @@
     <v-dialog v-model="confirmApprove" max-width="460">
       <v-card class="pa-2">
         <v-card-title class="text-h6 font-weight-bold">Approve {{ app?.applicant.name }}?</v-card-title>
-        <v-card-text class="text-body-1">They can go online and take errands as soon as their app refreshes.</v-card-text>
+        <v-card-text class="text-body-1">
+          <p class="mb-2">Tick each one once you've checked it on the photos. The audit log keeps this list.</p>
+          <v-checkbox v-for="check in checks" :key="check.key" v-model="checked" :value="check.key" :label="check.label" color="black" density="compact" hide-details />
+          <p class="muted mt-4 mb-0">They can go online and take errands as soon as their app refreshes.</p>
+        </v-card-text>
         <v-card-actions class="px-4 pb-4">
           <v-spacer />
           <v-btn variant="text" @click="confirmApprove = false">Cancel</v-btn>
-          <v-btn color="primary" variant="flat" :loading="busy === 'approve'" @click="decide('approve')">Approve</v-btn>
+          <v-btn color="primary" variant="flat" :loading="busy === 'approve'" :disabled="checked.length < checks.length" @click="decide('approve')">Approve</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -151,6 +157,7 @@ export default {
       busy: null,
       viewing: null,
       confirmApprove: false,
+      checked: [],
       reasonOpen: false,
       reasonAction: 'reject',
       reasonError: '',
@@ -162,6 +169,22 @@ export default {
     ...mapState(useRiderStore, { app: 'current' }),
     expiryDays() {
       return daysUntil(this.app.license_expires_on)
+    },
+    ownerLabel() {
+      if (this.app.owns_motorcycle === null) return 'Not asked'
+      return this.app.owns_motorcycle ? 'Registered to them' : 'Someone else, with authorization'
+    },
+    /** The keys match the server's list (ApproveRiderRequest), which refuses an approval without all of them. */
+    checks() {
+      return [
+        { key: 'age', label: 'Born 18 or more years ago' },
+        { key: 'licence', label: "Professional driver's license that covers motorcycles" },
+        { key: 'expiry', label: "License hasn't expired" },
+        { key: 'orcr', label: 'OR/CR is current and shows this plate' },
+        ...(this.app?.owns_motorcycle === false
+          ? [{ key: 'owner_authorization', label: 'Authorization is signed by the owner named on the OR/CR' }]
+          : []),
+      ]
     },
     noteTitle() {
       return { rejected: 'Why it was rejected', suspended: 'Why they were suspended' }[this.app.status] ?? 'Note'
@@ -188,6 +211,10 @@ export default {
       this.refreshedAt = Date.now()
       await this.fetchOne(this.id).catch(() => {})
     },
+    openApprove() {
+      this.checked = []
+      this.confirmApprove = true
+    },
     openReason(action) {
       this.reasonAction = action
       this.reasonError = ''
@@ -197,7 +224,7 @@ export default {
       this.busy = action
       this.reasonError = ''
       try {
-        await useRiderStore().decide(this.id, action, reason)
+        await useRiderStore().decide(this.id, action, action === 'approve' ? { checks: this.checked } : reason && { reason })
         this.refreshedAt = Date.now()
         this.confirmApprove = false
         this.reasonOpen = false

@@ -22,7 +22,7 @@ use Illuminate\Validation\Rule;
  */
 class ReportController extends Controller
 {
-    /** Open ones oldest first, so nobody waits behind newer reports; closed ones latest first. */
+    /** Open ones: safety and harassment first, then oldest first, so nobody waits behind newer reports. Closed ones latest first. */
     public function index(Request $request): AnonymousResourceCollection
     {
         $data = $request->validate([
@@ -33,14 +33,20 @@ class ReportController extends Controller
         $query = Report::with(['errand', 'reporter', 'reported'])
             ->when(filled($data['status'] ?? null), fn ($q) => $q->where('status', $data['status']))
             ->when(filled($data['reason'] ?? null), fn ($q) => $q->where('reason', $data['reason']));
-        ($data['status'] ?? null) === ReportStatus::Open->value ? $query->oldest('id') : $query->latest('id');
+        if (($data['status'] ?? null) === ReportStatus::Open->value) {
+            $urgent = array_column(ReportReason::urgent(), 'value');
+            $marks = implode(', ', array_fill(0, count($urgent), '?'));
+            $query->orderByRaw("case when reason in ({$marks}) then 0 else 1 end", $urgent)->oldest('id');
+        } else {
+            $query->latest('id');
+        }
 
         return ReportResource::collection($query->paginate(20)->withQueryString());
     }
 
     public function show(Report $report): ReportResource
     {
-        $report->load(['errand' => fn ($errand) => $errand->withCount('messages'), 'reporter', 'reported', 'closer']);
+        $report->load(['errand' => fn ($errand) => $errand->withCount('messages'), 'reporter', 'reported' => fn ($reported) => $reported->withCount(['confirmedReports', 'warnings']), 'closer']);
         $report->setRelation('earlier', Report::where('reported_id', $report->reported_id)
             ->whereKeyNot($report->id)
             ->with('errand:id,code')

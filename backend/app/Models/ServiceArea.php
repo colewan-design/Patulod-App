@@ -24,9 +24,15 @@ class ServiceArea extends Model
     /** Whether the point lies inside the boundary (holes respected). */
     public function contains(float $latitude, float $longitude): bool
     {
-        $polygons = match ($this->boundary['type'] ?? null) {
-            'Polygon' => [$this->boundary['coordinates']],
-            'MultiPolygon' => $this->boundary['coordinates'],
+        return self::within($this->boundary, $latitude, $longitude);
+    }
+
+    /** @param  array{type?: string, coordinates?: array}  $boundary  a GeoJSON Polygon or MultiPolygon */
+    public static function within(array $boundary, float $latitude, float $longitude): bool
+    {
+        $polygons = match ($boundary['type'] ?? null) {
+            'Polygon' => [$boundary['coordinates']],
+            'MultiPolygon' => $boundary['coordinates'],
             default => [],
         };
 
@@ -44,6 +50,17 @@ class ServiceArea extends Model
         }
 
         return false;
+    }
+
+    /** What to say about a pin outside $chosen: another area to pick, or that Komyuter isn't there yet. */
+    public static function outsideMessage(self $chosen, float $latitude, float $longitude): string
+    {
+        $served = self::where('enabled', true)->orderBy('name')->get();
+        if ($served->contains(fn (self $area): bool => $area->contains($latitude, $longitude))) {
+            return "That pin is outside {$chosen->name}. Move it, or choose the right area.";
+        }
+
+        return "We're not there yet. Komyuter serves {$served->pluck('name')->join(', ', ' and ')}.";
     }
 
     /** Ray casting over one ring of [lng, lat] positions. */

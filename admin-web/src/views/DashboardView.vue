@@ -17,7 +17,8 @@
           <div class="text-h4 font-weight-bold tabular">
             {{ stats.reports.open }} open {{ stats.reports.open === 1 ? 'report' : 'reports' }}
           </div>
-          <div class="text-body-1">Something went wrong between a customer and a rider.</div>
+          <div v-if="stats.reports.urgent" class="text-body-1 font-weight-bold">{{ stats.reports.urgent }} about safety or harassment: answer today.</div>
+          <div v-else class="text-body-1">Something went wrong between a customer and a rider.</div>
         </div>
         <v-spacer />
         <v-btn color="black" size="large" :append-icon="icons.arrow">Read</v-btn>

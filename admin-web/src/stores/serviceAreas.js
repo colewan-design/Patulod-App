@@ -4,6 +4,7 @@ import http from '../api/http'
 export const useServiceAreaStore = defineStore('serviceAreas', {
   state: () => ({
     areas: [],
+    outside: [],
     loading: false,
   }),
 
@@ -16,6 +17,12 @@ export const useServiceAreaStore = defineStore('serviceAreas', {
       } finally {
         this.loading = false
       }
+    },
+
+    /** Requests from towns we don't serve: [{ month: '2026-12', town, requests }]. */
+    async fetchOutside() {
+      const { data } = await http.get('/outside-areas')
+      this.outside = data
     },
 
     async update(id, changes) {

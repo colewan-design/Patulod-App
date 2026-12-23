@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Enums\RiderStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ApproveRiderRequest;
 use App\Http\Requests\Admin\ReviewReasonRequest;
 use App\Http\Resources\Admin\RiderApplicationResource;
 use App\Models\RiderProfile;
@@ -42,9 +43,9 @@ class RiderApplicationController extends Controller
         return new RiderApplicationResource($riderProfile->load('user', 'documents', 'reviewer'));
     }
 
-    public function approve(Request $request, RiderProfile $riderProfile, RiderApplications $applications): RiderApplicationResource
+    public function approve(ApproveRiderRequest $request, RiderProfile $riderProfile, RiderApplications $applications): RiderApplicationResource
     {
-        return new RiderApplicationResource($applications->approve($riderProfile, $request->user()));
+        return new RiderApplicationResource($applications->approve($riderProfile, $request->user(), $request->needed()));
     }
 
     public function reject(ReviewReasonRequest $request, RiderProfile $riderProfile, RiderApplications $applications): RiderApplicationResource

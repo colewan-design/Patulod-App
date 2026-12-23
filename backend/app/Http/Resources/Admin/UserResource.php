@@ -5,6 +5,7 @@ namespace App\Http\Resources\Admin;
 use App\Models\Errand;
 use App\Models\Report;
 use App\Models\User;
+use App\Models\UserWarning;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -39,6 +40,15 @@ class UserResource extends JsonResource
             'errands_unfinished' => (int) $this->unfinished_posted_count + (int) $this->unfinished_carried_count,
             'reports_received' => (int) $this->reports_received_count,
             'reports_open' => (int) $this->open_reports_count,
+            // Reports found to be true lately: enough of them, and the account is worth suspending.
+            'reports_confirmed' => (int) $this->confirmed_reports_count,
+            'review_suggested' => $this->confirmed_reports_count >= config('patulod.reports.review_after'),
+            'warnings_count' => (int) $this->warnings_count,
+            'warnings' => $this->whenLoaded('warnings', fn () => $this->warnings->map(fn (UserWarning $warning): array => [
+                'id' => $warning->id,
+                'reason' => $warning->reason,
+                'at' => $warning->created_at->toIso8601String(),
+            ])->values()),
             'reports_filed' => (int) $this->reports_filed_count,
             'recent_errands' => $this->whenLoaded('recentErrands', fn () => $this->recentErrands->map(fn (Errand $errand): array => [
                 'id' => $errand->id,

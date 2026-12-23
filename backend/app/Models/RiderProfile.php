@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'status', 'vehicle_type', 'vehicle_model', 'vehicle_color', 'plate_number', 'license_number', 'license_expires_on',
-    'is_available', 'submitted_at', 'reviewed_at', 'reviewed_by', 'review_note',
+    'owns_motorcycle', 'adult_confirmed_at', 'is_available', 'submitted_at', 'reviewed_at', 'reviewed_by', 'review_note',
 ])]
 class RiderProfile extends Model
 {
@@ -21,6 +21,8 @@ class RiderProfile extends Model
             'status' => RiderStatus::class,
             'vehicle_type' => VehicleType::class,
             'license_expires_on' => 'date',
+            'owns_motorcycle' => 'boolean',
+            'adult_confirmed_at' => 'datetime',
             'is_available' => 'boolean',
             'submitted_at' => 'datetime',
             'reviewed_at' => 'datetime',
@@ -50,6 +52,6 @@ class RiderProfile extends Model
     /** @return HasMany<RiderDocument, $this> */
     public function documents(): HasMany
     {
-        return $this->hasMany(RiderDocument::class);
+        return $this->hasMany(RiderDocument::class)->orderBy('id');
     }
 }

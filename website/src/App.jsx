@@ -267,7 +267,7 @@ function App() {
               <a href="#how">How it works</a>
               <a href="#riders">For riders</a>
               <a href="#safety">Safety</a>
-              <a href="#top">Terms</a>
+              <a href="/terms">Terms</a>
               <a href="/privacy">Privacy</a>
               <a href="/delete-account">Delete account</a>
             </nav>

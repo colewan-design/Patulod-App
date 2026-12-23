@@ -83,6 +83,8 @@ data class RiderApplicationDto(
     @SerialName("plate_number") val plateNumber: String,
     @SerialName("license_number") val licenseNumber: String,
     @SerialName("license_expires_on") val licenseExpiresOn: String,
+    /** Null on applications sent before it was asked. */
+    @SerialName("owns_motorcycle") val ownsMotorcycle: Boolean? = null,
     @SerialName("submitted_at") val submittedAt: String,
     @SerialName("reviewed_at") val reviewedAt: String? = null,
     @SerialName("review_note") val reviewNote: String? = null,
@@ -384,6 +386,30 @@ data class OfferDto(
     /** The rider listing their own offers gets the errand. */
     val errand: ErrandDto? = null,
 )
+
+@Serializable
+data class PinDto(val latitude: Double, val longitude: Double)
+
+/** The fee suggestion's rates and the item limits. Money is centavos. */
+@Serializable
+data class ErrandRulesDto(val fees: FeesDto, val items: ItemLimitsDto) {
+    @Serializable
+    data class FeesDto(
+        val base: Long,
+        @SerialName("base_meters") val baseMeters: Int,
+        @SerialName("per_km") val perKm: Long,
+        /** By category wire name. */
+        val extras: Map<String, Long> = emptyMap(),
+    )
+
+    @Serializable
+    data class ItemLimitsDto(
+        @SerialName("max_weight_kg") val maxWeightKg: Int,
+        @SerialName("max_side_cm") val maxSideCm: Int,
+        @SerialName("max_value") val maxValue: Long,
+        @SerialName("max_purchase_budget") val maxPurchaseBudget: Long,
+    )
+}
 
 @Serializable
 data class NewStop(
