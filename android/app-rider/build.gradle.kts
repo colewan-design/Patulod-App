@@ -113,6 +113,7 @@ dependencies {
     implementation(project(":core:auth"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:maps"))
+    implementation(project(":core:motorcycle3d"))
     implementation(project(":core:realtime"))
     implementation(project(":feature:messaging"))
     implementation(project(":feature:photos"))

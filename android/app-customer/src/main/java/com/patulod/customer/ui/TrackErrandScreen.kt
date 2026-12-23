@@ -43,7 +43,6 @@ import com.patulod.core.designsystem.MapSheetScaffold
 import com.patulod.core.designsystem.MapStatusPill
 import com.patulod.core.designsystem.MapTopBar
 import com.patulod.core.designsystem.OutlinedCard
-import com.patulod.core.designsystem.PatulodArt
 import com.patulod.core.designsystem.PatulodGlyphs
 import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTextStyles
@@ -67,6 +66,7 @@ import com.patulod.core.designsystem.errand.routeFraction
 import com.patulod.core.designsystem.errand.timeLabel
 import com.patulod.core.designsystem.errand.motorcycleLine
 import com.patulod.core.maps.RouteMap
+import com.patulod.core.motorcycle3d.MotorcycleArt
 import com.patulod.core.model.Errand
 import com.patulod.core.model.ErrandCopy
 import com.patulod.core.model.ErrandPhoto
@@ -211,7 +211,7 @@ fun TrackErrandScreen(
                                 modifier = Modifier.padding(top = 6.dp),
                             )
                         }
-                        ArtImage(PatulodArt.Scooter, Modifier.width(118.dp))
+                        MotorcycleArt(rider.motorcycle, rider.color, Modifier.width(118.dp))
                     }
                     HorizontalDivider(Modifier.padding(vertical = 14.dp), color = colors.line)
                 }

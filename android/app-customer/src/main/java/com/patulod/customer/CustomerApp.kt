@@ -71,6 +71,7 @@ import com.patulod.customer.ui.OffersScreen
 import com.patulod.customer.ui.OnboardingScreen
 import com.patulod.customer.ui.PostErrandScreen
 import com.patulod.core.designsystem.profile.RiderProfileScreen
+import com.patulod.core.motorcycle3d.rememberMotorcycleShowcase
 import com.patulod.customer.ui.SavedPlacesScreen
 import com.patulod.feature.account.AccountMenuScreen
 import com.patulod.feature.account.BlockedPeopleScreen
@@ -113,10 +114,10 @@ private object Routes {
  * Signed out: the onboarding the first time (DataStore remembers it was seen),
  * then sign-in. A new account then adds its name and number. Signed in with a
  * complete profile: the app itself.
- */
  *
  * [tapped] is a notification the person tapped: the app opens its errand once
  * signed in, then calls [onTapOpened]. Signed out, it is dropped.
+ */
 @Composable
 fun CustomerApp(tapped: PushTap?, onTapOpened: () -> Unit) {
     val session = rememberSession()
@@ -180,9 +181,9 @@ private enum class SignedOutPage { Blank, Onboarding, SignIn }
 private fun SignedIn(
     session: Session,
     user: UserDto,
-    live: Live = rememberLive(),
     tapped: PushTap?,
     onTapOpened: () -> Unit,
+    live: Live = rememberLive(),
     viewModel: CustomerViewModel = hiltViewModel(key = "customer-${user.id}"),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -213,7 +214,6 @@ private fun SignedIn(
     }
     PushSetup(session, app = "customer", userId = user.id)
 
-    // The four tabs: each switch keeps one copy of each tab, with Home always at the bottom of the stack.
     // A tapped notification opens its errand over whatever is on screen, and a message's chat over that.
     LaunchedEffect(tapped) {
         val tap = tapped ?: return@LaunchedEffect
@@ -231,6 +231,7 @@ private fun SignedIn(
         onTapOpened()
     }
 
+    // The four tabs: each switch keeps one copy of each tab, with Home always at the bottom of the stack.
     val goTab: (String) -> Unit = { route ->
         if (route == Routes.HOME) {
             nav.popBackStack(Routes.HOME, inclusive = false)
@@ -447,6 +448,7 @@ private fun SignedIn(
                             profile = profile,
                             onBack = { nav.popBackStack() },
                             avatar = { size -> profile?.let { UserAvatar(it.rider.name, it.rider.avatarUrl, size = size) } },
+                            motorcycle = rememberMotorcycleShowcase(profile?.rider?.motorcycle, profile?.rider?.color),
                             onReport = offer?.let {
                                 { reporting = ReportTarget(it.errandId, ErrandSide.Customer, it.rider.firstName, matched = false, offerId = it.id) }
                             },

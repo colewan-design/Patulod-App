@@ -54,6 +54,8 @@ import com.patulod.core.designsystem.errand.vehicleKind
 import com.patulod.core.designsystem.floating
 import com.patulod.core.designsystem.rememberSettled
 import com.patulod.core.maps.RouteMap
+import com.patulod.core.motorcycle3d.MotorcycleArt
+import com.patulod.core.motorcycle3d.rememberMotorcycleModel
 import com.patulod.core.model.Errand
 import com.patulod.core.model.ErrandCopy
 import com.patulod.core.model.Offer
@@ -233,7 +235,13 @@ private fun OfferCard(
                     .height(40.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                ArtImage(if (ride) PatulodArt.Scooter else art)
+                // The rider's own bike, in its colour, where Komyuter has it in 3D; for an errand
+                // otherwise, the errand's picture as before.
+                if (ride || rememberMotorcycleModel(rider.motorcycle) != null) {
+                    MotorcycleArt(rider.motorcycle, rider.color)
+                } else {
+                    ArtImage(art)
+                }
             }
             // Which bike to expect: make and model, colour, and its plate, before choosing.
             Column(Modifier.weight(1f).padding(start = 10.dp)) {

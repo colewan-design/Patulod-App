@@ -48,6 +48,7 @@ import com.patulod.core.designsystem.PatulodMotion
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PushedScreen
 import com.patulod.core.designsystem.profile.RiderProfileScreen
+import com.patulod.core.motorcycle3d.rememberMotorcycleShowcase
 import com.patulod.feature.account.AccountMenuScreen
 import com.patulod.feature.account.BlockedPeopleScreen
 import com.patulod.feature.account.MenuEntry
@@ -70,8 +71,8 @@ import com.patulod.feature.photos.LocalErrandPhotoLoader
 import com.patulod.core.network.UserDto
 import com.patulod.core.realtime.Live
 import com.patulod.core.realtime.PatulodPush
-import com.patulod.rider.application.RiderApplicationFlow
 import com.patulod.core.realtime.PushTap
+import com.patulod.rider.application.RiderApplicationFlow
 import com.patulod.rider.ui.ActiveErrandScreen
 import com.patulod.rider.ui.MessagesScreen
 import com.patulod.rider.ui.MyOffersScreen
@@ -103,10 +104,10 @@ private object Routes {
  * approved this account, otherwise the application and where it stands.
  * The account is re-read whenever the app comes back to the screen, so an
  * approval (or a suspension) shows without signing in again.
- */
  *
  * [tapped] is a notification the rider tapped: the rider home opens its
  * errand, then calls [onTapOpened]. Signed out or not approved, it is dropped.
+ */
 @Composable
 fun RiderApp(tapped: PushTap?, onTapOpened: () -> Unit) {
     val session = rememberSession()
@@ -114,8 +115,8 @@ fun RiderApp(tapped: PushTap?, onTapOpened: () -> Unit) {
         session = session,
         profileIntro = "Customers see your first name. Your number goes only to the customer whose errand you take.",
         signedOut = {
-            SignInScreen(
             LaunchedEffect(tapped) { if (tapped != null) onTapOpened() }
+            SignInScreen(
                 session = session,
                 title = "Ride with Komyuter",
                 intro = "Sign in with your email to apply as a rider, or to go online once you're approved. We'll send you a code.",
@@ -143,9 +144,9 @@ fun RiderApp(tapped: PushTap?, onTapOpened: () -> Unit) {
 private fun RiderHome(
     session: Session,
     user: UserDto,
-    live: Live = rememberLive(),
     tapped: PushTap?,
     onTapOpened: () -> Unit,
+    live: Live = rememberLive(),
     viewModel: RiderViewModel = hiltViewModel(key = "rider-${user.id}"),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -189,7 +190,6 @@ private fun RiderHome(
             }
         }
     }
-    val tabs = listOf(
 
     // A tapped notification opens its errand: the active screen while the rider carries it, and also once it
     // has ended (how it ended, the customer to rate), with a message's chat over that. An offer that wasn't
@@ -214,6 +214,7 @@ private fun RiderHome(
         onTapOpened()
     }
 
+    val tabs = listOf(
         BottomBarItem(PatulodGlyphs.Home, "Home"),
         BottomBarItem(PatulodIcons.Offers, "Offers"),
         BottomBarItem(PatulodIcons.Messages, "Messages", badge = state.hasUnread),
@@ -376,6 +377,7 @@ private fun RiderHome(
                         onBack = { nav.popBackStack() },
                         avatar = { size -> profile?.let { UserAvatar(it.rider.name, it.rider.avatarUrl, size = size) } },
                         title = "Your rider profile",
+                        motorcycle = rememberMotorcycleShowcase(profile?.rider?.motorcycle, profile?.rider?.color),
                         footer = "This is what customers see when they open your profile from an offer, without the earnings. " +
                             "Reviews come from customers you did errands for; their names are left out.",
                     )

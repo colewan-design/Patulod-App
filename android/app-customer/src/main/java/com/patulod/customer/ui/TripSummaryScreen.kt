@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import com.patulod.core.designsystem.ArtImage
 import com.patulod.core.designsystem.InfoRow
 import com.patulod.core.designsystem.OutlinedCard
-import com.patulod.core.designsystem.PatulodArt
 import com.patulod.core.designsystem.PatulodGlyphs
 import com.patulod.core.designsystem.PatulodTextField
 import com.patulod.core.designsystem.PatulodTheme
@@ -56,6 +55,7 @@ import com.patulod.core.designsystem.errand.timeLabel
 import com.patulod.core.designsystem.errand.vehicleKind
 import com.patulod.core.model.Errand
 import com.patulod.core.model.ErrandCopy
+import com.patulod.core.motorcycle3d.MotorcycleArt
 import com.patulod.feature.photos.UserAvatar
 import java.util.Locale
 
@@ -120,7 +120,11 @@ fun TripSummaryScreen(
                             color = colors.inkSecondary,
                         )
                     }
-                    ArtImage(if (ride) PatulodArt.Scooter else errand.category.art, Modifier.width(if (ride) 112.dp else 64.dp))
+                    if (ride) {
+                        MotorcycleArt(rider?.motorcycle, rider?.color, Modifier.width(112.dp))
+                    } else {
+                        ArtImage(errand.category.art, Modifier.width(64.dp))
+                    }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colors.line)
                 StopLine("Pickup", errand.pickup.label, colors.pickup)

@@ -1,5 +1,10 @@
 package com.patulod.rider.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -38,6 +44,11 @@ import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PrimaryButton
 import com.patulod.core.designsystem.Radii
 import com.patulod.core.designsystem.SectionHeader
+import com.patulod.core.motorcycle3d.MotorcycleCatalog
+import com.patulod.core.motorcycle3d.MotorcyclePaint
+import com.patulod.core.motorcycle3d.MotorcycleShowcaseCard
+import com.patulod.core.motorcycle3d.PaintSwatches
+import com.patulod.core.motorcycle3d.rememberMotorcycleModel
 import com.patulod.core.network.ServiceAreaDto
 import com.patulod.core.network.VehicleDto
 
@@ -45,7 +56,8 @@ import com.patulod.core.network.VehicleDto
  * Service settings (plan §6, rider "Profile"): the area whose errands the
  * feed shows, kept on this phone, and the motorcycle as customers see it on
  * offers and at the pickup. Make, model and colour can change here; the
- * plate was checked against the OR/CR, so it can't.
+ * plate was checked against the OR/CR, so it can't. When Komyuter has the
+ * bike in 3D, it turns here in the colour being typed, as customers will see it.
  */
 @Composable
 fun ServiceSettingsScreen(
@@ -104,6 +116,15 @@ fun ServiceSettingsScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.inkSecondary,
             )
+            // The bike as typed, in 3D, before it's saved: customers see this on offers.
+            val model3d = rememberMotorcycleModel(model)
+            AnimatedVisibility(
+                visible = model3d != null,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                model3d?.let { MotorcycleShowcaseCard(it, color, Modifier.padding(vertical = 4.dp)) }
+            }
             PatulodTextField(
                 value = model,
                 onValueChange = { model = it.take(60) },
@@ -116,6 +137,8 @@ fun ServiceSettingsScreen(
                 placeholder = "Colour, like Red",
                 enabled = !saving,
             )
+            PaintSwatches(selected = color, onPick = { color = it }, enabled = !saving)
+            MotorcycleNote(model, color, model3d != null)
             vehicle?.plateNumber?.let { InfoRow("Plate", it) }
             PrimaryButton(
                 text = if (saving) "Saving…" else "Save motorcycle",
@@ -151,5 +174,27 @@ private fun AreaOption(label: String, chosen: Boolean, onChoose: () -> Unit) {
             )
             Text(label, style = MaterialTheme.typography.titleSmall, color = colors.ink, modifier = Modifier.padding(start = 12.dp))
         }
+    }
+}
+
+/**
+ * What the 3D model can't show: a motorcycle Komyuter hasn't modelled yet, or
+ * a colour it doesn't know. Customers still read both as the rider wrote them.
+ */
+@Composable
+private fun MotorcycleNote(model: String, color: String, modelled: Boolean) {
+    val context = LocalContext.current
+    val note = when {
+        model.isBlank() -> null
+        !modelled -> {
+            val names = remember { MotorcycleCatalog.all(context).map { it.name } }
+            if (names.isEmpty()) null else "Only the ${names.joinToString(" and ")} has a 3D model so far. Customers see other motorcycles as a drawing."
+        }
+        color.isNotBlank() && MotorcyclePaint.parse(color) == null ->
+            "The 3D model doesn't know the colour “${color.trim()}”, so it shows the factory white. Customers still read it as you wrote it."
+        else -> null
+    }
+    if (note != null) {
+        Text(note, style = MaterialTheme.typography.bodySmall, color = PatulodTheme.colors.inkSecondary)
     }
 }

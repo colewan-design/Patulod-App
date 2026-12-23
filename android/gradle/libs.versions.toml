@@ -31,6 +31,11 @@ hiltNavigationCompose = "1.2.0"
 room = "2.7.1"
 datastore = "1.1.3"
 
+# The 3D motorcycles (core/motorcycle3d). 1.75.1 is the last Filament built against
+# Kotlin 2.0 (1.76+ pull in kotlin-stdlib 2.4, which Kotlin 2.1.20 can't read). Its native
+# libraries are aligned for 16 KB pages. Keep the three artifacts on one version.
+filament = "1.75.1"
+
 junit = "4.13.2"
 
 [libraries]
@@ -69,6 +74,10 @@ androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "
 androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
+
+filament-android = { module = "com.google.android.filament:filament-android", version.ref = "filament" }
+filament-gltfio = { module = "com.google.android.filament:gltfio-android", version.ref = "filament" }
+filament-utils = { module = "com.google.android.filament:filament-utils-android", version.ref = "filament" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
 

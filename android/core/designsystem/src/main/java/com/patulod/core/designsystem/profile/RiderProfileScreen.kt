@@ -55,7 +55,9 @@ private val DayMonth: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyy
  * spread, and what recent customers wrote, without names. Customers open it
  * from an offer; riders see their own, with what they earned on top.
  * [profile] is null while it loads. [avatar] draws the photo at a size.
- * [onReport] adds the way to report or block this rider at the end.
+ * [motorcycle], when given, shows their bike under the name (the apps pass
+ * the 3D model from core/motorcycle3d). [onReport] adds the way to report
+ * or block this rider at the end.
  */
 @Composable
 fun RiderProfileScreen(
@@ -64,6 +66,7 @@ fun RiderProfileScreen(
     avatar: @Composable (size: Dp) -> Unit = { size -> profile?.let { Avatar(it.rider.name, size = size) } },
     title: String = "Rider",
     footer: String? = null,
+    motorcycle: (@Composable () -> Unit)? = null,
     onReport: (() -> Unit)? = null,
 ) {
     val colors = PatulodTheme.colors
@@ -115,6 +118,8 @@ fun RiderProfileScreen(
                     }
                 }
             }
+
+            motorcycle?.let { item { it() } }
 
             profile.earnings?.let { earnings ->
                 item {

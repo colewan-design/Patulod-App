@@ -13,6 +13,7 @@ Two apps in one Gradle build (`stack.md` §7):
 | `:core:designsystem` | Theme, Inter Tight, the component kit, the two screen layouts. See [../design.md](../design.md) |
 | `:core:maps` | `RouteMap`: Mapbox streets with the road route between an errand's stops, for the tracking screens. `PlaceSearch`: Mapbox place and address suggestions for the post-errand form |
 | `:core:model` | Errands, statuses, money, status wording, sample data. Plain Kotlin with JVM unit tests |
+| `:core:motorcycle3d` | Riders' motorcycles in 3D with Filament: `MotorcycleArt` (a still, in place of the drawn scooter, on offers, tracking and the trip summary), `MotorcycleShowcaseCard` (turnable, on rider profiles and the rider's service settings) and `PaintSwatches`. Paint comes from the colour the rider typed. Only the Yamaha Aerox 155 is modelled; other bikes keep the drawing. Its `assets/motorcycles/` come from `komyuter-motorcycle-assets/scripts/export_app_assets.py` |
 | `:feature:messaging` | The conversation between an errand's customer and its rider, shared by both apps |
 | `:core:database` | What the phone keeps: a Room cache of the errands last read from the API (cleared on sign-out) and DataStore preferences (onboarding seen, the rider's service area) |
 | `:feature:account` | Shared by both apps: the menu, the profile (photo, name, number, how to be reached), the in-app notification history, the report-or-block sheet, blocked people and the safety page |
@@ -88,7 +89,7 @@ Needs the Android SDK (API 36) and a JDK 17+. Android Studio's bundled JBR works
 
 ```powershell
 cd android
-.\gradlew.bat :core:model:test :core:maps:testDebugUnitTest     # unit tests
+.\gradlew.bat :core:model:test :core:maps:testDebugUnitTest :core:motorcycle3d:testDebugUnitTest     # unit tests
 .\gradlew.bat :app-customer:assembleDebug :app-rider:assembleDebug
 adb install -r app-customer\build\outputs\apk\debug\app-customer-debug.apk
 adb install -r app-rider\build\outputs\apk\debug\app-rider-debug.apk
@@ -107,7 +108,7 @@ keyAlias=upload
 keyPassword=...
 ```
 
-Without the file, release builds come out unsigned. Keep the keystore and its password somewhere safe besides this computer: with Play App Signing, Google holds the key users' phones trust, and this one only uploads (it can be reset through Play support if lost, slowly). The libraries bring their own R8 rules; `core/realtime/consumer-rules.pro` adds the Reverb client's. The APKs are large (about 90 MB) because they carry Mapbox's native code for every processor type; an app bundle from `bundleRelease` gives each phone only its own.
+Without the file, release builds come out unsigned. Keep the keystore and its password somewhere safe besides this computer: with Play App Signing, Google holds the key users' phones trust, and this one only uploads (it can be reset through Play support if lost, slowly). The libraries bring their own R8 rules; `core/realtime/consumer-rules.pro` adds the Reverb client's. The APKs are large (about 120 MB) because they carry Mapbox's and Filament's native code for every processor type; an app bundle from `bundleRelease` gives each phone only its own (Filament adds about 7 MB on a 64-bit ARM phone, 3 MB to download).
 
 ## Feature flags
 
