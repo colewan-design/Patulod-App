@@ -1,9 +1,11 @@
 package com.patulod.core.network
 
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.HttpException
+import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.create
@@ -71,11 +73,15 @@ object PatulodApiFactory {
 
 /** Runs one API call, turning HTTP and connection failures into [ApiException]. */
 suspend fun <T> apiCall(block: suspend () -> T): T = try {
-    block()
+    // Retrofit throws for a failed call, except where the method returns a Response.
+    block().also { if (it is Response<*> && !it.isSuccessful) throw HttpException(it) }
 } catch (e: HttpException) {
     throw e.toApiException()
 } catch (e: IOException) {
     throw ApiException(0, "Couldn't reach Komyuter. Check your connection and try again.")
+} catch (_: SerializationException) {
+    // Not our API's answer: a Wi-Fi sign-in page, or a server newer than this app.
+    throw ApiException(0, "Couldn't read Komyuter's answer. Check your connection and try again.")
 }
 
 private fun HttpException.toApiException(): ApiException {

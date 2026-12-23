@@ -158,6 +158,9 @@ class RiderViewModel @Inject constructor(
      */
     private var activeEdits = 0
 
+    /** The errand last announced as won: a live event and the timer can re-read at the same moment. */
+    private var announced: String? = null
+
     init {
         viewModelScope.launch {
             while (isActive) {
@@ -415,8 +418,9 @@ class RiderViewModel @Inject constructor(
             val active = activeResponse.body()?.toErrand()
             val current = _state.value
             // Chosen while the app is open: say so, rather than only swapping the home card.
-            val newlyChosen = active?.takeIf { !current.loading && !it.status.isTerminal && it.id != current.active?.id }
+            val newlyChosen = active?.takeIf { !current.loading && !it.status.isTerminal && it.id != current.active?.id && it.id != announced }
             newlyChosen?.let { chosen ->
+                announced = chosen.id
                 val customer = chosen.customerName?.substringBefore(' ') ?: "A customer"
                 _messages.tryEmit("$customer chose your offer${chosen.agreedFee?.let { fee -> ": ${fee.peso()} is yours in full" }.orEmpty()}.")
             }
