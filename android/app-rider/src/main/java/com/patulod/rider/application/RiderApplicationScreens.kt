@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.patulod.core.auth.AccountSheet
+import com.patulod.core.auth.DeleteAccountDialog
 import com.patulod.core.auth.Session
 import com.patulod.core.designsystem.ChipTone
 import com.patulod.core.designsystem.CircleIconButton
@@ -68,6 +69,7 @@ import com.patulod.core.designsystem.PillButton
 import com.patulod.core.designsystem.PrimaryButton
 import com.patulod.core.designsystem.SectionHeader
 import com.patulod.core.designsystem.StatusChip
+import com.patulod.core.model.Support
 import com.patulod.core.network.RiderApplicationDto
 import com.patulod.core.network.RiderStatus
 import com.patulod.core.network.UserDto
@@ -94,6 +96,7 @@ internal fun RiderApplicationFlow(session: Session, user: UserDto) {
     val vm: RiderApplicationViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
     var accountOpen by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
     val status = user.rider?.status
     var reapplying by rememberSaveable(status) { mutableStateOf(false) }
     val openAccount = { accountOpen = true }
@@ -119,9 +122,14 @@ internal fun RiderApplicationFlow(session: Session, user: UserDto) {
                 accountOpen = false
                 scope.launch { session.signOut() }
             },
+            onDeleteAccount = {
+                accountOpen = false
+                deleting = true
+            },
             onDismiss = { accountOpen = false },
         )
     }
+    if (deleting) DeleteAccountDialog(session, onDismiss = { deleting = false })
 }
 
 @Composable
@@ -150,7 +158,7 @@ private fun StatusScreen(
         RiderStatus.Suspended -> StatusCopy(
             chip = "Suspended", tone = ChipTone.Alert,
             title = "Your rider access is paused",
-            body = "You can still use Komyuter as a customer. Contact Komyuter support if you think this is a mistake.",
+            body = "You can still use Komyuter as a customer. Write to ${Support.EMAIL} if you think this is a mistake.",
         )
         RiderStatus.Approved -> StatusCopy(
             chip = "Approved", tone = ChipTone.Done,

@@ -42,6 +42,8 @@ class ErrandResource extends JsonResource
             'description' => $this->description,
             'pickup' => $this->stop('pickup', withheld: ! $isParty && ! $this->category->showsPickupBeforeAssignment()),
             'dropoff' => $this->stop('dropoff', withheld: ! $isParty),
+            // By road, rounded to 100 m; null when a stop had no pin.
+            'distance_meters' => $this->distance_meters === null ? null : max(100, (int) round($this->distance_meters, -2)),
             'suggested_fee' => $this->suggested_fee,
             'purchase_budget' => $this->purchase_budget,
             'purchase_funding' => $this->purchase_funding?->value,

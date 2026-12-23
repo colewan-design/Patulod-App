@@ -40,10 +40,12 @@ import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.Radii
 import com.patulod.core.designsystem.dial
+import com.patulod.core.designsystem.email
 import com.patulod.core.designsystem.errand.ageLabel
 import com.patulod.core.model.BlockedPerson
 import com.patulod.core.model.ErrandSide
 import com.patulod.core.model.SafetyCopy
+import com.patulod.core.model.Support
 import com.patulod.core.network.ApiException
 import com.patulod.core.network.apiCall
 import com.patulod.core.network.toBlockedPerson
@@ -106,6 +108,20 @@ fun SafetyScreen(side: ErrandSide, onBack: () -> Unit, say: (String) -> Unit) {
         item { TipCard("While it's going", SafetyCopy.during(side)) }
         item { TipCard("If something goes wrong", SafetyCopy.ifItGoesWrong(side)) }
         item { TipCard("Not allowed on Komyuter", SafetyCopy.notAllowed) }
+        item {
+            MistCard(Modifier.fillMaxWidth()) {
+                Text("Contact Komyuter", style = MaterialTheme.typography.titleSmall, color = PatulodTheme.colors.ink, modifier = Modifier.semantics { heading() })
+                Text(
+                    text = "For help with your account or an errand, write to ${Support.EMAIL}. In an emergency, call ${SafetyCopy.EMERGENCY_NUMBER} instead.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PatulodTheme.colors.ink,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                TextButton(onClick = { if (!context.email(Support.EMAIL, "Komyuter support")) say("No mail app on this phone. Write to ${Support.EMAIL}.") }) {
+                    Text("Write an email", style = MaterialTheme.typography.labelLarge, color = PatulodTheme.colors.ink)
+                }
+            }
+        }
     }
 }
 

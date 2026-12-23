@@ -227,7 +227,7 @@ fun ProfileScreen(session: Session, user: UserDto, intro: String, modifier: Modi
 /** The signed-in account, and the way out. Opened from the menu button on either home screen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccountSheet(user: UserDto, onSignOut: () -> Unit, onDismiss: () -> Unit) {
+fun AccountSheet(user: UserDto, onSignOut: () -> Unit, onDeleteAccount: () -> Unit, onDismiss: () -> Unit) {
     val colors = PatulodTheme.colors
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surface) {
         Column(
@@ -248,6 +248,9 @@ fun AccountSheet(user: UserDto, onSignOut: () -> Unit, onDismiss: () -> Unit) {
             InfoRow("Mobile", formatMobile(user.mobile))
             Spacer(Modifier.height(24.dp))
             PrimaryButton("Sign out", onSignOut)
+            TextButton(onClick = onDeleteAccount, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Text("Delete account", style = MaterialTheme.typography.bodyLarge, color = colors.danger)
+            }
         }
     }
 }

@@ -47,6 +47,7 @@ fun ErrandDto.toErrand(): Errand {
         description = description,
         pickup = pickup.toPlace(fallbackLabel = "Pickup"),
         dropoff = dropoff.toPlace(fallbackLabel = ErrandCopy.dropoffLabel(category)),
+        distanceKm = distanceMeters?.let { it / 1000.0 },
         postedAt = parseApiTime(postedAt) ?: LocalDateTime.now(),
         estimatedDoneAt = parseApiTime(estimatedDoneAt),
         completedAt = parseApiTime(completedAt),

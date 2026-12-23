@@ -57,7 +57,8 @@ class AuthController extends Controller
 
         if ($user->isSuspended()) {
             $reason = rtrim((string) $user->suspension_reason, '. ');
-            abort(403, "This account is suspended: {$reason}. Contact Komyuter support if you think this is a mistake.");
+            $support = config('patulod.support_email');
+            abort(403, "This account is suspended: {$reason}. Contact Komyuter support at {$support} if you think this is a mistake.");
         }
 
         $token = $user->createToken($request->validated('device_name'))->plainTextToken;

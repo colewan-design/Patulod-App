@@ -36,6 +36,7 @@ class Errands
      *     description: string,
      *     pickup: array<string, mixed>,
      *     dropoff: array<string, mixed>,
+     *     distance_meters?: int|null,
      *     suggested_fee?: int|null,
      *     purchase_budget?: int|null,
      *     purchase_funding?: string|null,
@@ -72,6 +73,7 @@ class Errands
                     'description' => $details['description'],
                     ...$this->stopColumns('pickup', $details['pickup']),
                     ...$this->stopColumns('dropoff', $details['dropoff']),
+                    'distance_meters' => $details['distance_meters'] ?? null,
                     'suggested_fee' => $details['suggested_fee'] ?? null,
                     'purchase_budget' => $details['purchase_budget'] ?? null,
                     'purchase_funding' => $details['purchase_funding'] ?? null,
@@ -266,7 +268,7 @@ class Errands
         if (! $errand->status->allowsCancellation()) {
             throw new ErrandConflict($errand->status->next() === null
                 ? "This errand is {$this->describe($errand->status)} already."
-                : "It's too late to cancel: the rider has already started. Talk to them, or contact Komyuter support.");
+                : "It's too late to cancel: the rider has already started. Talk to them, or contact Komyuter support at ".config('patulod.support_email').'.');
         }
 
         $role = $errand->customer_id === $by->id ? 'customer' : 'rider';

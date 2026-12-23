@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.patulod.core.auth.DeleteAccountDialog
 import com.patulod.core.auth.Session
 import com.patulod.core.auth.formatMobile
 import com.patulod.core.designsystem.ChoiceChips
@@ -134,6 +135,7 @@ fun ProfileScreen(session: Session, user: UserDto, audience: String, onBack: () 
     val context = LocalContext.current
     val vm: ProfileEditViewModel = viewModel(key = "profile-${user.id}") { ProfileEditViewModel(session, user) }
     var choosingPhoto by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
     val photos = rememberPhotoTaker(
         name = "avatar",
         onPicked = { uri -> vm.usePhoto(context, uri, say) },
@@ -221,6 +223,9 @@ fun ProfileScreen(session: Session, user: UserDto, audience: String, onBack: () 
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkTertiary,
                 )
+                TextButton(onClick = { deleting = true }, enabled = !vm.saving, modifier = Modifier.padding(top = 18.dp)) {
+                    Text("Delete account", style = MaterialTheme.typography.bodyLarge, color = colors.danger)
+                }
             }
 
             Column(
@@ -238,6 +243,7 @@ fun ProfileScreen(session: Session, user: UserDto, audience: String, onBack: () 
         }
     }
 
+    if (deleting) DeleteAccountDialog(session, onDismiss = { deleting = false })
     if (choosingPhoto) {
         PhotoSourceDialog(
             title = "Profile photo",

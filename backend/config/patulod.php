@@ -7,6 +7,9 @@
  */
 return [
 
+    /* Where people write for help. The apps show the same address (core/model Support.kt). */
+    'support_email' => env('PATULOD_SUPPORT_EMAIL', 'support@omaykan.com'),
+
     /*
      * Passenger rides ("Patulod" in the apps) stay off until transport
      * authorization and passenger insurance are confirmed (stack.md §13).

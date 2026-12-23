@@ -42,6 +42,10 @@ interface PatulodApi {
     @PATCH("me")
     suspend fun updateProfile(@Body body: ProfileUpdate): UserDto
 
+    /** Deletes the account for good. 204; 409 with the reason while an errand is under way. */
+    @DELETE("me")
+    suspend fun deleteAccount()
+
     /** A new profile photo (multipart `photo`). Answers with the account. */
     @Multipart
     @POST("me/avatar")

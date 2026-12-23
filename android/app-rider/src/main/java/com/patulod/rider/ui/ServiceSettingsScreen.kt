@@ -49,6 +49,7 @@ import com.patulod.core.motorcycle3d.MotorcyclePaint
 import com.patulod.core.motorcycle3d.MotorcycleShowcaseCard
 import com.patulod.core.motorcycle3d.PaintSwatches
 import com.patulod.core.motorcycle3d.rememberMotorcycleModel
+import com.patulod.core.model.Support
 import com.patulod.core.network.ServiceAreaDto
 import com.patulod.core.network.VehicleDto
 
@@ -149,7 +150,7 @@ fun ServiceSettingsScreen(
                 },
             )
             Text(
-                text = "Your plate and license were checked when you applied. To change them, contact Komyuter support.",
+                text = "Your plate and license were checked when you applied. To change them, write to ${Support.EMAIL}.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.inkSecondary,
             )

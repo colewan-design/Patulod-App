@@ -101,6 +101,20 @@ class ErrandTest extends TestCase
         $this->assertDatabaseHas('errands', ['customer_id' => $customer->id, 'status' => 'open']);
     }
 
+    public function test_the_road_distance_reaches_riders_rounded(): void
+    {
+        $this->postErrand(User::factory()->create(), $this->parcel(['distance_meters' => 4268]))->assertCreated()
+            ->assertJsonPath('distance_meters', 4300);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs(User::factory()->rider()->create(), 'sanctum')->getJson('/api/v1/rider/feed')->assertOk()
+            ->assertJsonPath('0.distance_meters', 4300);
+
+        $this->app['auth']->forgetGuards();
+        $this->postErrand(User::factory()->create(), $this->parcel())->assertCreated()->assertJsonPath('distance_meters', null);
+        $this->postErrand(User::factory()->create(), $this->parcel(['distance_meters' => -5]))
+            ->assertUnprocessable()->assertJsonValidationErrors('distance_meters');
+    }
+
     public function test_a_retried_post_with_the_same_key_returns_the_same_errand(): void
     {
         $customer = User::factory()->create();

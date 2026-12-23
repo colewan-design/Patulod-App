@@ -119,6 +119,12 @@ class Session(context: Context, baseUrl: String, appLabel: String) {
         forget()
     }
 
+    /** Deletes the account on the server, then forgets it here. Throws when the server refuses. */
+    suspend fun deleteAccount() {
+        apiCall { api.deleteAccount() }
+        forget()
+    }
+
     private fun signedIn(user: UserDto) {
         tokens.writeUser(json.encodeToString(UserDto.serializer(), user))
         _state.value = SessionState.SignedIn(user)

@@ -348,7 +348,7 @@ private fun RiderHome(
                                 detail = if (state.unreadNotices > 0) "${state.unreadNotices} new" else "Offers chosen, passed over or closed",
                                 badge = state.unreadNotices > 0,
                             ) { nav.navigate(Routes.NOTICES) },
-                            MenuEntry(PatulodIcons.Safety, "Safety", "Emergency number, tips, what isn't allowed") { nav.navigate(Routes.SAFETY) },
+                            MenuEntry(PatulodIcons.Safety, "Safety", "Emergency number, tips, contact us") { nav.navigate(Routes.SAFETY) },
                             MenuEntry(PatulodIcons.Blocked, "Blocked people", "Who you won't be matched with") { nav.navigate(Routes.BLOCKED) },
                         ),
                         onBack = null,

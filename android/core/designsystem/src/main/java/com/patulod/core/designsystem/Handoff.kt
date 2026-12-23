@@ -8,8 +8,8 @@ import com.patulod.core.model.GeoPoint
 import java.util.Locale
 
 /*
- * Hand-offs to the apps people already use: the dialler for a call, and the
- * maps app for directions (plan §5.2, "directions externally"). Each returns
+ * Hand-offs to the apps people already use: the dialler for a call, the mail
+ * app for a message to support, and the maps app for directions (plan §5.2, "directions externally"). Each returns
  * false when nothing on the phone can take the intent, so the caller can say
  * so instead of failing silently.
  */
@@ -19,6 +19,10 @@ fun Context.dial(phone: String): Boolean {
     val digits = phone.filter { it.isDigit() || it == '+' }
     return launch(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$digits")))
 }
+
+/** Opens the mail app with a message to [address] started. */
+fun Context.email(address: String, subject: String): Boolean =
+    launch(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$address?subject=${Uri.encode(subject)}")))
 
 /**
  * Opens the maps app at [point], labelled [query], or searching for [query]

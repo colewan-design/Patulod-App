@@ -29,7 +29,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
     'customer_id', 'idempotency_key', 'category', 'status', 'description',
     'pickup_label', 'pickup_address', 'pickup_landmark', 'pickup_locality', 'pickup_area_id', 'pickup_latitude', 'pickup_longitude',
     'dropoff_label', 'dropoff_address', 'dropoff_landmark', 'dropoff_locality', 'dropoff_area_id', 'dropoff_latitude', 'dropoff_longitude',
-    'suggested_fee', 'purchase_budget', 'purchase_funding', 'payment_method', 'needed_by', 'expires_at',
+    'distance_meters', 'suggested_fee', 'purchase_budget', 'purchase_funding', 'payment_method', 'needed_by', 'expires_at',
 ])]
 class Errand extends Model
 {
@@ -47,6 +47,7 @@ class Errand extends Model
             'pickup_longitude' => 'float',
             'dropoff_latitude' => 'float',
             'dropoff_longitude' => 'float',
+            'distance_meters' => 'integer',
             'suggested_fee' => 'integer',
             'purchase_budget' => 'integer',
             'agreed_fee' => 'integer',

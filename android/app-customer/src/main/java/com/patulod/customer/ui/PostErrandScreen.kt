@@ -65,6 +65,7 @@ import com.patulod.core.designsystem.pressScale
 import com.patulod.core.maps.FoundPlace
 import com.patulod.core.maps.PlaceSearch
 import com.patulod.core.maps.rememberPlaceSearch
+import com.patulod.core.maps.rememberRoute
 import com.patulod.core.model.GeoPoint
 import com.patulod.core.network.areaAt
 import com.patulod.core.network.box
@@ -91,6 +92,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import java.time.LocalDateTime
 import java.util.UUID
+import kotlin.math.roundToInt
 
 /** How soon the customer needs it, as hours from now; null is "right away". */
 internal val Timings: List<Pair<String, Long?>> = listOf("Right away" to null, "Within 2 h" to 2L, "Within 4 h" to 4L)
@@ -183,9 +185,13 @@ fun PostErrandScreen(
     var rideStep by rememberSaveable { mutableIntStateOf(0) }
     var rideField by rememberSaveable { mutableStateOf(RideField.Destination) }
 
+    // Asked for once the stops are settled (the review, or the ride's map), so riders see how far it is.
+    val settled = reviewing || (ride && rideStep == 1)
+    val route = rememberRoute(pickup.pin.takeIf { settled }, dropoff.pin.takeIf { settled })
+
     fun submit() {
         busy = true
-        onPost(body(), key) { result ->
+        onPost(body().copy(distanceMeters = route?.distanceMeters?.roundToInt()?.takeIf { it > 0 }), key) { result ->
             busy = false
             result.onSuccess(onPosted).onFailure { failure ->
                 val problem = failure as? ApiException

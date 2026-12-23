@@ -105,6 +105,8 @@ Every change is one conditional update (it only applies if the errand is still w
 
 Riders browsing see what to do, the fees and the areas. The pickup street shows only for stores and restaurants. The customer's name, number, drop-off street, landmark and pins arrive with the assignment, and only for that rider. `PATULOD_RIDES_ENABLED` turns passenger rides on (off by default).
 
+An errand may carry `distance_meters`, the road distance the customer's phone got from Mapbox. It is shown to both sides, rounded to 100 m, and sets no fee.
+
 ## Live updates and push notifications (Phase 3)
 
 **Reverb.** While an app is open it holds a WebSocket to Laravel Reverb and listens on two private channels: `users.{id}` for its own errands, offers and messages, and `riders` (approved riders only) for changes to the feed. Each event (`errand.changed`, `offer.changed`, `message.sent`) carries only ids and a status. The app re-reads the details from the API, so the usual privacy rules apply to everything shown. Apps join channels with their Sanctum token at `POST /api/v1/broadcasting/auth`, and learn where Reverb is from `GET /api/v1/realtime` (204 when broadcasting is off). Events are sent from the queue, so run `queue:work`. `REVERB_CLIENT_HOST` sets the address the apps use; left empty, they use the API's own host.
@@ -122,6 +124,8 @@ A customer can open the profile of a rider who offered on, or is carrying, one o
 ## Notifications, profiles and saved places (Phase 3)
 
 **In-app history.** Every errand notice (a new offer, the customer's choice, "another rider was chosen", each step, done, cancelled, expired, a proof photo, and "your offer closed" when an open errand is cancelled or expires) is stored in Laravel's `notifications` table, whether or not Firebase is set up, and pushed as well once it is. Messages are pushed only; each conversation has its own unread count. One account can be a customer and a rider, so each entry says which app it belongs to: `GET /api/v1/notifications?app=customer|rider` (latest 50 and the unread count), `GET /api/v1/notifications/unread?app=…`, `POST /api/v1/notifications/read {app}`. Entries are pruned after 60 days (`patulod.notifications.keep_days`).
+
+**Deleting an account.** `DELETE /api/v1/me` deletes the signed-in account, customer and rider together (`App\Services\AccountDeletion`). It answers 409 while an errand is under way, for administrators and for suspended riders. The `users` row stays, emptied, because other people's errands point at it: `deleted_at` is set, the email becomes `deleted-{id}@deleted.invalid`, and others see "Deleted account". The number, photo, saved places, notices, tokens, rider application and documents go, and so do the details of the errands they posted and the messages they sent. Errands that were reported keep their details.
 
 **Profile.** `PATCH /api/v1/me` also takes `contact_preference` (`call_or_message` or `message_only`); the other side of an errand sees `prefers_messages`. Consent is asked only the first time. `POST /api/v1/me/avatar` (multipart `photo`) and `DELETE /api/v1/me/avatar` set the profile photo. It is served at the `avatar_url` the API gives (`users/{id}/avatar?v=…`), only to the person and to whoever shares an errand with them.
 
@@ -173,7 +177,7 @@ Administrators read reports oldest first (`GET /api/v1/admin/reports?status=open
 | POST | `/api/v1/auth/email-code`, `/api/v1/auth/verify` | anyone |
 | GET | `/api/v1/service-areas` | anyone (enabled areas) |
 | POST | `/api/v1/auth/logout` | token |
-| GET, PATCH | `/api/v1/me` | token |
+| GET, PATCH, DELETE | `/api/v1/me` | token |
 | GET, POST | `/api/v1/rider/application` | token (GET is 204 if never applied) |
 | PUT | `/api/v1/rider/availability` | token + `rider` |
 | POST | `/api/v1/admin/login`, `/api/v1/admin/login/verify` | password, then code |

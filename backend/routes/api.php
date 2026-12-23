@@ -45,6 +45,7 @@ Route::prefix('v1')->group(function () {
         Route::put('devices/push-token', [DeviceTokenController::class, 'update']);
         Route::delete('devices/push-token', [DeviceTokenController::class, 'destroy']);
         Route::patch('me', [MeController::class, 'update']);
+        Route::delete('me', [MeController::class, 'destroy']);
         Route::post('me/avatar', [AvatarController::class, 'store'])->middleware('throttle:photos');
         Route::delete('me/avatar', [AvatarController::class, 'destroy']);
         Route::get('users/{user}/avatar', [AvatarController::class, 'show']);

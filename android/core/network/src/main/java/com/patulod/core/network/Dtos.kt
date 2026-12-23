@@ -184,6 +184,8 @@ data class ErrandDto(
     val description: String,
     val pickup: StopDto,
     val dropoff: StopDto,
+    /** By road, rounded; null when a stop had no pin. */
+    @SerialName("distance_meters") val distanceMeters: Int? = null,
     @SerialName("suggested_fee") val suggestedFee: Long? = null,
     @SerialName("purchase_budget") val purchaseBudget: Long? = null,
     @SerialName("purchase_funding") val purchaseFunding: String? = null,
@@ -400,6 +402,8 @@ data class NewErrand(
     val description: String,
     val pickup: NewStop,
     val dropoff: NewStop,
+    /** The road route's length, when this phone has it. For information only. */
+    @SerialName("distance_meters") val distanceMeters: Int? = null,
     @SerialName("suggested_fee") val suggestedFee: Long? = null,
     @SerialName("purchase_budget") val purchaseBudget: Long? = null,
     @SerialName("purchase_funding") val purchaseFunding: String? = null,

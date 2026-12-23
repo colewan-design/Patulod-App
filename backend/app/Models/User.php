@@ -33,6 +33,7 @@ class User extends Authenticatable
             'terms_accepted_at' => 'datetime',
             'avatar_updated_at' => 'datetime',
             'suspended_at' => 'datetime',
+            'deleted_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
@@ -172,6 +173,10 @@ class User extends Authenticatable
     /** "Ana Marie Santos" → "Ana". The other side of an errand sees the first name only. */
     public function firstName(): string
     {
+        if ($this->deleted_at !== null) {
+            return 'Deleted account';
+        }
+
         return Str::before(trim((string) $this->name), ' ');
     }
 

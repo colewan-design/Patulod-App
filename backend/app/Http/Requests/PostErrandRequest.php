@@ -17,6 +17,8 @@ use Illuminate\Validation\Validator;
  *
  * Each stop names its service area. A map pin is optional (it needs a Mapbox
  * token on the phone); when there is one, it must fall inside that area.
+ * The road distance comes from the phone, which already asked Mapbox for the
+ * route; it is for information only and sets no fee.
  * The client sends an Idempotency-Key header so a retry never posts twice.
  * Money is integer centavos.
  */
@@ -37,6 +39,7 @@ class PostErrandRequest extends FormRequest
             'description' => ['required', 'string', 'min:3', 'max:500'],
             ...$this->stopRules('pickup'),
             ...$this->stopRules('dropoff'),
+            'distance_meters' => ['nullable', 'integer', 'min:1', 'max:200000'],
             'suggested_fee' => ['nullable', ...$centavos(1_000_000)],
             'purchase_budget' => ['nullable', 'required_if:category,pabili', 'prohibited_unless:category,pabili', ...$centavos(2_000_000)],
             'purchase_funding' => ['nullable', 'required_if:category,pabili', 'prohibited_unless:category,pabili', Rule::enum(PurchaseFunding::class)],

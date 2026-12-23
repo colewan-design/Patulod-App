@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateProfileRequest;
 use App\Http\Resources\UserResource;
+use App\Services\AccountDeletion;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 class MeController extends Controller
 {
@@ -28,5 +30,13 @@ class MeController extends Controller
         $user->save();
 
         return new UserResource($user->load('roles', 'riderProfile'));
+    }
+
+    /** Deletes the account for good: see App\Services\AccountDeletion for what goes and what stays. */
+    public function destroy(Request $request, AccountDeletion $deletion): Response
+    {
+        $deletion->delete($request->user());
+
+        return response()->noContent();
     }
 }
