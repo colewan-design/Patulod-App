@@ -98,7 +98,7 @@ fun RiderHomeScreen(
                         badge = state.unreadNotices > 0,
                     )
                 },
-            ) { LogoPill(suffix = "Rider") }
+            ) { LogoPill(suffix = "Rider", inverted = true) }
         },
         card = {
             // Being chosen for an errand, or finishing one, swaps the card's content.

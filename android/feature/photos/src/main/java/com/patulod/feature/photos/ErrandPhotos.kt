@@ -147,7 +147,7 @@ suspend fun Session.uploadAvatar(photo: Photo): UserDto = apiCall {
 
 /**
  * A person's round photo when they have one ([avatarUrl] from the API), and
- * their initial on lime when they don't or while it loads.
+ * their initial on mist when they don't or while it loads.
  */
 @Composable
 fun UserAvatar(name: String, avatarUrl: String?, modifier: Modifier = Modifier, size: Dp = 44.dp) {

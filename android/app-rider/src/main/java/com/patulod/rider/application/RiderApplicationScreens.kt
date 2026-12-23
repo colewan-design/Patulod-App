@@ -160,7 +160,7 @@ private fun StatusScreen(
     }
 
     Column(Modifier.fillMaxSize().background(colors.frame)) {
-        FrameTopBar(start = { CircleIconButton(PatulodIcons.Menu, "Account", onOpenAccount) }) { LogoPill(suffix = "Rider") }
+        FrameTopBar(start = { CircleIconButton(PatulodIcons.Menu, "Account", onOpenAccount) }) { LogoPill(suffix = "Rider", inverted = true) }
         Column(
             Modifier
                 .weight(1f)

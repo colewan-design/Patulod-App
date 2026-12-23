@@ -17,10 +17,10 @@ import androidx.compose.ui.graphics.Color
  *   bar, secondary buttons and round icon buttons sit on mist against white.
  * - **Red and blue are the two ends of a route.** Red is the pickup, blue the
  *   drop-off or destination, on maps and in every list of stops.
- * - **Lime is the brand's mark only**: the Komyuter lockup and launcher icon.
+ * - **The mark is black and white too.** Customers get a black mark on a
+ *   white tile, riders the reverse, in the lockup and the launcher icon alike.
  */
 
-internal val Lime = Color(0xFFD5E970)
 internal val Black = Color(0xFF000000)
 internal val Ink = Color(0xFF111111)
 internal val Mist = Color(0xFFF2F2F2)
@@ -33,8 +33,6 @@ data class PatulodColors(
     val onAccent: Color,
     /** Secondary words on the accent, such as "Ride PT-1060" under a headline. */
     val onAccentMuted: Color,
-    /** The brand's lime. The Komyuter mark and lockup, nothing else. */
-    val brand: Color,
     /** Top bars and the area behind them: the page itself in this design. */
     val frame: Color,
     val onFrame: Color,
@@ -68,7 +66,6 @@ internal val LightPatulodColors = PatulodColors(
     accent = Ink,
     onAccent = White,
     onAccentMuted = Color(0xB3FFFFFF),
-    brand = Lime,
     frame = White,
     onFrame = Ink,
     onFrameMuted = Color(0xFF6F6F6F),
@@ -93,7 +90,6 @@ internal val DarkPatulodColors = PatulodColors(
     accent = Color(0xFFF4F4F4),
     onAccent = Ink,
     onAccentMuted = Color(0xB3111111),
-    brand = Lime,
     frame = Color(0xFF0E0E0E),
     onFrame = Color(0xFFF4F4F4),
     onFrameMuted = Color(0xFFA8A8A8),

@@ -3,7 +3,7 @@
     <color name="launcher_background">#000000</color>
     <color name="window_background">#FFFFFF</color>
 
-    <!-- The window is the white page every screen starts from; the splash shows the lime icon on it. -->
+    <!-- The window is the white page every screen starts from; the splash shows the black icon, white mark, on it. -->
     <style name="Theme.Patulod.Rider" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
     </style>

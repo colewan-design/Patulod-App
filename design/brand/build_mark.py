@@ -10,8 +10,8 @@ never edit the generated XML by hand.
 Writes:
     design/brand/patulod-mark.svg                                  the mark, original green
     android/core/designsystem/src/main/res/drawable/patulod_mark.xml   tinted in code (PatulodMark)
-    android/app-customer/src/main/res/drawable/ic_launcher_foreground.xml  black on lime
-    android/app-rider/src/main/res/drawable/ic_launcher_foreground.xml     lime on black
+    android/app-customer/src/main/res/drawable/ic_launcher_foreground.xml  black on white
+    android/app-rider/src/main/res/drawable/ic_launcher_foreground.xml     white on black
 
 The PNG is a single flat green with a soft, noisy edge (a background-removal
 halo of bright-green, mostly transparent pixels). Only pixels at least half
@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "design/brand/patulod-mark.png"
 
 ORIGINAL_GREEN = "#6EAC01"
-LIME = "#D5E970"
+WHITE = "#FFFFFF"
 BLACK = "#000000"
 
 # Anything smaller than this many source pixels is noise, not drawing.
@@ -135,8 +135,8 @@ def main():
     c = ICON_CANVAS / 2
     icon_data = path_data(curves, lambda x, y: (c + (x - cx) * s, c + (y - cy) * s), 2)
     icons = {
-        "app-customer": (BLACK, "The Komyuter mark in black on the lime launcher background."),
-        "app-rider": (LIME, "The Komyuter mark in lime on black, the customer icon inverted so the apps are told apart."),
+        "app-customer": (BLACK, "The Komyuter mark in black on the white launcher background."),
+        "app-rider": (WHITE, "The Komyuter mark in white on black, the customer icon inverted so the apps are told apart."),
     }
     for module, (fill, comment) in icons.items():
         write(
@@ -208,7 +208,7 @@ def preview(out_dir: Path, mask, curves, box, icon):
     yy, xx = np.mgrid[:size, :size]
     circle = (xx - size / 2) ** 2 + (yy - size / 2) ** 2 <= (36 * px) ** 2
     tiles = []
-    for bg, fg in [((0xD5, 0xE9, 0x70), (0, 0, 0)), ((0, 0, 0), (0xD5, 0xE9, 0x70))]:
+    for bg, fg in [((255, 255, 255), (0, 0, 0)), ((0, 0, 0), (255, 255, 255))]:
         tile = np.full((size, size, 3), 255, np.uint8)
         tile[circle] = bg
         tile[circle & glyph] = fg

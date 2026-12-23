@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="launcher_background">#D5E970</color>
+    <color name="launcher_background">#FFFFFF</color>
     <color name="window_background">#FFFFFF</color>
 
-    <!-- The window is the white page every screen starts from; the splash shows the lime icon on it. -->
+    <!-- The window is the white page every screen starts from; the splash shows the white icon, black mark, on it. -->
     <style name="Theme.Patulod.Customer" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
     </style>

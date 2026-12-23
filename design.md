@@ -1,7 +1,7 @@
 # Komyuter — Design System
 
 **Visual reference:** the fourteen ride screens in [design/reference/ride/](design/reference/ride/), from home to the trip summary: white pages, near-black type and buttons, light grey tiles, maps that fill the screen with a white sheet over them. Komyuter is **motorcycles only**, so every vehicle in the reference becomes a motorcycle: the scooter illustration, the plate on the rider's card, the marker on the map. There is no choice of vehicle; the reference's car chooser becomes the one ride there is (a motorcycle, one passenger), and its single driver offer becomes riders' competing quotes. The older lime-and-black boards are still in [design/reference/](design/reference/) for history.
-**Mark:** a crowned rider on a scooter, in [design/brand/](design/brand/). `patulod-mark.png` is the source; `build_mark.py` traces it into the vector drawables both apps use (the in-app mark and both launcher icons) and `patulod-mark.svg`. Re-run the script when the PNG changes; never edit the generated XML. The mark is one colour: black on its lime tile in the apps, lime on black in the rider launcher icon.
+**Mark:** a crowned rider on a scooter, in [design/brand/](design/brand/). `patulod-mark.png` is the source; `build_mark.py` traces it into the vector drawables both apps use (the in-app mark and both launcher icons) and `patulod-mark.svg`. Re-run the script when the PNG changes; never edit the generated XML. The mark is one colour, black or white: the customer app shows it black on white and the rider app white on black, in both the launcher icon and the in-app lockup, so the two apps are told apart at a glance.
 **Icons:** Komyuter's own line set, in [design/icons/](design/icons/). `sheet-a.png` and `sheet-b.png` are the sources (the same 46 icons drawn twice); `build_icons.py` picks one drawing per icon, traces it onto a 24-unit grid and writes `PatulodIcons` in the design system, plus `svg/` for the web. Use `PatulodIcons`, not Material icons, in the apps. Re-run the script when a sheet or a pick changes; never edit `PatulodIcons.kt` by hand. A few stroked glyphs the ride screens need and the sheets lack (search, home, work, heart, clock, locate, shield, share, cash, chevron down) are in `PatulodGlyphs`.
 **Illustrations:** flat, full-colour drawings in [design/art/](design/art/): the scooter, and one per errand category (parcel box, grocery bag, takeout bag and drink, queue ticket and clock, checklist). `build_art.py` turns the SVGs into `PatulodArt` ImageVectors (standard library only; it refuses SVG features it can't carry over). They stand in for the reference's 3D renders and are drawn with `ArtImage`, never tinted. Re-run the script when an SVG changes; never edit `PatulodArt.kt` by hand.
 **Implemented in:** [android/core/designsystem](android/core/designsystem/) (theme and kit), used by [android/app-customer](android/app-customer/) and [android/app-rider](android/app-rider/).
@@ -25,11 +25,10 @@ The reference sets the **look and the flow**: palette, type, shapes, layouts, th
 | `pickup` | `#E5383B` | `#FF5A5F` | Where a route starts: the red pin and dot, in every list of stops. Also the "something new" badge |
 | `dropoff` | `#2F6BFF` | `#5B8CFF` | Where it ends: the blue pin and dot. Also the verified tick |
 | `danger` / `dangerSoft` | `#D13F3A` / `#FBE4E3` | `#FF6B63` / `#3A1B19` | "Cancel ride", reported errands |
-| `brand` | `#D5E970` | same | The lime tile behind the mark, the launcher icon. Nothing else |
 
 - No dynamic colour. Dark theme follows the system.
 - Material's `primary` is the action colour, so stock controls (switch, cursor) match the primary button.
-- The launch window is the page colour (white, or `#0E0E0E` at night), so the system splash shows the lime icon on white.
+- The launch window is the page colour (white, or `#0E0E0E` at night), so the system splash shows the app's black-and-white icon on it.
 
 ## 2. Type: Plus Jakarta Sans
 
@@ -66,7 +65,7 @@ Buttons are 56 dp tall. Round icon buttons are 44 dp (inside a 48 dp target): a 
 
 | Component | What it is |
 |---|---|
-| `FrameTopBar`, `FrameTitle`, `LogoPill`, `Avatar`, `CircleIconButton` | A plain screen's bar on the white page: round buttons either side, title or logo centred. `LogoPill` is the lockup: the black mark on a lime tile, then "Komyuter" |
+| `FrameTopBar`, `FrameTitle`, `LogoPill`, `Avatar`, `CircleIconButton` | A plain screen's bar on the white page: round buttons either side, title or logo centred. `LogoPill` is the lockup: the mark on a tile, then "Komyuter"; black on white in the customer app, white on black with `inverted = true` in the rider app |
 | `PatulodMark` | The mark on its own, sized by height and tinted |
 | `HomeCardScaffold` | Rider home: top bar, the black card for what's going on, then the page |
 | `MapSheetScaffold`, `MapTopBar`, `MapStatusPill` | Tracking layout: the map fills the screen; round buttons and a white status pill ("● Rider on the way …… 7 min") float over its top; a white sheet with a grab bar covers its bottom. The sheet body scrolls and a footer stays pinned |

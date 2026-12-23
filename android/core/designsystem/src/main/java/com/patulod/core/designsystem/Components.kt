@@ -232,21 +232,26 @@ fun PatulodMark(
 }
 
 /**
- * The lockup: the black mark on a lime tile, then the wordmark. The one place
- * the brand's lime shows inside the apps. An optional [suffix] sits beside it.
+ * The lockup: the mark on a tile, then the wordmark, matching the app's
+ * launcher icon. The customer app's is a black mark on white; the rider app
+ * passes [inverted] for the reverse, white on black. A hairline keeps the
+ * tile's edge where it is the page's own colour. An optional [suffix] sits
+ * beside it.
  */
 @Composable
-fun LogoPill(modifier: Modifier = Modifier, suffix: String? = null) {
+fun LogoPill(modifier: Modifier = Modifier, suffix: String? = null, inverted: Boolean = false) {
     val colors = PatulodTheme.colors
+    val tile = RoundedCornerShape(10.dp)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
                 .size(32.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.brand),
+                .clip(tile)
+                .background(if (inverted) Black else White)
+                .border(1.dp, colors.line, tile),
             contentAlignment = Alignment.Center,
         ) {
-            PatulodMark(height = 20.dp, tint = Black)
+            PatulodMark(height = 20.dp, tint = if (inverted) White else Black)
         }
         Spacer(Modifier.width(8.dp))
         Text(

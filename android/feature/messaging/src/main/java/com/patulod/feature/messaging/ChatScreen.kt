@@ -174,7 +174,7 @@ private fun ChatScreen(
     }
 }
 
-/** Mine on the right in lime, theirs on the left in mist, each with its time. */
+/** Mine on the right in the accent, theirs on the left in mist, each with its time. */
 @Composable
 private fun Bubble(message: ChatMessage) {
     val colors = PatulodTheme.colors
