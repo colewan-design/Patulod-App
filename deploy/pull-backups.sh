@@ -10,6 +10,18 @@
 # documents, addresses, messages): keep the folder off shared or synced drives.
 set -euo pipefail
 
+# The scheduled task runs without a window, which leaves standard input closed;
+# sha256sum then fails with "Bad file descriptor". Give everything an empty one.
+exec </dev/null
+
+# Windows records the task as successful whatever happens here, so a failure
+# says so in the log and in a desktop notification.
+failed() {
+    echo "$(date -Is) FAILED (exit $1): no new backups were kept" >&2
+    powershell.exe -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms, System.Drawing; \$n = New-Object System.Windows.Forms.NotifyIcon; \$n.Icon = [System.Drawing.SystemIcons]::Warning; \$n.Visible = \$true; \$n.ShowBalloonTip(10000, 'Komyuter backup copy failed', 'See pull.log in Backups\\patulod.', 'Warning'); Start-Sleep 10; \$n.Dispose()" >/dev/null 2>&1 || true
+}
+trap 'code=$?; [ "$code" -eq 0 ] || failed "$code"' EXIT
+
 HOST=${1:-omaykan}
 LOCAL=${2:-$HOME/Backups/patulod}
 REMOTE=/var/backups/patulod
