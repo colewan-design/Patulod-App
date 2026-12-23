@@ -75,6 +75,8 @@ class AuthController extends Controller
     {
         $token = $request->user()->currentAccessToken();
         if ($token instanceof PersonalAccessToken) {
+            // The retention schedule goes by this once the token is gone (App\Services\Retention).
+            $request->user()->forceFill(['last_seen_at' => now()])->save();
             $token->delete();
         }
 

@@ -6,7 +6,7 @@ The full list, with finished work and past decisions, is `Patulod/Patulod Task L
 
 - **Built:** phases 1 to 3, and the core of phase 4 (reports, blocks, account suspension).
 - **Open:** the rest of phase 4 (policy decisions, tests, security review) and nearly all of phase 5 (legal, stores, pilot).
-- **Production:** the server runs `f1c5ddb` (deployed 23 December) and has no user accounts yet.
+- **Production:** the server runs `ffe80b7` (deployed 23 December) and has one account, the administrator.
 
 ## 1. Broken now
 
@@ -15,8 +15,8 @@ Nothing known.
 ## 2. Do next
 
 - [ ] Decide whether `komyuter-motorcycle-assets/` (32 MB) goes into the repo. Most of its reference photos are copyrighted.
-- [ ] Give Google Play the account deletion link: `https://komyuter.com/delete-account`.
-- [ ] Create the production admin account with `artisan patulod:admin`. There are no accounts at all, so nobody can approve riders.
+- [ ] Read the privacy notice (`website/src/Privacy.jsx`), then deploy it with the data clean-up and the early-access form. The three are committed, not live.
+- [ ] Give Google Play the account deletion link, `https://komyuter.com/delete-account`, and the privacy link, `https://komyuter.com/privacy`.
 - [ ] Server access follow-up: see the Obsidian list. This repo is public, so server details stay out of it.
 - [ ] Save these in a password manager:
   - [ ] The upload keystore and `android/keystore.properties`, which exist only on this PC
@@ -27,7 +27,6 @@ Nothing known.
 These hold up the legal pages, the data clean-up and rider onboarding.
 
 - [ ] Rider eligibility: minimum age, and whether other vehicles are ever allowed
-- [ ] How long to keep rider documents, addresses, messages and photos
 - [ ] When phone numbers are revealed (today: once a rider is assigned)
 - [ ] Who handles disputes, and what they can do
 - [ ] Parcel size and weight limits, and allowed and restricted items
@@ -38,9 +37,8 @@ These hold up the legal pages, the data clean-up and rider onboarding.
 
 ### Needed before the pilot
 
-- [ ] Terms and Privacy pages. The footer links go nowhere (`#top`).
-- [ ] Early-access form. It shows a success message but saves and sends nothing.
-- [ ] Automatic deletion of old data (after the retention decision in section 3)
+- [ ] Terms page. The footer link goes nowhere (`#top`). It needs the decisions in section 3.
+- [ ] Link the privacy notice and terms from the apps' sign-up screen, where people agree to them.
 
 ### Can wait
 
@@ -78,7 +76,7 @@ These hold up the legal pages, the data clean-up and rider onboarding.
 ## 7. Legal
 
 - [ ] Terms of service, covering direct payment and that Komyuter can't guarantee refunds
-- [ ] Privacy policy and retention schedule
+- [ ] Have counsel check the privacy notice and the retention periods
 - [ ] Policy on prohibited and restricted errands
 - [ ] Review by Philippine counsel: data privacy, marketplace, courier, rider verification, business registration
 - [ ] Passenger rides: confirm transport authorization and insurance before switching them on. They are off in production.
@@ -115,6 +113,8 @@ Live GPS tracking, automatic dispatch, surge pricing, smart ETAs, favourite ride
 - [x] Support address in both apps and the API's messages: support@omaykan.com for now (set in `Support.kt` and `PATULOD_SUPPORT_EMAIL`)
 - [x] Pushed `phase-2-marketplace` to GitHub
 - [x] komyuter.com opens the right site again. Hostinger's CDN, switched on 21 December for the old hosting entry, had replaced the DNS record. The CDN is off and the record restored; leave it off.
+- [x] Created the production admin account
+- [x] Chose how long to keep data (`config/patulod.php`, "retention") and built the daily clean-up, the privacy notice and a working early-access form (`artisan patulod:early-access` prints the list)
 - [x] Deployed `f1c5ddb`, with a fresh backup first
 - [x] Built and deployed the web page for account deletion
 - [x] `website/node_modules` and `website/dist` are out of git

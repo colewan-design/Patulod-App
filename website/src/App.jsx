@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { post } from "./api.js";
 
 const serviceTypes = [
   { label: "Pabili", icon: "bag" },
@@ -91,15 +92,27 @@ function ActionButton({ children, variant = "primary", onClick, arrow = false })
 function InterestDialog({ audience, onClose }) {
   const dialogRef = useRef(null);
   const [submitted, setSubmitted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    setSubmitted(true);
+    const email = new FormData(event.currentTarget).get("email");
+    setBusy(true);
+    setProblem(null);
+    try {
+      await post("early-access", { email, audience });
+      setSubmitted(true);
+    } catch (error) {
+      setProblem(error.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   const customer = audience === "customer";
@@ -121,8 +134,9 @@ function InterestDialog({ audience, onClose }) {
           <p>Leave your email and we’ll let you know when early access opens.</p>
           <label htmlFor="email">Email address</label>
           <input id="email" name="email" type="email" placeholder="you@example.com" autoComplete="email" required />
-          <button className="button button--primary dialog-submit" type="submit">Join the early list</button>
-          <small>No spam. Just launch updates.</small>
+          {problem ? <p className="form-problem" role="alert">{problem}</p> : null}
+          <button className="button button--primary dialog-submit" type="submit" disabled={busy}>{busy ? "Joining…" : "Join the early list"}</button>
+          <small>No spam. Just launch updates. See our <a href="/privacy">privacy notice</a>.</small>
         </form>
       )}
     </dialog>
@@ -254,7 +268,7 @@ function App() {
               <a href="#riders">For riders</a>
               <a href="#safety">Safety</a>
               <a href="#top">Terms</a>
-              <a href="#top">Privacy</a>
+              <a href="/privacy">Privacy</a>
               <a href="/delete-account">Delete account</a>
             </nav>
             <div className="footer-location"><Icon name="pin" size={19} />Baguio City &amp; La Trinidad</div>

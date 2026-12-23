@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\AvatarController;
 use App\Http\Controllers\Api\V1\BlockController;
 use App\Http\Controllers\Api\V1\DeviceTokenController;
+use App\Http\Controllers\Api\V1\EarlyAccessController;
 use App\Http\Controllers\Api\V1\ErrandController;
 use App\Http\Controllers\Api\V1\ErrandMessageController;
 use App\Http\Controllers\Api\V1\ErrandOfferController;
@@ -37,6 +38,7 @@ Route::prefix('v1')->group(function () {
     Route::post('auth/email-code', [AuthController::class, 'requestCode'])->middleware('throttle:email-code');
     Route::post('auth/verify', [AuthController::class, 'verify'])->middleware('throttle:verify-code');
     Route::get('service-areas', [ServiceAreaController::class, 'index']);
+    Route::post('early-access', EarlyAccessController::class)->middleware('throttle:early-access');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout']);

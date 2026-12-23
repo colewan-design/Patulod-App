@@ -64,6 +64,22 @@ return [
         'keep_days' => 60,
     ],
 
+    /*
+     * How long personal data is kept, in days (App\Services\Retention, daily).
+     * The website's privacy page (website/src/Privacy.jsx) states these
+     * periods, so change both together.
+     */
+    'retention' => [
+        /* After an errand ends: its description, addresses, pins, messages and photos. */
+        'errand_details_days' => 90,
+        /* After an errand ends: who took part. */
+        'errand_history_days' => 730,
+        /* After the last report on an errand is closed: the reports, and what they held back. */
+        'report_days' => 365,
+        /* Rider documents after the rider was last active, and applications after a rejection. */
+        'rider_days' => 90,
+    ],
+
     'saved_places' => [
         /* Places one customer may keep. */
         'max_per_user' => 10,

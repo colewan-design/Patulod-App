@@ -57,6 +57,7 @@ class Errand extends Model
             'estimated_done_at' => 'datetime',
             'completed_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'details_removed_at' => 'datetime',
         ];
     }
 

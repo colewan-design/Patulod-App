@@ -35,6 +35,8 @@ class AppServiceProvider extends ServiceProvider
             Limit::perHour(10)->by('email:'.$email($request)),
         ]);
 
+        RateLimiter::for('early-access', fn (Request $request) => Limit::perHour(20)->by($request->ip()));
+
         RateLimiter::for('verify-code', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
 
         RateLimiter::for('admin-login', fn (Request $request) => Limit::perMinute(5)->by($request->ip().'|'.$email($request)));

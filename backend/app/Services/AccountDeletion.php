@@ -8,6 +8,7 @@ use App\Enums\RiderStatus;
 use App\Enums\Role;
 use App\Events\OfferChanged;
 use App\Exceptions\ErrandConflict;
+use App\Models\EarlyAccessSignup;
 use App\Models\Errand;
 use App\Models\ErrandPhoto;
 use App\Models\Message;
@@ -134,6 +135,7 @@ class AccountDeletion
     {
         $avatar = $user->avatar_path;
         OneTimeCode::where('email', OneTimeCodes::normalize($user->email))->delete();
+        EarlyAccessSignup::where('email', OneTimeCodes::normalize($user->email))->delete();
         UserBlock::where('blocker_id', $user->id)->orWhere('blocked_id', $user->id)->delete();
         $user->savedPlaces()->delete();
         $user->notifications()->delete();

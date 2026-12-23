@@ -514,6 +514,13 @@ img { display: block; max-width: 100%; }
 .account-page form .button { width: 100%; margin-top: 14px; }
 .account-page button:disabled { opacity: 0.6; cursor: default; }
 .account-page .account-problem { margin-top: 12px; color: #b3261e; }
+.interest-dialog form > .form-problem { margin: 12px 0 0; color: #b3261e; }
+.interest-dialog small a { text-decoration: underline; }
+.account-page ul { margin: 6px 0 0; padding-left: 20px; color: var(--muted); line-height: 1.5; }
+.account-page li { margin-top: 6px; }
+.account-page strong { color: var(--ink); }
+.account-page p a { color: var(--ink); text-decoration: underline; }
+.account-page p + p, .account-page ul + p { margin-top: 10px; }
 .account-back { display: block; margin: 14px auto 0; padding: 10px; border: 0; background: none; color: var(--ink); text-decoration: underline; cursor: pointer; }
 .account-page .account-help { margin-top: 28px; }
 .account-help a { color: var(--ink); text-decoration: underline; }

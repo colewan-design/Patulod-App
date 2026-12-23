@@ -5,6 +5,8 @@ use Illuminate\Support\Facades\Schedule;
 
 // Housekeeping (data minimisation, plan §9): spent sign-in codes and expired tokens.
 Schedule::command('model:prune')->daily();
+// Personal data past its period (config/patulod.php). Before the token prune, which it learns from.
+Schedule::command('patulod:clean-up')->daily()->withoutOverlapping();
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
 
 // The in-app history keeps notices for a while (config/patulod.php).

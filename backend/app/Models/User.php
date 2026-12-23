@@ -34,6 +34,7 @@ class User extends Authenticatable
             'avatar_updated_at' => 'datetime',
             'suspended_at' => 'datetime',
             'deleted_at' => 'datetime',
+            'last_seen_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
