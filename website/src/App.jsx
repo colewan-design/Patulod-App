@@ -255,6 +255,7 @@ function App() {
               <a href="#safety">Safety</a>
               <a href="#top">Terms</a>
               <a href="#top">Privacy</a>
+              <a href="/delete-account">Delete account</a>
             </nav>
             <div className="footer-location"><Icon name="pin" size={19} />Baguio City &amp; La Trinidad</div>
           </div>

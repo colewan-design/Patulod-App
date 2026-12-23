@@ -503,6 +503,22 @@ img { display: block; max-width: 100%; }
 .dialog-success .button { min-width: 160px; }
 .success-mark { width: 74px; height: 74px; margin: 0 auto; display: grid; place-items: center; border-radius: 50%; background: var(--lime); }
 
+.account-page { width: min(620px, calc(100vw - 36px)); margin: 0 auto; padding: 32px 0 80px; }
+.account-page h1 { margin: 48px 0 16px; font-size: clamp(2.4rem, 6vw, 3.4rem); line-height: 1; letter-spacing: -0.04em; outline: none; }
+.account-page h2 { margin: 26px 0 6px; font-size: 1.1rem; }
+.account-page p { margin: 0; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
+.account-page section .button { margin-top: 26px; }
+.account-page form { margin-top: 34px; }
+.account-page label { display: block; margin-bottom: 8px; font-weight: 700; overflow-wrap: anywhere; }
+.account-page input { width: 100%; height: 56px; border: 1.5px solid #767676; border-radius: 14px; padding: 0 16px; }
+.account-page form .button { width: 100%; margin-top: 14px; }
+.account-page button:disabled { opacity: 0.6; cursor: default; }
+.account-page .account-problem { margin-top: 12px; color: #b3261e; }
+.account-back { display: block; margin: 14px auto 0; padding: 10px; border: 0; background: none; color: var(--ink); text-decoration: underline; cursor: pointer; }
+.account-page .account-help { margin-top: 28px; }
+.account-help a { color: var(--ink); text-decoration: underline; }
+.button--danger { background: #b3261e; color: #fff; }
+
 @media (max-width: 1120px) {
   :root { --shell: min(100% - 44px, 980px); }
   .site-nav { gap: 24px; }

@@ -6,20 +6,16 @@ The full list, with finished work and past decisions, is `Patulod/Patulod Task L
 
 - **Built:** phases 1 to 3, and the core of phase 4 (reports, blocks, account suspension).
 - **Open:** the rest of phase 4 (policy decisions, tests, security review) and nearly all of phase 5 (legal, stores, pilot).
-- **Production:** the server runs `ef73e53`, which is behind the current code, and has no user accounts yet.
+- **Production:** the server runs `f1c5ddb` (deployed 23 December) and has no user accounts yet.
 
 ## 1. Broken now
 
-- [ ] **komyuter.com opens the wrong site.** Its DNS points to Hostinger's web hosting, which serves "Salidumay — Anime Discovery Platform", instead of the VPS.
-  - `/api/v1/service-areas` returns 404 there, so release builds of both apps can't reach the API. The admin portal and live updates use the same domain.
-  - The VPS itself is fine: asked directly, the website and API both return 200.
-  - Fix: in Hostinger's DNS settings, point the A record for `komyuter.com` back to the VPS, and remove the AAAA records that lead to Hostinger. Check `www` too; it also leads to Hostinger.
-  - Do this before 5 February 2027, when the VPS certificate expires. Renewal will probably fail while the domain points elsewhere.
+Nothing known.
 
 ## 2. Do next
 
 - [ ] Decide whether `komyuter-motorcycle-assets/` (32 MB) goes into the repo. Most of its reference photos are copyrighted.
-- [ ] Deploy, once the DNS is fixed (`deploy.sh` checks the site through its domain). It adds two database columns.
+- [ ] Give Google Play the account deletion link: `https://komyuter.com/delete-account`.
 - [ ] Create the production admin account with `artisan patulod:admin`. There are no accounts at all, so nobody can approve riders.
 - [ ] Server access follow-up: see the Obsidian list. This repo is public, so server details stay out of it.
 - [ ] Save these in a password manager:
@@ -42,7 +38,6 @@ These hold up the legal pages, the data clean-up and rider onboarding.
 
 ### Needed before the pilot
 
-- [ ] A web page for requesting account deletion. Google Play asks for a link as well as the in-app option, which is now built.
 - [ ] Terms and Privacy pages. The footer links go nowhere (`#top`).
 - [ ] Early-access form. It shows a success message but saves and sends nothing.
 - [ ] Automatic deletion of old data (after the retention decision in section 3)
@@ -60,7 +55,7 @@ These hold up the legal pages, the data clean-up and rider onboarding.
 
 ## 5. Test
 
-- [ ] Release build of each app, end to end against production with a real account (after the DNS fix). Rebuild first: the rider APK dates from 13 December, before the 3D work.
+- [ ] Release build of each app, end to end against production with a real account. Rebuild first: the rider APK dates from 13 December, before the 3D work.
 - [ ] On real phones: place search, and the 3D motorcycles on a low-end Android phone (start-up, smoothness, memory)
 - [ ] Device cases: notifications denied, app killed in the background, network loss, battery restrictions
 - [ ] Android tests: view models and coroutines, API client (MockWebServer), Compose screens. Only the core model, map and place-search logic has unit tests today.
@@ -119,5 +114,8 @@ Live GPS tracking, automatic dispatch, surge pricing, smart ETAs, favourite ride
 - [x] Road distance sent with each errand and shown to riders
 - [x] Support address in both apps and the API's messages: support@omaykan.com for now (set in `Support.kt` and `PATULOD_SUPPORT_EMAIL`)
 - [x] Pushed `phase-2-marketplace` to GitHub
+- [x] komyuter.com opens the right site again. Hostinger's CDN, switched on 21 December for the old hosting entry, had replaced the DNS record. The CDN is off and the record restored; leave it off.
+- [x] Deployed `f1c5ddb`, with a fresh backup first
+- [x] Built and deployed the web page for account deletion
 - [x] `website/node_modules` and `website/dist` are out of git
 - [x] Removed the finished screens from the placeholder list in `design.md`
