@@ -6,7 +6,7 @@ The full list, with finished work and past decisions, is `Patulod/Patulod Task L
 
 - **Built:** phases 1 to 3, and the core of phase 4 (reports, blocks, account suspension).
 - **Open:** the rest of phase 4 (policy decisions, tests, security review) and nearly all of phase 5 (legal, stores, pilot).
-- **Production:** the server runs `ffe80b7` (deployed 23 December) and has one account, the administrator.
+- **Production:** the server runs the current code (deployed 23 December) and has one account, the administrator.
 
 ## 1. Broken now
 
@@ -15,7 +15,7 @@ Nothing known.
 ## 2. Do next
 
 - [ ] Decide whether `komyuter-motorcycle-assets/` (32 MB) goes into the repo. Most of its reference photos are copyrighted.
-- [ ] Read the privacy notice (`website/src/Privacy.jsx`), then deploy it with the data clean-up and the early-access form. The three are committed, not live.
+- [ ] Put the registered business or owner's name in the privacy notice once there is one. It says "Komyuter" for now.
 - [ ] Give Google Play the account deletion link, `https://komyuter.com/delete-account`, and the privacy link, `https://komyuter.com/privacy`.
 - [ ] Server access follow-up: see the Obsidian list. This repo is public, so server details stay out of it.
 - [ ] Save these in a password manager:

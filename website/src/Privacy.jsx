@@ -19,7 +19,7 @@ export default function Privacy() {
 
       <h1>Privacy notice</h1>
       <p>Komyuter connects customers in Baguio City and La Trinidad with independent riders. This explains what we collect in the customer app, the rider app and this website, who sees it, and when we delete it.</p>
-      <p>Last updated 23 December 2026. Questions or requests: {support}.</p>
+      <p>Last updated 23 December 2026. Komyuter is responsible for the data described here. Questions or requests: {support}.</p>
 
       <h2>What we collect</h2>
       <ul>
