@@ -276,16 +276,40 @@ class RiderViewModel @Inject constructor(
 
     /** Loads the errands this rider carried, for Messages and "Your errands". */
     fun loadRecent() {
-        viewModelScope.launch {
-            try {
-                val dtos = apiCall { session.api.riderErrands() }
-                _state.update { it.copy(recent = dtos.map { dto -> dto.toErrand() }, recentLoaded = true) }
-                user?.id?.let { cache.write(it, ErrandCache.Scope.RiderRecent, dtos) }
-            } catch (e: ApiException) {
-                _state.update { it.copy(recentLoaded = true) }
-                _messages.tryEmit(e.message)
-            }
+        viewModelScope.launch { readRecent() }
+    }
+
+    private suspend fun readRecent() {
+        try {
+            val dtos = apiCall { session.api.riderErrands() }
+            _state.update { it.copy(recent = dtos.map { dto -> dto.toErrand() }, recentLoaded = true) }
+            user?.id?.let { cache.write(it, ErrandCache.Scope.RiderRecent, dtos) }
+        } catch (e: ApiException) {
+            _state.update { it.copy(recentLoaded = true) }
+            _messages.tryEmit(e.message)
         }
+    }
+
+    /**
+     * The errand a tapped notification is about, if this rider carries or
+     * carried it; null for one they only offered on. Re-reads the active
+     * errand and the recent ones first: the push is newer than both.
+     */
+    suspend fun findForTap(errandId: String): Errand? {
+        refresh()
+        readRecent()
+        return _state.value.findCarried(errandId)
+    }
+
+    /**
+     * Puts an errand that has ended on the active screen, the way one the
+     * rider finishes stays there: how it ended, and the customer to rate.
+     * Not while they carry another; returns whether it was put there.
+     */
+    fun holdEnded(errand: Errand): Boolean {
+        if (!errand.status.isTerminal || _state.value.active?.status?.isTerminal == false) return false
+        _state.update { it.copy(active = errand) }
+        return true
     }
 
     /**

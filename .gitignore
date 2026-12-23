@@ -1,2 +1,6 @@
 
 token.md
+
+# Firebase service-account keys (backend push). Keep them out of git; the backend reads the path in FIREBASE_CREDENTIALS.
+*firebase-adminsdk*.json
+firebase-service-account*.json

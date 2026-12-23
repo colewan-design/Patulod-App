@@ -313,6 +313,17 @@ class CustomerViewModel @Inject constructor(
         viewModelScope.launch { refresh() }
     }
 
+    /**
+     * The errand a tapped notification is about. The list on screen answers
+     * when it has the errand and [ready] holds; otherwise it is re-read first,
+     * since a push can be newer than the list (or the list not read yet).
+     */
+    suspend fun findForTap(id: String, ready: (Errand) -> Boolean = { true }): Errand? {
+        _state.value.find(id)?.takeIf(ready)?.let { return it }
+        refresh()
+        return _state.value.find(id)
+    }
+
     private suspend fun refresh() {
         val editsBefore = errandEdits
         try {

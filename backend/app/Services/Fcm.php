@@ -45,7 +45,8 @@ class Fcm
                 'message' => [
                     'token' => $token,
                     'notification' => ['title' => $message['title'], 'body' => $message['body']],
-                    'data' => $message['data'],
+                    // An object, so no data is sent as {}: FCM rejects the [] an empty array becomes.
+                    'data' => (object) $message['data'],
                     'android' => [
                         'priority' => 'high',
                         'notification' => ['channel_id' => $message['channel']],

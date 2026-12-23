@@ -61,6 +61,7 @@ import com.patulod.core.model.ErrandSide
 import com.patulod.core.network.UserDto
 import com.patulod.core.realtime.Live
 import com.patulod.core.realtime.PatulodPush
+import com.patulod.core.realtime.PushTap
 import com.patulod.feature.messaging.ErrandChat
 import com.patulod.feature.photos.LocalErrandPhotoLoader
 import com.patulod.customer.ui.EnsureAreas
@@ -113,15 +114,21 @@ private object Routes {
  * then sign-in. A new account then adds its name and number. Signed in with a
  * complete profile: the app itself.
  */
+ *
+ * [tapped] is a notification the person tapped: the app opens its errand once
+ * signed in, then calls [onTapOpened]. Signed out, it is dropped.
 @Composable
-fun CustomerApp() {
+fun CustomerApp(tapped: PushTap?, onTapOpened: () -> Unit) {
     val session = rememberSession()
     SessionGate(
         session = session,
         profileIntro = "Riders see your first name. Your number goes only to the rider who takes your errand.",
-        signedOut = { SignedOut(session) },
+        signedOut = {
+            LaunchedEffect(tapped) { if (tapped != null) onTapOpened() }
+            SignedOut(session)
+        },
     ) { user ->
-        SignedIn(session, user)
+        SignedIn(session, user, tapped, onTapOpened)
     }
 }
 
@@ -174,6 +181,8 @@ private fun SignedIn(
     session: Session,
     user: UserDto,
     live: Live = rememberLive(),
+    tapped: PushTap?,
+    onTapOpened: () -> Unit,
     viewModel: CustomerViewModel = hiltViewModel(key = "customer-${user.id}"),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -205,6 +214,23 @@ private fun SignedIn(
     PushSetup(session, app = "customer", userId = user.id)
 
     // The four tabs: each switch keeps one copy of each tab, with Home always at the bottom of the stack.
+    // A tapped notification opens its errand over whatever is on screen, and a message's chat over that.
+    LaunchedEffect(tapped) {
+        val tap = tapped ?: return@LaunchedEffect
+        val errand = viewModel.findForTap(tap.errandId) { !tap.chat || it.rider != null }
+        val top = nav.currentBackStackEntry
+        val showing = { route: String -> top?.destination?.route == route && top?.arguments?.getString("id") == tap.errandId }
+        when {
+            errand == null -> say("That errand is no longer in your list.")
+            tap.chat && errand.rider != null -> if (!showing(Routes.CHAT)) {
+                if (!showing(Routes.ERRAND)) nav.navigate(Routes.errand(errand.id))
+                nav.navigate(Routes.chat(errand.id))
+            }
+            !showing(Routes.ERRAND) -> nav.navigate(Routes.errand(errand.id))
+        }
+        onTapOpened()
+    }
+
     val goTab: (String) -> Unit = { route ->
         if (route == Routes.HOME) {
             nav.popBackStack(Routes.HOME, inclusive = false)

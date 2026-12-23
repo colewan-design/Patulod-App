@@ -141,12 +141,15 @@ class SendPushNotices
             Str::limit($message->body, 100), $errand, channel: 'messages');
     }
 
+    /** A tapped notice opens its errand in the app; a message opens the errand's chat (`open`). */
     private function push(?User $to, string $app, string $title, string $body, Errand $errand, string $channel = 'errands'): void
     {
-        $to?->notify(new PushNotice($app, $title, $body, $channel, [
-            'errand_id' => (string) $errand->id,
-            'code' => (string) $errand->code,
-        ]));
+        $data = ['errand_id' => (string) $errand->id, 'code' => (string) $errand->code];
+        if ($channel === 'messages') {
+            $data['open'] = 'chat';
+        }
+
+        $to?->notify(new PushNotice($app, $title, $body, $channel, $data));
     }
 
     /** 9000 → "₱90", 28980 → "₱289.80". */

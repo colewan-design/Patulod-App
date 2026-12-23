@@ -57,7 +57,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.patulod.rider"
+        applicationId = "com.komyuter.rider"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

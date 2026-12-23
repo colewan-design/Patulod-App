@@ -71,6 +71,7 @@ import com.patulod.core.network.UserDto
 import com.patulod.core.realtime.Live
 import com.patulod.core.realtime.PatulodPush
 import com.patulod.rider.application.RiderApplicationFlow
+import com.patulod.core.realtime.PushTap
 import com.patulod.rider.ui.ActiveErrandScreen
 import com.patulod.rider.ui.MessagesScreen
 import com.patulod.rider.ui.MyOffersScreen
@@ -103,14 +104,18 @@ private object Routes {
  * The account is re-read whenever the app comes back to the screen, so an
  * approval (or a suspension) shows without signing in again.
  */
+ *
+ * [tapped] is a notification the rider tapped: the rider home opens its
+ * errand, then calls [onTapOpened]. Signed out or not approved, it is dropped.
 @Composable
-fun RiderApp() {
+fun RiderApp(tapped: PushTap?, onTapOpened: () -> Unit) {
     val session = rememberSession()
     SessionGate(
         session = session,
         profileIntro = "Customers see your first name. Your number goes only to the customer whose errand you take.",
         signedOut = {
             SignInScreen(
+            LaunchedEffect(tapped) { if (tapped != null) onTapOpened() }
                 session = session,
                 title = "Ride with Komyuter",
                 intro = "Sign in with your email to apply as a rider, or to go online once you're approved. We'll send you a code.",
@@ -124,7 +129,12 @@ fun RiderApp() {
         }
         // Approval swaps the application for the rider's home with a fade, not a cut.
         AnimatedContent(targetState = user.isRider, transitionSpec = { PatulodMotion.screenFade() }, label = "approved") { isRider ->
-            if (isRider) RiderHome(session, user) else RiderApplicationFlow(session, user)
+            if (isRider) {
+                RiderHome(session, user, tapped, onTapOpened)
+            } else {
+                LaunchedEffect(tapped) { if (tapped != null) onTapOpened() }
+                RiderApplicationFlow(session, user)
+            }
         }
     }
 }
@@ -134,6 +144,8 @@ private fun RiderHome(
     session: Session,
     user: UserDto,
     live: Live = rememberLive(),
+    tapped: PushTap?,
+    onTapOpened: () -> Unit,
     viewModel: RiderViewModel = hiltViewModel(key = "rider-${user.id}"),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -178,6 +190,30 @@ private fun RiderHome(
         }
     }
     val tabs = listOf(
+
+    // A tapped notification opens its errand: the active screen while the rider carries it, and also once it
+    // has ended (how it ended, the customer to rate), with a message's chat over that. An offer that wasn't
+    // chosen, or closed, shows under Offers.
+    LaunchedEffect(tapped) {
+        val tap = tapped ?: return@LaunchedEffect
+        val errand = viewModel.findForTap(tap.errandId)
+        val top = nav.currentBackStackEntry
+        val route = top?.destination?.route
+        val active = viewModel.state.value.active
+        val carrying = active != null && active.id == errand?.id && !active.status.isTerminal
+        when {
+            errand == null -> goTab(Routes.OFFERS)
+            tap.chat && errand.customerName != null -> if (!(route == Routes.CHAT && top?.arguments?.getString("id") == errand.id)) {
+                if (carrying && route != Routes.ACTIVE) nav.navigate(Routes.ACTIVE)
+                nav.navigate(Routes.chat(errand.id))
+            }
+            carrying || viewModel.holdEnded(errand) -> if (route != Routes.ACTIVE) nav.navigate(Routes.ACTIVE)
+            // Carrying another errand by now: the ended one is in the list.
+            route != Routes.RECENT -> nav.navigate(Routes.RECENT)
+        }
+        onTapOpened()
+    }
+
         BottomBarItem(PatulodGlyphs.Home, "Home"),
         BottomBarItem(PatulodIcons.Offers, "Offers"),
         BottomBarItem(PatulodIcons.Messages, "Messages", badge = state.hasUnread),

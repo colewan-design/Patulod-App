@@ -39,6 +39,12 @@ interface PushHost {
 }
 
 /**
+ * A tapped notification: the errand it is about, and whether it was a
+ * message, so the app opens that errand's chat rather than the errand.
+ */
+data class PushTap(val errandId: String, val chat: Boolean)
+
+/**
  * Push notifications through Firebase Cloud Messaging (stack.md §2).
  *
  * Dormant until the app module has a google-services.json from the Firebase
@@ -50,8 +56,9 @@ object PatulodPush {
     const val CHANNEL_ERRANDS = "errands"
     const val CHANNEL_MESSAGES = "messages"
 
-    /** The errand a notification is about, handed to the app's activity when it's tapped. */
-    const val EXTRA_ERRAND_ID = "com.patulod.extra.ERRAND_ID"
+    /** Keys of a push's data (the API's SendPushNotices): the errand, and "chat" for a message. */
+    private const val DATA_ERRAND_ID = "errand_id"
+    private const val DATA_OPEN = "open"
 
     private const val TAG = "PatulodPush"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -105,12 +112,28 @@ object PatulodPush {
         }
     }
 
+    /**
+     * The errand a tapped notification is about, from the intent that opened
+     * or reached the app's activity, or null when it wasn't a notification.
+     * Android puts a background push's data in that intent's extras, and
+     * [show] does the same for one that arrived while the app was open. A
+     * launch from Recents replays the intent the task began with, so it
+     * opens nothing.
+     */
+    fun tapFrom(intent: Intent?): PushTap? {
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        val errandId = intent.getStringExtra(DATA_ERRAND_ID)?.takeIf { it.isNotBlank() } ?: return null
+        return PushTap(errandId, chat = intent.getStringExtra(DATA_OPEN) == "chat")
+    }
+
     /** Shows a push that arrived while the app was open (Android shows background ones itself). */
-    internal fun show(context: Context, title: String, body: String, channel: String, errandId: String?) {
+    internal fun show(context: Context, title: String, body: String, channel: String, data: Map<String, String>) {
         if (needsPermission(context)) return
+        val errandId = data[DATA_ERRAND_ID]
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
             addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            errandId?.let { putExtra(EXTRA_ERRAND_ID, it) }
+            // The same extras Android gives a background push's tap, so [tapFrom] reads both alike.
+            data.forEach { (key, value) -> putExtra(key, value) }
         }
         val tap = launch?.let {
             PendingIntent.getActivity(context, errandId?.hashCode() ?: 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -150,7 +173,7 @@ class PatulodMessagingService : FirebaseMessagingService() {
             title = notification.title.orEmpty(),
             body = notification.body.orEmpty(),
             channel = notification.channelId ?: PatulodPush.CHANNEL_ERRANDS,
-            errandId = message.data["errand_id"],
+            data = message.data,
         )
     }
 }

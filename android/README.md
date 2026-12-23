@@ -6,8 +6,8 @@ Two apps in one Gradle build (`stack.md` §7):
 
 | Module | What it is |
 |---|---|
-| `:app-customer` | `com.patulod.customer`: onboarding, sign-in, home, errand tracking |
-| `:app-rider` | `com.patulod.rider`: sign-in, the rider application and its status, then (once approved) home with availability, the errand feed, the offer sheet, the active errand |
+| `:app-customer` | `com.komyuter.customer`: onboarding, sign-in, home, errand tracking |
+| `:app-rider` | `com.komyuter.rider`: sign-in, the rider application and its status, then (once approved) home with availability, the errand feed, the offer sheet, the active errand |
 | `:core:auth` | The session and its Keystore-encrypted token, and the shared sign-in, profile and account screens |
 | `:core:network` | The Komyuter API contract: Retrofit interface, JSON shapes, `ApiException` |
 | `:core:designsystem` | Theme, Inter Tight, the component kit, the two screen layouts. See [../design.md](../design.md) |
@@ -56,7 +56,7 @@ While an app is on screen it holds a Reverb connection (see `../backend/README.m
 
 The code is in place but dormant. To switch it on:
 
-1. Create a Firebase project. Add four Android apps to it: `com.patulod.customer`, `com.patulod.customer.debug`, `com.patulod.rider` and `com.patulod.rider.debug`.
+1. Create a Firebase project. Add four Android apps to it: `com.komyuter.customer`, `com.komyuter.customer.debug`, `com.komyuter.rider` and `com.komyuter.rider.debug`.
 2. Download `google-services.json` and put a copy in `android/app-customer/` and in `android/app-rider/`. The build applies the Google services plugin only where that file exists; without it, it prints a warning and builds as before.
 3. For the backend, download a service-account key (Project settings → Service accounts) and set `FIREBASE_CREDENTIALS` in `backend/.env` to its path.
 
@@ -94,7 +94,7 @@ adb install -r app-customer\build\outputs\apk\debug\app-customer-debug.apk
 adb install -r app-rider\build\outputs\apk\debug\app-rider-debug.apk
 ```
 
-Debug builds install as `com.patulod.customer.debug` and `com.patulod.rider.debug`, beside any release build.
+Debug builds install as `com.komyuter.customer.debug` and `com.komyuter.rider.debug`, beside any release build.
 
 ## Release builds
 

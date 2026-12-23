@@ -105,7 +105,8 @@ class PushTest extends TestCase
 
         $this->actingAs($jun, 'sanctum')->postJson("/api/v1/errands/{$errand->id}/messages", ['body' => 'Nasa Puregold na ako'])->assertCreated();
         Notification::assertSentTo($customer, PushNotice::class, fn (PushNotice $n) => $n->channel === 'messages'
-            && $n->title === 'Message from Jun' && $n->body === 'Nasa Puregold na ako');
+            && $n->title === 'Message from Jun' && $n->body === 'Nasa Puregold na ako'
+            && $n->data === ['errand_id' => (string) $errand->id, 'code' => $errand->code, 'open' => 'chat']);
 
         // Nobody hears about their own action: Jun's steps and message never push to Jun.
         Notification::assertNotSentTo($jun, PushNotice::class, fn (PushNotice $n) => str_contains($n->title, 'on the way') || $n->channel === 'messages');
@@ -145,8 +146,20 @@ class PushTest extends TestCase
             && $request->hasHeader('Authorization', 'Bearer test-access-token')
             && $request['message']['token'] === 'alive'
             && $request['message']['android']['notification']['channel_id'] === 'errands'
-            && $request['message']['data'] === ['errand_id' => '1']);
+            && data_get(json_decode($request->body(), true), 'message.data') === ['errand_id' => '1']);
         $this->assertEqualsCanonicalizing(['alive', 'customer-app'], DeviceToken::pluck('token')->all());
+    }
+
+    public function test_a_push_without_data_still_sends_firebase_an_object(): void
+    {
+        $this->configureFirebase();
+        Http::fake(['fcm.googleapis.com/*' => Http::response(['name' => 'projects/patulod-test/messages/1'])]);
+        $user = User::factory()->create();
+        $user->deviceTokens()->create(['token' => 'alive', 'app' => 'customer']);
+
+        $user->notify(new PushNotice('customer', 'Welcome', 'Komyuter is ready.'));
+
+        Http::assertSent(fn (Request $request) => str_contains($request->body(), '"data":{}'));
     }
 
     public function test_finishing_tells_the_side_that_did_not_finish_it(): void
