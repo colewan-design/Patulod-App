@@ -81,7 +81,7 @@ private val Settle = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 /**
  * Which of Komyuter's 3D models a rider's "make and model" is, or null when
- * there isn't one yet (only the Yamaha Aerox 155 so far).
+ * there isn't one yet (only the Yamaha Aerox 155 and the Honda Click125 so far).
  */
 @Composable
 fun rememberMotorcycleModel(makeAndModel: String?): MotorcycleModel? {

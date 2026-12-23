@@ -189,7 +189,7 @@ private fun MotorcycleNote(model: String, color: String, modelled: Boolean) {
         model.isBlank() -> null
         !modelled -> {
             val names = remember { MotorcycleCatalog.all(context).map { it.name } }
-            if (names.isEmpty()) null else "Only the ${names.joinToString(" and ")} has a 3D model so far. Customers see other motorcycles as a drawing."
+            if (names.isEmpty()) null else "Only the ${names.joinToString(" and ")} have 3D models so far. Customers see other motorcycles as a drawing."
         }
         color.isNotBlank() && MotorcyclePaint.parse(color) == null ->
             "The 3D model doesn't know the colour “${color.trim()}”, so it shows the factory white. Customers still read it as you wrote it."

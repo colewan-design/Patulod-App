@@ -14,7 +14,10 @@ data class MotorcycleModel(
     val id: String,
     /** "Yamaha Aerox 155" */
     val name: String,
-    /** Whole words in a rider's "make and model" that mean this bike: "aerox", "nvx". */
+    /**
+     * Whole words in a rider's "make and model" that mean this bike: "aerox", "nvx".
+     * An entry of several words, "click 125", needs all of them, in any order.
+     */
     val matchWords: List<String>,
     /** Asset paths under `assets/motorcycles/`, most detailed first. */
     val lods: List<String>,
@@ -58,7 +61,7 @@ object MotorcycleCatalog {
     internal fun match(models: List<MotorcycleModel>, makeAndModel: String?): MotorcycleModel? {
         val words = wordsOf(makeAndModel ?: return null)
         if (words.isEmpty()) return null
-        return models.firstOrNull { model -> model.matchWords.any { it in words } }
+        return models.firstOrNull { model -> model.matchWords.any { entry -> words.containsAll(entry.split(' ')) } }
     }
 
     internal fun assetPath(relative: String): String = ROOT + relative
@@ -67,8 +70,8 @@ object MotorcycleCatalog {
     internal fun wordsOf(text: String): Set<String> {
         val lower = text.lowercase()
         val words = lower.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }.toMutableSet()
-        // "Aerox155" and "NVX155": also try each word without its trailing displacement.
-        words += words.map { it.trimEnd { c -> c.isDigit() } }.filter { it.length >= 3 }
+        // "Aerox155" and "Click125i": also the name and the displacement on their own.
+        words += Regex("[a-z]{3,}|[0-9]{2,}").findAll(lower).map { it.value }
         return words
     }
 

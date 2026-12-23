@@ -20,7 +20,8 @@ class MotorcycleMatchingTest {
         steeringNode = "STEERING_PIVOT",
         steeringLimitDeg = 35f,
     )
-    private val models = listOf(aerox)
+    private val click = aerox.copy(id = "honda_click_125_2026", name = "Honda Click125", matchWords = listOf("click 125", "vario 125"))
+    private val models = listOf(click, aerox)
 
     @Test
     fun `riders' own ways of writing the Aerox all match`() {
@@ -29,8 +30,14 @@ class MotorcycleMatchingTest {
     }
 
     @Test
+    fun `riders' own ways of writing the Click 125 all match`() {
+        listOf("Honda Click 125i", "click125", "Honda Click125i", "HONDA CLICK 125 SE", "Click-125", "Honda Vario 125")
+            .forEach { assertEquals(it, click, MotorcycleCatalog.match(models, it)) }
+    }
+
+    @Test
     fun `other motorcycles and near misses don't`() {
-        listOf("Honda Click 125i", "Yamaha NMAX", "Yamaha Mio i 125", "Aeroxx", "", "   ", null)
+        listOf("Honda Click", "Honda Click 160", "Click 150i", "Honda Wave 125", "Yamaha NMAX", "Yamaha Mio i 125", "Aeroxx", "", "   ", null)
             .forEach { assertNull(it, MotorcycleCatalog.match(models, it)) }
     }
 

@@ -24,7 +24,7 @@ Nothing known.
 
 ## 3. Decisions only you can make
 
-All six were decided on 23 December and are built, but not deployed. Before deploying, the owner checks the boundary map and the Terms.
+All six were decided, built and deployed on 23 December (`885d33e`).
 
 - [x] Rider eligibility (decided 23 December): 18 or older, motorcycles and scooters only for the pilot, a valid professional driver's licence covering motorcycles (counsel to confirm), current OR/CR, and the owner's signed authorization if the motorcycle isn't theirs.
 - [x] Phone numbers (decided 23 December): shown to both sides once a rider is chosen, hidden 24 hours after the errand ends (when messaging closes), and never shown for people who chose "message only".
@@ -37,7 +37,6 @@ All six were decided on 23 December and are built, but not deployed. Before depl
 
 ### Needed before the pilot
 
-- [ ] Deploy the six decisions and the Terms page (`/terms`), once the owner has approved the boundary map and the Terms. The migration swaps the old rectangles for the official boundaries.
 - [ ] Name a backup administrator (they handle appeals and reports about the owner)
 
 ### Can wait
@@ -52,7 +51,7 @@ All six were decided on 23 December and are built, but not deployed. Before depl
 
 ## 5. Test
 
-- [ ] Release build of each app, end to end against production with a real account. Rebuild first: the rider APK dates from 13 December, before the 3D work.
+- [ ] Release build of each app, end to end against production with a real account. Both APKs were rebuilt on 23 December.
 - [ ] On real phones: place search, setting a pin on the map, sending a rider application with photos, and the 3D motorcycles on a low-end Android phone (start-up, smoothness, memory)
 - [ ] Device cases: notifications denied, app killed in the background, network loss, battery restrictions
 - [ ] Android tests: view models and coroutines, API client (MockWebServer), Compose screens. Only the core model, map and place-search logic has unit tests today.
@@ -89,7 +88,9 @@ All six were decided on 23 December and are built, but not deployed. Before depl
 ## 9. 3D motorcycles (after the Aerox is approved)
 
 - [ ] Finish the Aerox 155 V2 bodywork detail, then approve it as the quality reference
-- [ ] Other scooters: Click 125/160, NMAX 155, ADV 160, PCX 160, BeAT, Mio Gear. Underbones and standard motorcycles come after those.
+- [x] Click125 (2026 body): in the apps since 23 December, for riders who type "Click 125" or "Vario 125". A Click 150 or 160 still gets the drawing.
+- [ ] Decide whether the 2022-2025 Click125 needs its own body. Those riders see the 2026 one for now.
+- [ ] Other scooters: Click 160, NMAX 155, ADV 160, PCX 160, BeAT, Mio Gear. Underbones and standard motorcycles come after those.
 - [ ] Upgrade Filament past 1.75 once the project moves to Kotlin 2.4
 
 ## Local clean-up
@@ -114,5 +115,6 @@ Live GPS tracking, automatic dispatch, surge pricing, smart ETAs, favourite ride
 - [x] Chose how long to keep data (`config/patulod.php`, "retention") and built the daily clean-up, the privacy notice and a working early-access form (`artisan patulod:early-access` prints the list)
 - [x] Deployed `f1c5ddb`, with a fresh backup first
 - [x] Built and deployed the web page for account deletion
+- [x] Deployed the six decisions, the official boundaries and the Terms page (`885d33e`), with a fresh backup first
 - [x] `website/node_modules` and `website/dist` are out of git
 - [x] Removed the finished screens from the placeholder list in `design.md`
