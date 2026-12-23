@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import com.patulod.core.model.GeoPoint
 import java.util.Locale
 
@@ -37,6 +38,10 @@ fun Context.openMaps(query: String, point: GeoPoint? = null): Boolean {
     }
     return launch(Intent(Intent.ACTION_VIEW, Uri.parse(uri)))
 }
+
+/** Opens this app's notification settings, the only way back after notifications were refused. */
+fun Context.openNotificationSettings(): Boolean =
+    launch(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
 
 private fun Context.launch(intent: Intent): Boolean = try {
     startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

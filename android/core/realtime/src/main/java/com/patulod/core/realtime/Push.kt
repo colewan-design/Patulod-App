@@ -1,6 +1,7 @@
 package com.patulod.core.realtime
 
 import android.Manifest
+import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -9,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -85,6 +87,15 @@ object PatulodPush {
     fun needsPermission(context: Context): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Whether to ask for that yes now: only where pushes can arrive, and only
+     * until the person has answered. Android takes a second "Don't allow" as
+     * final, so after the first the notifications screen offers it instead.
+     */
+    fun shouldAsk(activity: Activity): Boolean =
+        isAvailable(activity) && needsPermission(activity) &&
+            !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
 
     /** Sends this phone's push token to the API for the signed-in account. Does nothing without Firebase. */
     fun register(context: Context, session: Session, app: String) {

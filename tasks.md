@@ -14,6 +14,7 @@ Nothing known.
 
 ## 2. Do next
 
+- [ ] Deploy the server fixes from the security review, web server settings included
 - [ ] Decide whether `komyuter-motorcycle-assets/` (32 MB) goes into the repo. Most of its reference photos are copyrighted.
 - [ ] Put the registered business or owner's name in the privacy notice once there is one. It says "Komyuter" for now.
 - [ ] Give Google Play the account deletion link, `https://komyuter.com/delete-account`, and the privacy link, `https://komyuter.com/privacy`.
@@ -51,12 +52,12 @@ All six were decided, built and deployed on 23 December (`885d33e`).
 
 ## 5. Test
 
-- [ ] Release build of each app, end to end against production with a real account. Both APKs were rebuilt on 23 December.
-- [ ] On real phones: place search, setting a pin on the map, sending a rider application with photos, and the 3D motorcycles on a low-end Android phone (start-up, smoothness, memory)
-- [ ] Device cases: notifications denied, app killed in the background, network loss, battery restrictions
-- [ ] Android tests: view models and coroutines, API client (MockWebServer), Compose screens. Only the core model, map and place-search logic has unit tests today.
-- [ ] Security review
-- [ ] Load test on the VPS
+- [ ] Release build of each app, end to end against production with a real account. On 23 December the shrunk builds ran end to end against a test server on the emulator; production is what's left.
+- [ ] On real phones: place search, setting a pin on the map, sending a rider application with photos, notifications while the phone saves battery, and the 3D motorcycles on a low-end Android phone (start-up, smoothness, memory)
+- [x] Device cases on the emulator: notifications denied, app killed in the background, network loss, battery restrictions
+- [x] Android tests: API client, both apps' view models, the rider application, the post form and the notifications screen. Run them with `gradlew testDebugUnitTest`.
+- [x] Security review of the API, admin portal, website and apps. Every API route is now tested to be closed unless it is listed as public.
+- [ ] Load test on the VPS, at a quiet time because other sites run there. It can wait until after the pilot: with a year of data (120,000 errands) in a test database, the apps' calls take 2 to 42 ms.
 
 ## 6. Server and operations
 
@@ -116,5 +117,6 @@ Live GPS tracking, automatic dispatch, surge pricing, smart ETAs, favourite ride
 - [x] Deployed `f1c5ddb`, with a fresh backup first
 - [x] Built and deployed the web page for account deletion
 - [x] Deployed the six decisions, the official boundaries and the Terms page (`885d33e`), with a fresh backup first
+- [x] Fixed what the tests found: an errand could vanish from the rider's screen when the server had a hiccup, a Wi-Fi sign-in page could crash the apps, and the apps kept asking for notifications after a no
 - [x] `website/node_modules` and `website/dist` are out of git
 - [x] Removed the finished screens from the placeholder list in `design.md`

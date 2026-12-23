@@ -16,10 +16,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,8 +38,10 @@ import com.patulod.core.designsystem.FrameTopBar
 import com.patulod.core.designsystem.MistCard
 import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTheme
+import com.patulod.core.designsystem.PillButton
 import com.patulod.core.designsystem.Radii
 import com.patulod.core.designsystem.errand.ageLabel
+import com.patulod.core.designsystem.openNotificationSettings
 import com.patulod.core.model.Notice
 import com.patulod.core.network.ApiException
 import com.patulod.core.network.NoticeApp
@@ -95,7 +102,11 @@ fun NoticesScreen(
     val colors = PatulodTheme.colors
     val vm: NoticesViewModel = viewModel(key = "notices-$app") { NoticesViewModel(session, app) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // Read again on the way back from the phone's settings.
+    var notificationsOn by remember { mutableStateOf(true) }
     LifecycleResumeEffect(vm) {
+        notificationsOn = NotificationManagerCompat.from(context).areNotificationsEnabled()
         vm.load(onSeen)
         onPauseOrDispose { }
     }
@@ -118,6 +129,23 @@ fun NoticesScreen(
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (!notificationsOn) {
+                item(key = "off") {
+                    MistCard(Modifier.fillMaxWidth()) {
+                        Text("Notifications are off on this phone", style = MaterialTheme.typography.titleSmall, color = colors.ink)
+                        Text(
+                            text = if (app == "rider") {
+                                "You won't hear that a customer chose you unless the app is open."
+                            } else {
+                                "You won't hear about offers or your rider unless the app is open."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.inkSecondary,
+                        )
+                        PillButton("Turn on", { context.openNotificationSettings() }, Modifier.padding(top = 10.dp))
+                    }
+                }
+            }
             if (state.notices.isEmpty()) {
                 item {
                     Text(

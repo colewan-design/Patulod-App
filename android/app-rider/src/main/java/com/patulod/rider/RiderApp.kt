@@ -2,6 +2,7 @@ package com.patulod.rider
 
 import android.Manifest
 import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -518,16 +519,17 @@ private fun RiderHome(
 }
 
 /**
- * Registers this phone for pushes, and asks for permission to show them, but
- * only in a build with Firebase set up: asking when nothing can arrive is noise.
+ * Registers this phone for pushes, and asks once for permission to show them
+ * (see [PatulodPush.shouldAsk]).
  */
 @Composable
 private fun PushSetup(session: Session, app: String, userId: Long) {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(userId) {
         PatulodPush.register(context, session, app)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && PatulodPush.isAvailable(context) && PatulodPush.needsPermission(context)) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && activity != null && PatulodPush.shouldAsk(activity)) {
             ask.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }

@@ -217,7 +217,7 @@ fun TrackErrandScreen(
                 }
                 PersonRow(
                     name = rider.name,
-                    detail = if (status == ErrandStatus.Completed) "Thanks for ${if (ride) "riding" else "choosing"} with ${rider.firstName}" else rider.ratingLine,
+                    detail = if (status == ErrandStatus.Completed) "Thanks for ${if (ride) "riding with" else "choosing"} ${rider.firstName}" else rider.ratingLine,
                     avatar = { UserAvatar(rider.name, rider.avatarUrl, size = 48.dp) },
                     verified = rider.verified,
                 ) {

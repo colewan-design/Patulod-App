@@ -99,7 +99,7 @@ fun TripSummaryScreen(
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                text = rider?.let { "Thanks for ${if (ride) "riding" else "choosing"} with ${it.firstName}" } ?: ErrandCopy.title(errand),
+                text = rider?.let { "Thanks for ${if (ride) "riding with" else "choosing"} ${it.firstName}" } ?: ErrandCopy.title(errand),
                 style = MaterialTheme.typography.bodyLarge,
                 color = colors.inkSecondary,
             )
