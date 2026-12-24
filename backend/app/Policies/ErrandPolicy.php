@@ -26,7 +26,7 @@ class ErrandPolicy
         $browsingRider = $errand->status === ErrandStatus::Open
             && $errand->customer_id !== $user->id
             && $user->hasRole(Role::Rider)
-            && ! Blocks::between($user->id, $errand->customer_id);
+            && ! $this->keptApart($user, $errand);
 
         return $this->isParty($user, $errand) || $browsingRider ? Response::allow() : Response::denyAsNotFound();
     }
@@ -61,7 +61,7 @@ class ErrandPolicy
             return Response::deny("You can't offer on your own errand.");
         }
 
-        return Blocks::between($user->id, $errand->customer_id) ? Response::denyAsNotFound() : Response::allow();
+        return $this->keptApart($user, $errand) ? Response::denyAsNotFound() : Response::allow();
     }
 
     /**
@@ -106,6 +106,13 @@ class ErrandPolicy
         }
 
         return $this->view($user, $errand);
+    }
+
+    /** Either blocked the other, or one is an app store reviewer's account and the other isn't. */
+    private function keptApart(User $rider, Errand $errand): bool
+    {
+        return (bool) $rider->is_review !== (bool) $errand->customer->is_review
+            || Blocks::between($rider->id, $errand->customer_id);
     }
 
     private function isParty(User $user, Errand $errand): bool

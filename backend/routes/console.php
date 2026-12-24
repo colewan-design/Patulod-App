@@ -17,5 +17,8 @@ Schedule::call(fn () => DatabaseNotification::where('created_at', '<', now()->su
 // Licenses about to expire, and those that have: just after midnight where the riders are.
 Schedule::command('patulod:check-licenses')->dailyAt('00:05')->timezone('Asia/Manila')->withoutOverlapping();
 
+// The app store reviewers' accounts and their made-up errands.
+Schedule::command('patulod:review-accounts')->everyFiveMinutes()->withoutOverlapping(5);
+
 // Open errands nobody chose a rider for in time (config/patulod.php).
 Schedule::command('patulod:expire-errands')->everyMinute()->withoutOverlapping(5);

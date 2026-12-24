@@ -37,6 +37,7 @@ class User extends Authenticatable
             'deleted_at' => 'datetime',
             'last_seen_at' => 'datetime',
             'password' => 'hashed',
+            'is_review' => 'boolean',
         ];
     }
 

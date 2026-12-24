@@ -24,7 +24,7 @@ you a tool (`pepk.jar`) and an encryption key for it. This choice can't be undon
 ## 3. App access
 
 Both apps need a sign-in, and the code goes to an email address. Google's reviewers need a way in, or the app is rejected.
-**Not solved yet: see "Before you submit".**
+Use `play-customer@komyuter.com` for Komyuter and `play-rider@komyuter.com` for Komyuter Rider. The password is the six-digit `PATULOD_REVIEW_CODE` in the server's `.env`. It is a secret: never write it in this public repo.
 
 ## 4. App content answers
 
@@ -80,7 +80,7 @@ Every later upload needs a higher `versionCode` in both `android/app-*/build.gra
 ## Before you submit
 
 - [ ] Developer account made and verified
-- [ ] A way in for Google's reviewers: a customer account and an approved rider account whose sign-in code they can get
+- [x] A way in for Google's reviewers
 - [ ] The privacy notice names the person or business responsible (it says "Komyuter" for now)
 - [ ] Counsel has looked at the Terms and privacy notice
 

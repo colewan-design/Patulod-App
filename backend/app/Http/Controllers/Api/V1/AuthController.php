@@ -10,6 +10,7 @@ use App\Http\Requests\VerifyEmailCodeRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Services\OneTimeCodes;
+use App\Services\ReviewAccounts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -36,11 +37,14 @@ class AuthController extends Controller
     }
 
     /** Step 2: trade the code for an API token, creating the customer account if it is new. */
-    public function verify(VerifyEmailCodeRequest $request, OneTimeCodes $codes): JsonResponse
+    public function verify(VerifyEmailCodeRequest $request, OneTimeCodes $codes, ReviewAccounts $review): JsonResponse
     {
         $email = OneTimeCodes::normalize($request->validated('email'));
         if (! $codes->verify($email, CodePurpose::SignIn, $request->validated('code'))) {
             throw ValidationException::withMessages(['code' => 'That code is wrong or has expired.']);
+        }
+        if (ReviewAccounts::includes($email)) {
+            $review->prepare(signingIn: true);
         }
 
         [$user, $isNew] = DB::transaction(function () use ($email) {

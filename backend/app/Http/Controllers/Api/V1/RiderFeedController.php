@@ -33,6 +33,7 @@ class RiderFeedController extends Controller
             ->presentableTo($rider)
             ->where('customer_id', '!=', $rider->id)
             ->notBlockedFor($rider)
+            ->sameWorldAs($rider)
             ->whereIn('category', array_map(fn (ErrandCategory $c): string => $c->value, ErrandCategory::available()));
 
         if (isset($data['category'])) {

@@ -11,6 +11,12 @@ return [
     'support_email' => env('PATULOD_SUPPORT_EMAIL', 'support@omaykan.com'),
 
     /*
+     * Six digits that sign in the two app store reviewer accounts and nobody
+     * else (App\Services\ReviewAccounts). Empty switches those accounts off.
+     */
+    'review_code' => env('PATULOD_REVIEW_CODE'),
+
+    /*
      * Passenger rides ("Patulod" in the apps) stay off until transport
      * authorization and passenger insurance are confirmed (stack.md §13).
      */

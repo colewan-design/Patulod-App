@@ -152,6 +152,13 @@ class Errand extends Model
                 ->where('blocked_id', $rider->id)->whereColumn('blocker_id', 'errands.customer_id')));
     }
 
+    /** App store reviewers see only made-up people's errands, and nobody else sees those (App\Services\ReviewAccounts). */
+    #[Scope]
+    protected function sameWorldAs(Builder $query, User $viewer): void
+    {
+        $query->whereHas('customer', fn (Builder $customer) => $customer->where('is_review', (bool) $viewer->is_review));
+    }
+
     /** Open, and still inside its time to find a rider. */
     #[Scope]
     protected function openForOffers(Builder $query): void

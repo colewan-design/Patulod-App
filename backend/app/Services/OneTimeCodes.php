@@ -29,6 +29,9 @@ class OneTimeCodes
     public function issue(string $email, CodePurpose $purpose): void
     {
         $email = self::normalize($email);
+        if ($purpose === CodePurpose::SignIn && ReviewAccounts::includes($email)) {
+            return; // They have a fixed code, and nobody reads that address.
+        }
 
         $latest = OneTimeCode::where('email', $email)->where('purpose', $purpose->value)->latest('id')->first();
         if ($latest && $latest->created_at->gt(now()->subSeconds(self::RESEND_SECONDS))) {
@@ -65,6 +68,9 @@ class OneTimeCodes
     public function verify(string $email, CodePurpose $purpose, string $code): bool
     {
         $email = self::normalize($email);
+        if ($purpose === CodePurpose::SignIn && ReviewAccounts::includes($email)) {
+            return ReviewAccounts::accepts($email, $code);
+        }
 
         return DB::transaction(function () use ($email, $purpose, $code) {
             $record = OneTimeCode::where('email', $email)->where('purpose', $purpose->value)

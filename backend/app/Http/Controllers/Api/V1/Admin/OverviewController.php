@@ -27,22 +27,26 @@ class OverviewController extends Controller
     public function dashboard(Errands $errands, CancellationReviews $cancellations): JsonResponse
     {
         $errands->expireDue();
-        $riders = RiderProfile::selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+        // App store reviewers' accounts and their made-up errands aren't business.
+        $riderProfiles = fn () => RiderProfile::whereHas('user', fn ($user) => $user->where('is_review', false));
+        $people = fn () => User::where('is_review', false);
+        $posted = fn () => Errand::whereHas('customer', fn ($customer) => $customer->where('is_review', false));
+        $riders = $riderProfiles()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
         $weekAgo = now()->subDays(7);
 
         return response()->json([
-            'users' => User::count(),
-            'new_users_7d' => User::where('created_at', '>=', $weekAgo)->count(),
+            'users' => $people()->count(),
+            'new_users_7d' => $people()->where('created_at', '>=', $weekAgo)->count(),
             'riders' => collect(RiderStatus::cases())->mapWithKeys(fn ($s) => [$s->value => (int) ($riders[$s->value] ?? 0)]),
-            'license_renewals' => RiderProfile::where('status', RiderStatus::Approved->value)->whereNotNull('renewal_submitted_at')->count(),
+            'license_renewals' => $riderProfiles()->where('status', RiderStatus::Approved->value)->whereNotNull('renewal_submitted_at')->count(),
             'service_areas_enabled' => ServiceArea::where('enabled', true)->count(),
             'errands' => [
-                'open' => Errand::where('status', ErrandStatus::Open->value)->count(),
-                'in_progress' => Errand::whereIn('status', ErrandStatus::inProgress())->count(),
-                'posted_7d' => Errand::where('created_at', '>=', $weekAgo)->count(),
-                'completed_7d' => Errand::where('status', ErrandStatus::Completed->value)->where('completed_at', '>=', $weekAgo)->count(),
-                'cancelled_7d' => Errand::where('status', ErrandStatus::Cancelled->value)->where('cancelled_at', '>=', $weekAgo)->count(),
-                'expired_7d' => Errand::where('status', ErrandStatus::Expired->value)->where('expires_at', '>=', $weekAgo)->count(),
+                'open' => $posted()->where('status', ErrandStatus::Open->value)->count(),
+                'in_progress' => $posted()->whereIn('status', ErrandStatus::inProgress())->count(),
+                'posted_7d' => $posted()->where('created_at', '>=', $weekAgo)->count(),
+                'completed_7d' => $posted()->where('status', ErrandStatus::Completed->value)->where('completed_at', '>=', $weekAgo)->count(),
+                'cancelled_7d' => $posted()->where('status', ErrandStatus::Cancelled->value)->where('cancelled_at', '>=', $weekAgo)->count(),
+                'expired_7d' => $posted()->where('status', ErrandStatus::Expired->value)->where('expires_at', '>=', $weekAgo)->count(),
             ],
             'cancellation_reviews' => $cancellations->due()->count(),
             'reports' => [

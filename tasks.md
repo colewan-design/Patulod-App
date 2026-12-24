@@ -16,7 +16,7 @@ Nothing known.
 
 - [ ] Install 0.2.0 on your phone from https://komyuter.com/download, and try the download there
 - [ ] Google Play: make the developer account, then follow `play-store/README.md`. Choose Komyuter's own signing key before the first upload, or people who installed from the website will have to reinstall.
-- [ ] Google Play: decide how Google's reviewers get past the emailed sign-in code
+- [x] Google Play: reviewers sign in with two test accounts and a fixed code, kept apart from real people. Switch it off by emptying `PATULOD_REVIEW_CODE` on the server; keep it on while the apps are on Google Play, as every update may be reviewed.
 - [ ] Tell the early-access list the apps can be downloaded (`artisan patulod:early-access` prints it)
 - [ ] Put the registered business or owner's name in the privacy notice once there is one. It says "Komyuter" for now.
 - [ ] Give Google Play the account deletion link, `https://komyuter.com/delete-account`, and the privacy link, `https://komyuter.com/privacy`.
