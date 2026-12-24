@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from "react";
-import { post } from "./api.js";
+import { useEffect, useState } from "react";
 
 const serviceTypes = [
   { label: "Pabili", icon: "bag" },
@@ -75,78 +74,22 @@ function Header() {
         <a href="#how" onClick={() => setOpen(false)}>How it works</a>
         <a href="#riders" onClick={() => setOpen(false)}>For riders</a>
         <a href="#safety" onClick={() => setOpen(false)}>Safety</a>
+        <a href="/download" onClick={() => setOpen(false)}>Download</a>
       </nav>
     </header>
   );
 }
 
-function ActionButton({ children, variant = "primary", onClick, arrow = false }) {
+function ActionLink({ children, variant = "primary", href, arrow = false }) {
   return (
-    <button className={`button button--${variant}`} type="button" onClick={onClick}>
+    <a className={`button button--${variant}`} href={href}>
       <span>{children}</span>
       {arrow ? <Icon name="arrow" size={21} /> : null}
-    </button>
-  );
-}
-
-function InterestDialog({ audience, onClose }) {
-  const dialogRef = useRef(null);
-  const [submitted, setSubmitted] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState(null);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
-
-  async function handleSubmit(event) {
-    event.preventDefault();
-    const email = new FormData(event.currentTarget).get("email");
-    setBusy(true);
-    setProblem(null);
-    try {
-      await post("early-access", { email, audience });
-      setSubmitted(true);
-    } catch (error) {
-      setProblem(error.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const customer = audience === "customer";
-
-  return (
-    <dialog className="interest-dialog" ref={dialogRef} onClose={onClose} onCancel={onClose}>
-      <button className="dialog-close" type="button" onClick={onClose} aria-label="Close dialog"><Icon name="close" size={22} /></button>
-      {submitted ? (
-        <div className="dialog-success" role="status">
-          <span className="success-mark"><Icon name="check" size={34} /></span>
-          <h2>You’re on the list.</h2>
-          <p>We’ll share the next Komyuter update for Baguio City and La Trinidad.</p>
-          <ActionButton onClick={onClose}>Done</ActionButton>
-        </div>
-      ) : (
-        <form onSubmit={handleSubmit}>
-          <p className="dialog-label">{customer ? "For customers" : "For riders"}</p>
-          <h2>{customer ? "Be first to post an errand." : "Be first to ride with Komyuter."}</h2>
-          <p>Leave your email and we’ll let you know when early access opens.</p>
-          <label htmlFor="email">Email address</label>
-          <input id="email" name="email" type="email" placeholder="you@example.com" autoComplete="email" required />
-          {problem ? <p className="form-problem" role="alert">{problem}</p> : null}
-          <button className="button button--primary dialog-submit" type="submit" disabled={busy}>{busy ? "Joining…" : "Join the early list"}</button>
-          <small>No spam. Just launch updates. See our <a href="/privacy">privacy notice</a>.</small>
-        </form>
-      )}
-    </dialog>
+    </a>
   );
 }
 
 function App() {
-  const [dialogAudience, setDialogAudience] = useState(null);
-  const openDialog = (audience) => setDialogAudience(audience);
-
   return (
     <>
       <main>
@@ -158,8 +101,8 @@ function App() {
                 <h1>Your errands,<br />handled by<br />someone nearby.</h1>
                 <p>Post what you need, compare offers from local riders, and choose who works for you.</p>
                 <div className="hero-actions">
-                  <ActionButton onClick={() => openDialog("customer")} arrow>Post an errand</ActionButton>
-                  <ActionButton variant="outline" onClick={() => openDialog("rider")}>Become a rider</ActionButton>
+                  <ActionLink href="/download#customer" arrow>Post an errand</ActionLink>
+                  <ActionLink variant="outline" href="/download#rider">Become a rider</ActionLink>
                 </div>
                 <div className="location-line"><Icon name="pin" size={25} /><span>Made for Baguio City &amp; La Trinidad</span></div>
               </div>
@@ -216,7 +159,7 @@ function App() {
             <div className="rider-copy">
               <h2>Choose the work.<br />Name your price.<br />Keep it all.</h2>
               <p>Browse nearby errands, send your offer, and keep 100% of the service fee you agree on.</p>
-              <ActionButton onClick={() => openDialog("rider")} arrow>Apply as a rider</ActionButton>
+              <ActionLink href="/download#rider" arrow>Apply as a rider</ActionLink>
             </div>
             <div className="rider-media">
               <div className="rider-ring" aria-hidden="true" />
@@ -248,8 +191,8 @@ function App() {
               <p>Let a local rider help move it along.</p>
             </div>
             <div className="closing-actions">
-              <ActionButton variant="dark" onClick={() => openDialog("customer")}>Post an errand</ActionButton>
-              <ActionButton variant="light" onClick={() => openDialog("rider")}>Become a rider</ActionButton>
+              <ActionLink variant="dark" href="/download#customer">Post an errand</ActionLink>
+              <ActionLink variant="light" href="/download#rider">Become a rider</ActionLink>
             </div>
           </div>
         </section>
@@ -267,6 +210,7 @@ function App() {
               <a href="#how">How it works</a>
               <a href="#riders">For riders</a>
               <a href="#safety">Safety</a>
+              <a href="/download">Download</a>
               <a href="/terms">Terms</a>
               <a href="/privacy">Privacy</a>
               <a href="/delete-account">Delete account</a>
@@ -275,8 +219,6 @@ function App() {
           </div>
         </div>
       </footer>
-
-      {dialogAudience ? <InterestDialog audience={dialogAudience} onClose={() => setDialogAudience(null)} /> : null}
     </>
   );
 }

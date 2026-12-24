@@ -14,7 +14,10 @@ Nothing known.
 
 ## 2. Do next
 
-- [ ] Install the new release apps on your phone (license renewal, model year, ADV160 and NMAX)
+- [ ] Install 0.2.0 on your phone from https://komyuter.com/download, and try the download there
+- [ ] Google Play: make the developer account, then follow `play-store/README.md`. Choose Komyuter's own signing key before the first upload, or people who installed from the website will have to reinstall.
+- [ ] Google Play: decide how Google's reviewers get past the emailed sign-in code
+- [ ] Tell the early-access list the apps can be downloaded (`artisan patulod:early-access` prints it)
 - [ ] Put the registered business or owner's name in the privacy notice once there is one. It says "Komyuter" for now.
 - [ ] Give Google Play the account deletion link, `https://komyuter.com/delete-account`, and the privacy link, `https://komyuter.com/privacy`.
 - [ ] Server access follow-up: see the Obsidian list. This repo is public, so server details stay out of it.
@@ -79,7 +82,7 @@ All six were decided, built and deployed on 23 December (`885d33e`).
 
 ## 8. Launch
 
-- [ ] Google Play developer account and store listings for both apps
+- [ ] Publish both apps on Google Play (files and texts are ready in `play-store/`)
 - [ ] Onboard a small group of verified riders in Baguio and La Trinidad
 - [ ] Invite pilot customers
 - [ ] Track the plan's metrics (section 13 of the plan)
@@ -109,6 +112,8 @@ Live GPS tracking, automatic dispatch, surge pricing, smart ETAs, favourite ride
 - [x] Deployed the security review's server fixes (`c9447b3`) and the web server settings, with a fresh backup first, and pushed the code
 - [x] Riders' licenses: a reminder two weeks before one expires, no new errands once it has, and a renewed one is sent in the app and checked in the admin portal. An errand under way can be finished.
 - [x] Riders give their motorcycle's model year, when applying and in Service settings.
+- [x] Download page, https://komyuter.com/download, with both apps (31 MB each). New versions: `deploy/publish-apps.sh`.
+- [x] Google Play files: bundles, listings, icons, screenshots and form answers, in `play-store/`
 - [x] `komyuter-motorcycle-assets/` stays out of the repo: it is public, and most of the reference photos are copyrighted. The folder exists only on this PC, so keep a copy somewhere.
 
 ## Done on 23 December 2026

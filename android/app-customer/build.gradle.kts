@@ -37,6 +37,13 @@ val ridesOverride: Boolean? = providers.gradleProperty("patulod.rides").orNull?.
 val apiUrl: String? = providers.gradleProperty("patulod.apiUrl").orNull
 
 /*
+ * `-Ppatulod.website=true` makes the APK komyuter.com offers for download
+ * (deploy/publish-apps.sh): real phones' processors only, and native code
+ * compressed, so it's a fraction of the size. Google Play does both itself.
+ */
+val forWebsite: Boolean = providers.gradleProperty("patulod.website").orNull.toBoolean()
+
+/*
  * Release signing with the upload key Google Play knows. keystore.properties,
  * next to settings.gradle.kts and ignored by git, says where it is:
  *
@@ -59,8 +66,9 @@ android {
         applicationId = "com.komyuter.customer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+        if (forWebsite) ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -100,6 +108,8 @@ android {
         compose = true
         buildConfig = true
     }
+
+    if (forWebsite) packaging { jniLibs.useLegacyPackaging = true }
 
     testOptions {
         unitTests.isIncludeAndroidResources = true

@@ -15,4 +15,4 @@ npm run dev
 npm run build
 ```
 
-The current customer and rider actions open a local early-access form. Connect that form to the production API or mailing provider before launch.
+The customer and rider buttons lead to `/download`, which offers both apps as APKs. `deploy/publish-apps.sh` builds and uploads them and writes `src/apps.json`.
