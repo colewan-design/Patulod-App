@@ -40,6 +40,23 @@
       </v-card>
 
       <v-card
+        v-if="stats.license_renewals > 0"
+        color="lime"
+        class="pa-6 mb-6 d-flex align-center flex-wrap ga-4"
+        :to="{ name: 'riders', query: { status: 'renewals' } }"
+      >
+        <div>
+          <div class="text-overline" style="opacity: 0.6">Needs you</div>
+          <div class="text-h4 font-weight-bold tabular">
+            {{ stats.license_renewals }} renewed {{ stats.license_renewals === 1 ? 'license' : 'licenses' }}
+          </div>
+          <div class="text-body-1">Riders whose old license has expired can't take errands until you check.</div>
+        </div>
+        <v-spacer />
+        <v-btn color="black" size="large" :append-icon="icons.arrow">Check</v-btn>
+      </v-card>
+
+      <v-card
         v-if="stats.cancellation_reviews > 0"
         color="lime"
         class="pa-6 mb-6 d-flex align-center flex-wrap ga-4"

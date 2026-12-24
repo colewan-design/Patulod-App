@@ -451,7 +451,7 @@ private fun SignedIn(
                             profile = profile,
                             onBack = { nav.popBackStack() },
                             avatar = { size -> profile?.let { UserAvatar(it.rider.name, it.rider.avatarUrl, size = size) } },
-                            motorcycle = rememberMotorcycleShowcase(profile?.rider?.motorcycle, profile?.rider?.color),
+                            motorcycle = rememberMotorcycleShowcase(profile?.rider?.motorcycle, profile?.rider?.year, profile?.rider?.color),
                             onReport = offer?.let {
                                 { reporting = ReportTarget(it.errandId, ErrandSide.Customer, it.rider.firstName, matched = false, offerId = it.id) }
                             },

@@ -81,6 +81,8 @@ fun RiderHomeScreen(
     onFilter: (ErrandCategory?) -> Unit,
     onOpenNotices: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    /** What the rider should know about their license, over the availability switch. */
+    license: (@Composable () -> Unit)? = null,
 ) {
     val colors = PatulodTheme.colors
     // Errands that reach the feed after the screen opened lift in; those already there just show.
@@ -133,6 +135,7 @@ fun RiderHomeScreen(
         },
         sheet = {
             Spacer(Modifier.height(20.dp))
+            license?.invoke()
             AvailabilityCard(
                 available = state.available,
                 onChange = onSetAvailable,

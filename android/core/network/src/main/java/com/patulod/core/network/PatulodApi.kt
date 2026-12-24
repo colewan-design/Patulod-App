@@ -105,7 +105,12 @@ interface PatulodApi {
     @PUT("rider/availability")
     suspend fun setAvailability(@Body body: AvailabilityRequest): AvailabilityResponse
 
-    /** The motorcycle's make, model and colour. Approved riders only. */
+    /** A renewed license for an administrator to check. Approved riders only. */
+    @Multipart
+    @POST("rider/license")
+    suspend fun renewLicense(@Part("license_expires_on") expiresOn: RequestBody, @Part photo: MultipartBody.Part): UserDto
+
+    /** The motorcycle's make, model, year and colour. Approved riders only. */
     @PUT("rider/vehicle")
     suspend fun setVehicle(@Body body: VehicleRequest): VehicleDto
 

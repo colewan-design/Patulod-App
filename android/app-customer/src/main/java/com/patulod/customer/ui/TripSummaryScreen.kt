@@ -121,7 +121,7 @@ fun TripSummaryScreen(
                         )
                     }
                     if (ride) {
-                        MotorcycleArt(rider?.motorcycle, rider?.color, Modifier.width(112.dp))
+                        MotorcycleArt(rider?.motorcycle, rider?.year, rider?.color, Modifier.width(112.dp))
                     } else {
                         ArtImage(errand.category.art, Modifier.width(64.dp))
                     }

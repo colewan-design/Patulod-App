@@ -62,7 +62,7 @@ import { useSnackbarStore } from '../stores/snackbar'
 import { messageOf } from '../api/http'
 import { date, dateTime, daysUntil, mobile, relative } from '../utils/format'
 
-const STATUSES = ['pending', 'approved', 'rejected', 'suspended']
+const STATUSES = ['pending', 'renewals', 'approved', 'rejected', 'suspended']
 
 export default {
   name: 'RiderApplicationsView',
@@ -75,6 +75,7 @@ export default {
       icons: { search: mdiMagnify },
       tabs: [
         { value: 'pending', label: 'Waiting' },
+        { value: 'renewals', label: 'Renewed licenses' },
         { value: 'approved', label: 'Approved' },
         { value: 'rejected', label: 'Rejected' },
         { value: 'suspended', label: 'Suspended' },
@@ -92,7 +93,7 @@ export default {
     ...mapState(useRiderStore, ['items', 'total', 'loading']),
     emptyText() {
       if (this.search) return 'No riders match that search.'
-      return this.status === 'pending' ? 'Nobody is waiting for review.' : 'None yet.'
+      return { pending: 'Nobody is waiting for review.', renewals: 'No renewed licenses to check.' }[this.status] ?? 'None yet.'
     },
   },
   created() {

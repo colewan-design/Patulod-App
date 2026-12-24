@@ -214,7 +214,7 @@ private fun StatusScreen(
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         sent.vehicleModel?.let { model ->
-                            InfoRow("Motorcycle", listOfNotNull(model, sent.vehicleColor).joinToString(" · "))
+                            InfoRow("Motorcycle", listOfNotNull(model, sent.vehicleYear, sent.vehicleColor).joinToString(" · "))
                         }
                         InfoRow("Plate", sent.plateNumber)
                         InfoRow("License", sent.licenseNumber)
@@ -345,6 +345,9 @@ private fun ApplicationForm(vm: RiderApplicationViewModel, onBack: (() -> Unit)?
             Label("Make and model")
             PatulodTextField(vm.model, vm::onModel, "Honda Click 125i", error = vm.errors["vehicle_model"], enabled = !vm.submitting)
             Spacer(Modifier.height(12.dp))
+            Label("Model year")
+            PatulodTextField(vm.year, vm::onYear, "2024", numeric = true, error = vm.errors["vehicle_year"], enabled = !vm.submitting)
+            Spacer(Modifier.height(12.dp))
             Label("Colour")
             PatulodTextField(vm.color, vm::onColor, "Red", error = vm.errors["vehicle_color"], enabled = !vm.submitting)
             Spacer(Modifier.height(12.dp))
@@ -416,7 +419,7 @@ private fun ApplicationForm(vm: RiderApplicationViewModel, onBack: (() -> Unit)?
 }
 
 @Composable
-private fun PhotoCard(
+internal fun PhotoCard(
     slot: PhotoSlot,
     photo: Photo?,
     preparing: Boolean,
@@ -475,7 +478,7 @@ private fun PhotoCard(
 
 /** Looks like a text field; opens a calendar. */
 @Composable
-private fun DateField(value: LocalDate?, error: String?, onClick: () -> Unit) {
+internal fun DateField(value: LocalDate?, error: String?, onClick: () -> Unit) {
     val colors = PatulodTheme.colors
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -501,7 +504,7 @@ private fun DateField(value: LocalDate?, error: String?, onClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ExpiryPicker(initial: LocalDate?, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+internal fun ExpiryPicker(initial: LocalDate?, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
     val today = LocalDate.now(Manila)
     val state = rememberDatePickerState(
         initialSelectedDateMillis = initial?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
@@ -527,10 +530,10 @@ private fun ExpiryPicker(initial: LocalDate?, onPick: (LocalDate) -> Unit, onDis
 }
 
 @Composable
-private fun Label(text: String) {
+internal fun Label(text: String) {
     Text(text, style = MaterialTheme.typography.labelLarge, color = PatulodTheme.colors.ink, modifier = Modifier.padding(bottom = 8.dp))
 }
 
 private val Manila: ZoneId = ZoneId.of("Asia/Manila")
 
-private fun formatDate(date: LocalDate): String = date.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))
+internal fun formatDate(date: LocalDate): String = date.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))

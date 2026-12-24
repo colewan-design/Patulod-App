@@ -4,3 +4,6 @@ token.md
 # Firebase service-account keys (backend push). Keep them out of git; the backend reads the path in FIREBASE_CREDENTIALS.
 *firebase-adminsdk*.json
 firebase-service-account*.json
+
+# 3D motorcycle sources: reference photos in it are copyrighted, and this repo is public.
+/komyuter-motorcycle-assets/

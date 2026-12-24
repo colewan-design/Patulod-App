@@ -21,6 +21,7 @@ class RiderApplicationResource extends JsonResource
             'vehicle_type' => $this->vehicle_type->value,
             'vehicle_model' => $this->vehicle_model,
             'vehicle_color' => $this->vehicle_color,
+            'vehicle_year' => $this->vehicle_year,
             'plate_number' => $this->plate_number,
             'license_number' => $this->license_number,
             'license_expires_on' => $this->license_expires_on->toDateString(),

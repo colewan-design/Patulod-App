@@ -151,5 +151,11 @@ return [
          * offers lapse, so nobody can accept a rider who is already busy.
          */
         'max_active_errands' => 1,
+
+        /*
+         * Days before a rider's license expires that they are reminded. Once it
+         * has, they get no new errands until a renewed one is approved.
+         */
+        'license_reminder_days' => 14,
     ],
 ];

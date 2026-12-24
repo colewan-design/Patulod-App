@@ -14,8 +14,7 @@ Nothing known.
 
 ## 2. Do next
 
-- [ ] Deploy the server fixes from the security review, web server settings included
-- [ ] Decide whether `komyuter-motorcycle-assets/` (32 MB) goes into the repo. Most of its reference photos are copyrighted.
+- [ ] Install the new release apps on your phone (license renewal, model year, ADV160 and NMAX)
 - [ ] Put the registered business or owner's name in the privacy notice once there is one. It says "Komyuter" for now.
 - [ ] Give Google Play the account deletion link, `https://komyuter.com/delete-account`, and the privacy link, `https://komyuter.com/privacy`.
 - [ ] Server access follow-up: see the Obsidian list. This repo is public, so server details stay out of it.
@@ -91,7 +90,9 @@ All six were decided, built and deployed on 23 December (`885d33e`).
 - [ ] Finish the Aerox 155 V2 bodywork detail, then approve it as the quality reference
 - [x] Click125 (2026 body): in the apps since 23 December, for riders who type "Click 125" or "Vario 125". A Click 150 or 160 still gets the drawing.
 - [ ] Decide whether the 2022-2025 Click125 needs its own body. Those riders see the 2026 one for now.
-- [ ] Other scooters: Click 160, NMAX 155, ADV 160, PCX 160, BeAT, Mio Gear. Underbones and standard motorcycles come after those.
+- [x] ADV160 (2026 refresh): added to the apps 24 December, for riders who type "ADV 160". The 2022-2025 one has nearly the same shape, so its riders see it too.
+- [x] NMAX 155 V3: added to the apps 24 December, only for riders who give a model year of 2025 or later. Older ones, and riders who gave no year, keep the drawing.
+- [ ] Other scooters: Click 160, PCX 160, BeAT, Mio Gear. Underbones and standard motorcycles come after those.
 - [ ] Upgrade Filament past 1.75 once the project moves to Kotlin 2.4
 
 ## Local clean-up
@@ -102,6 +103,13 @@ All six were decided, built and deployed on 23 December (`885d33e`).
 ## Not planned before the pilot
 
 Live GPS tracking, automatic dispatch, surge pricing, smart ETAs, favourite riders, scheduled, recurring or multi-stop errands, advanced analytics, more cities, in-app payments, iOS.
+
+## Done on 24 December 2026
+
+- [x] Deployed the security review's server fixes (`c9447b3`) and the web server settings, with a fresh backup first, and pushed the code
+- [x] Riders' licenses: a reminder two weeks before one expires, no new errands once it has, and a renewed one is sent in the app and checked in the admin portal. An errand under way can be finished.
+- [x] Riders give their motorcycle's model year, when applying and in Service settings.
+- [x] `komyuter-motorcycle-assets/` stays out of the repo: it is public, and most of the reference photos are copyrighted. The folder exists only on this PC, so keep a copy somewhere.
 
 ## Done on 23 December 2026
 

@@ -101,6 +101,7 @@ fun PublicRiderDto.toRider(): Rider = Rider(
     vehicle = vehicle,
     motorcycle = vehicleModel,
     color = vehicleColor,
+    year = vehicleYear,
     // A server from before plate_number put it in "Motorcycle · NBC 1234".
     plate = plateNumber ?: vehicle?.substringAfter(" · ", missingDelimiterValue = "")?.takeIf { it.isNotBlank() },
     avatarUrl = avatarUrl,
@@ -119,6 +120,7 @@ fun RiderProfileDto.toProfile(): RiderProfile = RiderProfile(
         vehicle = vehicle,
         motorcycle = vehicleModel,
         color = vehicleColor,
+        year = vehicleYear,
         avatarUrl = avatarUrl,
     ),
     earnings = earnings?.let {

@@ -166,6 +166,7 @@ class Retention
                     'is_available' => false,
                     'reviewed_at' => now(),
                     'reviewed_by' => null,
+                    ...RiderProfile::NO_RENEWAL,
                     'review_note' => 'You were away for a while, so we deleted your documents to protect your privacy. Send them again to ride with Komyuter.',
                 ]);
                 $profile->user->revokeRole(Role::Rider);

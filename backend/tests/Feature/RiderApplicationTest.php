@@ -32,6 +32,7 @@ class RiderApplicationTest extends TestCase
             'vehicle_type' => 'motorcycle',
             'vehicle_model' => ' Honda Click 125i ',
             'vehicle_color' => 'Red',
+            'vehicle_year' => '2024',
             'plate_number' => 'nbc 1234',
             'license_number' => 'n01-23-456789',
             'license_expires_on' => now()->addYear()->toDateString(),
@@ -62,6 +63,7 @@ class RiderApplicationTest extends TestCase
             ->assertJsonPath('status', 'pending')
             ->assertJsonPath('vehicle_model', 'Honda Click 125i')
             ->assertJsonPath('vehicle_color', 'Red')
+            ->assertJsonPath('vehicle_year', 2024)
             ->assertJsonPath('plate_number', 'NBC 1234')
             ->assertJsonPath('license_number', 'N01-23-456789')
             ->assertJsonPath('documents', ['license_photo', 'orcr_photo', 'selfie']);

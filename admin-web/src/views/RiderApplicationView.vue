@@ -1,6 +1,6 @@
 <template>
   <div>
-    <v-btn variant="text" :prepend-icon="icons.back" class="mb-2 px-2" :to="{ name: 'riders', query: { status: app?.status ?? 'pending' } }">
+    <v-btn variant="text" :prepend-icon="icons.back" class="mb-2 px-2" :to="{ name: 'riders', query: { status: app?.renewal ? 'renewals' : app?.status ?? 'pending' } }">
       Riders
     </v-btn>
 
@@ -27,6 +27,18 @@
         {{ app.review_note }}
       </v-alert>
 
+      <v-card v-if="app.renewal && app.status === 'approved'" color="lime" class="pa-5 mb-6 d-flex align-center flex-wrap ga-4">
+        <div style="flex: 1 1 320px">
+          <div class="text-h6 font-weight-bold">Renewed license to check</div>
+          <div class="text-body-1">
+            New expiry date: <strong>{{ formatDate(app.renewal.license_expires_on) }}</strong>. Sent {{ formatDateTime(app.renewal.submitted_at) }}.
+          </div>
+          <div class="text-body-2">Compare its photo with the old license: the same person and number, the new date, and still professional.</div>
+        </div>
+        <v-btn variant="outlined" color="black" size="large" @click="openReason('renewal/reject')">Turn down</v-btn>
+        <v-btn color="black" size="large" :loading="busy === 'renewal/approve'" @click="decide('renewal/approve')">Approve license</v-btn>
+      </v-card>
+
       <v-row>
         <v-col cols="12" md="4">
           <v-card class="pa-5 mb-4">
@@ -45,11 +57,12 @@
               <dt>Expires</dt>
               <dd :class="{ 'text-error font-weight-bold': expiryDays < 30 }">
                 {{ formatDate(app.license_expires_on) }}
-                <span v-if="expiryDays < 0"> (expired)</span>
+                <span v-if="app.license_expired"> (expired: no new errands)</span>
                 <span v-else-if="expiryDays < 30"> (in {{ expiryDays }} days)</span>
               </dd>
               <dt>Vehicle</dt><dd class="text-capitalize">{{ app.vehicle_type }}</dd>
               <dt>Make and model</dt><dd>{{ app.vehicle_model || 'Not given (applied before it was asked)' }}</dd>
+              <dt>Year</dt><dd class="tabular">{{ app.vehicle_year || 'Not given' }}</dd>
               <dt>Colour</dt><dd>{{ app.vehicle_color || 'Not given' }}</dd>
               <dt>Owner</dt><dd>{{ ownerLabel }}</dd>
               <dt>Plate</dt><dd class="tabular">{{ app.plate_number }}</dd>
@@ -117,11 +130,9 @@
 
     <reason-dialog
       v-model="reasonOpen"
-      :title="reasonAction === 'reject' ? 'Reject this application' : 'Suspend this rider'"
-      :confirm-label="reasonAction === 'reject' ? 'Reject' : 'Suspend'"
-      :hint="reasonAction === 'reject'
-        ? 'The applicant sees this in their app and can apply again, so say what to fix.'
-        : 'The rider sees this in their app. They lose rider access until reinstated.'"
+      :title="reasonCopy.title"
+      :confirm-label="reasonCopy.confirm"
+      :hint="reasonCopy.hint"
       :busy="busy === reasonAction"
       :error="reasonError"
       @submit="decide(reasonAction, $event)"
@@ -144,6 +155,26 @@ const DONE = {
   reject: 'Rejected. The applicant has been told why.',
   suspend: 'Suspended. They no longer have rider access.',
   reinstate: 'Reinstated. Rider access is back.',
+  'renewal/approve': 'License updated. The rider has been told.',
+  'renewal/reject': 'Turned down. The rider has been told why.',
+}
+
+const REASONS = {
+  reject: {
+    title: 'Reject this application',
+    confirm: 'Reject',
+    hint: 'The applicant sees this in their app and can apply again, so say what to fix.',
+  },
+  suspend: {
+    title: 'Suspend this rider',
+    confirm: 'Suspend',
+    hint: 'The rider sees this in their app. They lose rider access until reinstated.',
+  },
+  'renewal/reject': {
+    title: 'Turn down this license',
+    confirm: 'Turn down',
+    hint: 'The rider sees this in their app and can send another photo, so say what to fix.',
+  },
 }
 
 export default {
@@ -186,6 +217,9 @@ export default {
           : []),
       ]
     },
+    reasonCopy() {
+      return REASONS[this.reasonAction]
+    },
     noteTitle() {
       return { rejected: 'Why it was rejected', suspended: 'Why they were suspended' }[this.app.status] ?? 'Note'
     },
@@ -224,7 +258,11 @@ export default {
       this.busy = action
       this.reasonError = ''
       try {
-        await useRiderStore().decide(this.id, action, action === 'approve' ? { checks: this.checked } : reason && { reason })
+        await useRiderStore().decide(this.id, action, {
+          ...(action === 'approve' ? { checks: this.checked } : {}),
+          ...(action.startsWith('renewal/') ? { document: this.app.documents.find((d) => d.type === 'license_renewal')?.id } : {}),
+          ...(reason ? { reason } : {}),
+        })
         this.refreshedAt = Date.now()
         this.confirmApprove = false
         this.reasonOpen = false

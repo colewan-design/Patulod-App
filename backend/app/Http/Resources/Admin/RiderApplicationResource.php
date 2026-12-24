@@ -26,9 +26,16 @@ class RiderApplicationResource extends JsonResource
             'vehicle_type' => $this->vehicle_type->value,
             'vehicle_model' => $this->vehicle_model,
             'vehicle_color' => $this->vehicle_color,
+            'vehicle_year' => $this->vehicle_year,
             'plate_number' => $this->plate_number,
             'license_number' => $this->license_number,
             'license_expires_on' => $this->license_expires_on->toDateString(),
+            'license_expired' => $this->licenseExpired(),
+            // A renewed license to check; its photo is the license_renewal document.
+            'renewal' => $this->renewal_submitted_at === null ? null : [
+                'license_expires_on' => $this->renewal_expires_on->toDateString(),
+                'submitted_at' => $this->renewal_submitted_at->toIso8601String(),
+            ],
             'owns_motorcycle' => $this->owns_motorcycle,
             'adult_confirmed_at' => $this->adult_confirmed_at?->toIso8601String(),
             'is_available' => $this->is_available,

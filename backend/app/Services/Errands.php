@@ -103,6 +103,9 @@ class Errands
         if (! $errand->isOpenForOffers()) {
             throw new ErrandConflict('This errand is no longer taking offers.');
         }
+        if ($rider->riderProfile?->licenseExpired()) {
+            throw new ErrandConflict('Your license has expired. Send your renewed license to take errands again.');
+        }
         if (! $rider->riderProfile?->is_available) {
             throw new ErrandConflict('Switch to available before you send offers.');
         }
@@ -163,6 +166,16 @@ class Errands
         return $offer;
     }
 
+    /** Closes every offer this rider has waiting: they can't take errands for now. */
+    public function closeWaitingOffers(User $rider): void
+    {
+        $waiting = $rider->offers()->where('status', OfferStatus::Pending->value)->get();
+        Offer::whereKey($waiting->modelKeys())
+            ->where('status', OfferStatus::Pending->value)
+            ->update(['status' => OfferStatus::Expired->value, 'updated_at' => now()]);
+        $waiting->each(fn (Offer $offer) => OfferChanged::dispatch($offer->refresh()));
+    }
+
     /**
      * The customer chooses a rider (plan §4, step 5). The errand gets exactly
      * one rider, the offer's fee becomes the agreed fee, and every other
@@ -192,7 +205,7 @@ class Errands
 
             // Locked so the same rider can't be chosen for two errands at once.
             $profile = RiderProfile::where('user_id', $offer->rider_id)->lockForUpdate()->first();
-            if ($profile?->status !== RiderStatus::Approved) {
+            if ($profile?->status !== RiderStatus::Approved || $profile->licenseExpired()) {
                 throw new ErrandConflict("{$name} can't take errands right now. Choose another offer.");
             }
             $limit = config('patulod.riders.max_active_errands');

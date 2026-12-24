@@ -12,10 +12,11 @@ export const useRiderStore = defineStore('riders', {
   }),
 
   actions: {
+    /** status `renewals`: approved riders whose renewed license waits for a check. */
     async fetchList({ status = 'pending', search = '', page = 1 } = {}) {
       this.loading = true
       try {
-        const { data } = await http.get('/rider-applications', { params: { status, search: search || undefined, page } })
+        const { data } = await http.get('/rider-applications', { params: { ...(status === 'renewals' ? { renewals: 1 } : { status }), search: search || undefined, page } })
         this.items = data.data
         this.total = data.meta.total
         if (status === 'pending' && !search) this.pendingCount = data.meta.total
@@ -30,7 +31,10 @@ export const useRiderStore = defineStore('riders', {
       return data
     },
 
-    /** action: approve | reject | suspend | reinstate. Rejections and suspensions need a `reason`, approvals the `checks` made. */
+    /**
+     * action: approve | reject | suspend | reinstate | renewal/approve | renewal/reject. Rejections and
+     * suspensions need a `reason`, approvals the `checks` made, renewals the `document` looked at.
+     */
     async decide(id, action, body) {
       const { data } = await http.post(`/rider-applications/${id}/${action}`, body ?? {})
       // The reply carries freshly signed photo links. Keep the ones on screen when the

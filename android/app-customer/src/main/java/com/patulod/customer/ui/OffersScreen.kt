@@ -237,8 +237,8 @@ private fun OfferCard(
             ) {
                 // The rider's own bike, in its colour, where Komyuter has it in 3D; for an errand
                 // otherwise, the errand's picture as before.
-                if (ride || rememberMotorcycleModel(rider.motorcycle) != null) {
-                    MotorcycleArt(rider.motorcycle, rider.color)
+                if (ride || rememberMotorcycleModel(rider.motorcycle, rider.year) != null) {
+                    MotorcycleArt(rider.motorcycle, rider.year, rider.color)
                 } else {
                     ArtImage(art)
                 }

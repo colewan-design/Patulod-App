@@ -41,6 +41,7 @@ import com.patulod.core.designsystem.MistCard
 import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTextField
 import com.patulod.core.designsystem.PatulodTheme
+import com.patulod.core.designsystem.PillButton
 import com.patulod.core.designsystem.PrimaryButton
 import com.patulod.core.designsystem.Radii
 import com.patulod.core.designsystem.SectionHeader
@@ -50,13 +51,16 @@ import com.patulod.core.motorcycle3d.MotorcycleShowcaseCard
 import com.patulod.core.motorcycle3d.PaintSwatches
 import com.patulod.core.motorcycle3d.rememberMotorcycleModel
 import com.patulod.core.model.Support
+import com.patulod.core.network.LicenseDto
 import com.patulod.core.network.ServiceAreaDto
 import com.patulod.core.network.VehicleDto
+import com.patulod.rider.application.formatDate
+import java.time.LocalDate
 
 /**
  * Service settings (plan §6, rider "Profile"): the area whose errands the
  * feed shows, kept on this phone, and the motorcycle as customers see it on
- * offers and at the pickup. Make, model and colour can change here; the
+ * offers and at the pickup. Make, model, year and colour can change here; the
  * plate was checked against the OR/CR, so it can't. When Komyuter has the
  * bike in 3D, it turns here in the colour being typed, as customers will see it.
  */
@@ -66,15 +70,20 @@ fun ServiceSettingsScreen(
     selected: String?,
     vehicle: VehicleDto?,
     onSelect: (slug: String?) -> Unit,
-    onSaveVehicle: (model: String, color: String, onDone: (Boolean) -> Unit) -> Unit,
+    onSaveVehicle: (model: String, year: Int, color: String, onDone: (Boolean) -> Unit) -> Unit,
     onBack: () -> Unit,
+    license: LicenseDto? = null,
+    onRenewLicense: () -> Unit = {},
 ) {
     val colors = PatulodTheme.colors
     // Filled once the saved details arrive; kept as typed after that.
     var model by rememberSaveable(vehicle?.vehicleModel) { mutableStateOf(vehicle?.vehicleModel.orEmpty()) }
     var color by rememberSaveable(vehicle?.vehicleColor) { mutableStateOf(vehicle?.vehicleColor.orEmpty()) }
+    var year by rememberSaveable(vehicle?.vehicleYear) { mutableStateOf(vehicle?.vehicleYear?.toString().orEmpty()) }
     var saving by remember { mutableStateOf(false) }
-    val changed = model.trim() != vehicle?.vehicleModel.orEmpty() || color.trim() != vehicle?.vehicleColor.orEmpty()
+    val changed = model.trim() != vehicle?.vehicleModel.orEmpty() || color.trim() != vehicle?.vehicleColor.orEmpty() ||
+        year != vehicle?.vehicleYear?.toString().orEmpty()
+    val typedYear = year.takeIf { it.length == 4 }?.toInt()
     Column(
         Modifier
             .fillMaxSize()
@@ -118,7 +127,7 @@ fun ServiceSettingsScreen(
                 color = colors.inkSecondary,
             )
             // The bike as typed, in 3D, before it's saved: customers see this on offers.
-            val model3d = rememberMotorcycleModel(model)
+            val model3d = rememberMotorcycleModel(model, typedYear)
             AnimatedVisibility(
                 visible = model3d != null,
                 enter = fadeIn() + expandVertically(),
@@ -133,24 +142,36 @@ fun ServiceSettingsScreen(
                 enabled = !saving,
             )
             PatulodTextField(
+                value = year,
+                onValueChange = { typed -> year = typed.filter { it in '0'..'9' }.take(4) },
+                placeholder = "Model year, like 2024",
+                numeric = true,
+                enabled = !saving,
+            )
+            PatulodTextField(
                 value = color,
                 onValueChange = { color = it.take(30) },
                 placeholder = "Colour, like Red",
                 enabled = !saving,
             )
             PaintSwatches(selected = color, onPick = { color = it }, enabled = !saving)
-            MotorcycleNote(model, color, model3d != null)
+            MotorcycleNote(model, typedYear, color, model3d != null)
             vehicle?.plateNumber?.let { InfoRow("Plate", it) }
             PrimaryButton(
                 text = if (saving) "Saving…" else "Save motorcycle",
-                enabled = changed && model.isNotBlank() && color.isNotBlank() && !saving,
+                enabled = changed && model.isNotBlank() && typedYear != null && color.isNotBlank() && !saving,
                 onClick = {
+                    if (typedYear == null) return@PrimaryButton
                     saving = true
-                    onSaveVehicle(model, color) { saving = false }
+                    onSaveVehicle(model, typedYear, color) { saving = false }
                 },
             )
+            license?.let {
+                InfoRow("License expires", formatDate(LocalDate.parse(it.expiresOn)))
+                if (!it.renewalSent) PillButton("Send renewed license", onRenewLicense)
+            }
             Text(
-                text = "Your plate and license were checked when you applied. To change them, write to ${Support.EMAIL}.",
+                text = "Your plate was checked when you applied. To change it, write to ${Support.EMAIL}.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.inkSecondary,
             )
@@ -183,13 +204,15 @@ private fun AreaOption(label: String, chosen: Boolean, onChoose: () -> Unit) {
  * a colour it doesn't know. Customers still read both as the rider wrote them.
  */
 @Composable
-private fun MotorcycleNote(model: String, color: String, modelled: Boolean) {
+private fun MotorcycleNote(model: String, year: Int?, color: String, modelled: Boolean) {
     val context = LocalContext.current
     val note = when {
         model.isBlank() -> null
+        !modelled && MotorcycleCatalog.needsYear(context, model, year) -> "Add the model year: this motorcycle looks different from one version to the next."
         !modelled -> {
-            val names = remember { MotorcycleCatalog.all(context).map { it.name } }
-            if (names.isEmpty()) null else "Only the ${names.joinToString(" and ")} have 3D models so far. Customers see other motorcycles as a drawing."
+            val names = remember { MotorcycleCatalog.all(context).map { m -> m.name + m.minYear?.let { " ($it and later)" }.orEmpty() } }
+            val list = if (names.size < 2) names.joinToString() else names.dropLast(1).joinToString() + " and " + names.last()
+            if (names.isEmpty()) null else "Only the $list have 3D models so far. Customers see other motorcycles as a drawing."
         }
         color.isNotBlank() && MotorcyclePaint.parse(color) == null ->
             "The 3D model doesn't know the colour “${color.trim()}”, so it shows the factory white. Customers still read it as you wrote it."

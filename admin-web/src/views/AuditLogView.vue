@@ -57,6 +57,8 @@ const ACTIONS = {
   'rider.rejected': 'Rejected an application',
   'rider.suspended': 'Suspended a rider',
   'rider.reinstated': 'Reinstated a rider',
+  'rider.license_renewed': 'Approved a renewed license',
+  'rider.license_refused': 'Turned down a renewed license',
   'service_area.updated': 'Changed a service area',
   'errand.cancelled': 'Cancelled an errand',
   'user.suspended': 'Suspended an account',
@@ -76,7 +78,7 @@ const LINKS = {
 
 const ERRAND_PHOTOS = { reference: 'reference', pickup: 'proof-of-pickup', completion: 'proof-of-completion' }
 
-const DOCUMENTS = { license_photo: "driver's license", orcr_photo: 'OR/CR', selfie: 'selfie', owner_authorization: "owner's authorization" }
+const DOCUMENTS = { license_photo: "driver's license", orcr_photo: 'OR/CR', selfie: 'selfie', owner_authorization: "owner's authorization", license_renewal: 'renewed license' }
 
 export default {
   name: 'AuditLogView',

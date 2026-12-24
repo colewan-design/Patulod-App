@@ -5,6 +5,7 @@ import com.patulod.core.database.AppPreferences
 import com.patulod.core.database.ErrandCache
 import com.patulod.core.model.ErrandStatus
 import com.patulod.core.model.Money
+import com.patulod.core.network.LicenseState
 import com.patulod.core.network.RiderStatus
 import com.patulod.core.auth.SessionState
 import com.patulod.core.realtime.Live
@@ -102,6 +103,25 @@ class RiderViewModelTest {
             (session.state.value as? SessionState.SignedIn)?.user?.rider?.status == RiderStatus.Suspended
         }
         assertTrue(vm.state.value.available)
+    }
+
+    @Test
+    fun `a rider whose license expired is switched off and sees why`() {
+        val vm = open()
+        api.on("PUT rider/errands/1/offer", """{"message":"Your license has expired."}""", 409)
+        api.on("GET me", Json.user(rider = """{"status":"approved","is_available":false,"license":{"expires_on":"2026-12-01","state":"expired"}}"""))
+        var done: Boolean? = null
+        vm.sendOffer("1", Money.pesos(95), 25, "") { done = it }
+        eventually("it is refused") { done == false }
+        eventually("they are off") { !vm.state.value.available }
+        assertEquals(LicenseState.Expired, (session.state.value as SessionState.SignedIn).user.rider!!.license!!.state)
+
+        // Back on after a renewal, then switched off by the server again: both show.
+        api.on("PUT rider/availability", """{"is_available":true}""")
+        vm.setAvailable(true)
+        eventually("the account knows") { (session.state.value as SessionState.SignedIn).user.rider!!.isAvailable }
+        kotlinx.coroutines.runBlocking { session.refresh() }
+        eventually("they are off again") { !vm.state.value.available }
     }
 
     @Test

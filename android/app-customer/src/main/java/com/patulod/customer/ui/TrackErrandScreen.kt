@@ -211,7 +211,7 @@ fun TrackErrandScreen(
                                 modifier = Modifier.padding(top = 6.dp),
                             )
                         }
-                        MotorcycleArt(rider.motorcycle, rider.color, Modifier.width(118.dp))
+                        MotorcycleArt(rider.motorcycle, rider.year, rider.color, Modifier.width(118.dp))
                     }
                     HorizontalDivider(Modifier.padding(vertical = 14.dp), color = colors.line)
                 }

@@ -61,7 +61,31 @@ data class RiderSummaryDto(
     /** Why the application was rejected or the rider suspended, written to them. */
     @SerialName("review_note") val reviewNote: String? = null,
     @SerialName("is_available") val isAvailable: Boolean = false,
+    /** Approved riders only. */
+    val license: LicenseDto? = null,
 )
+
+/** An approved rider's license, and the renewed one they sent. */
+@Serializable
+data class LicenseDto(
+    /** "2027-03-14": the last day it's valid. */
+    @SerialName("expires_on") val expiresOn: String,
+    /** A plain string, so a state added later doesn't break this app: see [state]. */
+    @SerialName("state") val stateName: String = "ok",
+    /** A renewed license is waiting for an administrator. */
+    @SerialName("renewal_sent") val renewalSent: Boolean = false,
+    /** Why the last renewed license was turned down, written to them. */
+    @SerialName("renewal_note") val renewalNote: String? = null,
+) {
+    val state: LicenseState get() = when (stateName) {
+        "expired" -> LicenseState.Expired
+        "expiring" -> LicenseState.Expiring
+        else -> LicenseState.Ok
+    }
+}
+
+/** Expired riders get no new errands. */
+enum class LicenseState { Ok, Expiring, Expired }
 
 @Serializable
 data class ProfileUpdate(
@@ -80,6 +104,7 @@ data class RiderApplicationDto(
     /** "Honda Click 125i"; null for riders approved before it was asked. */
     @SerialName("vehicle_model") val vehicleModel: String? = null,
     @SerialName("vehicle_color") val vehicleColor: String? = null,
+    @SerialName("vehicle_year") val vehicleYear: Int? = null,
     @SerialName("plate_number") val plateNumber: String,
     @SerialName("license_number") val licenseNumber: String,
     @SerialName("license_expires_on") val licenseExpiresOn: String,
@@ -102,12 +127,14 @@ data class AvailabilityResponse(@SerialName("is_available") val isAvailable: Boo
 data class VehicleRequest(
     @SerialName("vehicle_model") val vehicleModel: String,
     @SerialName("vehicle_color") val vehicleColor: String,
+    @SerialName("vehicle_year") val vehicleYear: Int,
 )
 
 @Serializable
 data class VehicleDto(
     @SerialName("vehicle_model") val vehicleModel: String? = null,
     @SerialName("vehicle_color") val vehicleColor: String? = null,
+    @SerialName("vehicle_year") val vehicleYear: Int? = null,
     @SerialName("plate_number") val plateNumber: String? = null,
 )
 
@@ -159,6 +186,7 @@ data class PublicRiderDto(
     val vehicle: String? = null,
     @SerialName("vehicle_model") val vehicleModel: String? = null,
     @SerialName("vehicle_color") val vehicleColor: String? = null,
+    @SerialName("vehicle_year") val vehicleYear: Int? = null,
     @SerialName("plate_number") val plateNumber: String? = null,
     @SerialName("avatar_url") val avatarUrl: String? = null,
     /** Only once assigned: they'd rather be messaged than called. */
@@ -252,6 +280,7 @@ data class RiderProfileDto(
     val vehicle: String? = null,
     @SerialName("vehicle_model") val vehicleModel: String? = null,
     @SerialName("vehicle_color") val vehicleColor: String? = null,
+    @SerialName("vehicle_year") val vehicleYear: Int? = null,
     @SerialName("riding_since") val ridingSince: String? = null,
     /** Reviews by stars: "5" → how many, down to "1". */
     @SerialName("rating_breakdown") val ratingBreakdown: Map<String, Int> = emptyMap(),

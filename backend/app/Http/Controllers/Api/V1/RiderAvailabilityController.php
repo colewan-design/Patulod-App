@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exceptions\RiderStatusConflict;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,6 +15,9 @@ class RiderAvailabilityController extends Controller
         $data = $request->validate(['available' => ['required', 'boolean']]);
 
         $profile = $request->user()->riderProfile;
+        if ($data['available'] && $profile->licenseExpired()) {
+            throw new RiderStatusConflict('Your license has expired. Send your renewed license to take errands again.');
+        }
         $profile->update(['is_available' => $data['available']]);
 
         return response()->json(['is_available' => $profile->is_available]);

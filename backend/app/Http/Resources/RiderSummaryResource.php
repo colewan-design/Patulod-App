@@ -60,6 +60,7 @@ class RiderSummaryResource extends JsonResource
             'vehicle' => $kind !== null && $plate !== null ? "{$kind} · {$plate}" : $kind,
             'vehicle_model' => $profile?->vehicle_model,
             'vehicle_color' => $profile?->vehicle_color,
+            'vehicle_year' => $profile?->vehicle_year,
             'plate_number' => $plate,
             'avatar_url' => $this->avatarUrl(),
             'prefers_messages' => $this->withContact ? $this->prefersMessages() : null,

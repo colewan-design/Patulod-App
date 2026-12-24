@@ -3,13 +3,10 @@
 namespace App\Services;
 
 use App\Enums\ErrandStatus;
-use App\Enums\OfferStatus;
 use App\Enums\Role;
-use App\Events\OfferChanged;
 use App\Exceptions\ErrandConflict;
 use App\Models\AdminAuditLog;
 use App\Models\Errand;
-use App\Models\Offer;
 use App\Models\User;
 use App\Models\UserWarning;
 use App\Notifications\PushNotice;
@@ -45,7 +42,7 @@ class Accounts
             // Their phones stop receiving pushes too: each registration belongs to a token.
             $user->tokens()->delete();
             $user->riderProfile()->update(['is_available' => false]);
-            $this->closeOffers($user);
+            $this->errands->closeWaitingOffers($user);
             $calledOff = $this->callOffErrands($user, $admin);
 
             AdminAuditLog::record($admin, 'user.suspended', $user, $reason, ['errands_cancelled' => $calledOff]);
@@ -94,15 +91,6 @@ class Accounts
 
             return $user->refresh();
         });
-    }
-
-    private function closeOffers(User $rider): void
-    {
-        $waiting = $rider->offers()->where('status', OfferStatus::Pending->value)->get();
-        Offer::whereKey($waiting->modelKeys())
-            ->where('status', OfferStatus::Pending->value)
-            ->update(['status' => OfferStatus::Expired->value, 'updated_at' => now()]);
-        $waiting->each(fn (Offer $offer) => OfferChanged::dispatch($offer->refresh()));
     }
 
     /** @return int how many errands were called off */

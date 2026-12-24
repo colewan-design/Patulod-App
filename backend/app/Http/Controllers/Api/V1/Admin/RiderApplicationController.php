@@ -9,6 +9,7 @@ use App\Http\Requests\Admin\ReviewReasonRequest;
 use App\Http\Resources\Admin\RiderApplicationResource;
 use App\Models\RiderProfile;
 use App\Services\RiderApplications;
+use App\Services\RiderLicenses;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Validation\Rule;
@@ -21,10 +22,14 @@ class RiderApplicationController extends Controller
         $data = $request->validate([
             'status' => ['sometimes', Rule::enum(RiderStatus::class)],
             'search' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'renewals' => ['sometimes', 'boolean'],
         ]);
-        $status = RiderStatus::from($data['status'] ?? RiderStatus::Pending->value);
+        // Renewed licenses to check: only approved riders send them.
+        $renewals = $request->boolean('renewals');
+        $status = $renewals ? RiderStatus::Approved : RiderStatus::from($data['status'] ?? RiderStatus::Pending->value);
 
-        $query = RiderProfile::with('user')->where('status', $status->value);
+        $query = RiderProfile::with('user')->where('status', $status->value)
+            ->when($renewals, fn ($q) => $q->whereNotNull('renewal_submitted_at')->orderBy('renewal_submitted_at'));
         if (filled($data['search'] ?? null)) {
             $term = '%'.mb_strtolower($data['search']).'%';
             $query->where(fn ($q) => $q
@@ -56,6 +61,20 @@ class RiderApplicationController extends Controller
     public function suspend(ReviewReasonRequest $request, RiderProfile $riderProfile, RiderApplications $applications): RiderApplicationResource
     {
         return new RiderApplicationResource($applications->suspend($riderProfile, $request->user(), $request->validated('reason')));
+    }
+
+    public function approveRenewal(Request $request, RiderProfile $riderProfile, RiderLicenses $licenses): RiderApplicationResource
+    {
+        $data = $request->validate(['document' => ['required', 'integer']]);
+
+        return new RiderApplicationResource($licenses->approve($riderProfile, $request->user(), (int) $data['document']));
+    }
+
+    public function rejectRenewal(ReviewReasonRequest $request, RiderProfile $riderProfile, RiderLicenses $licenses): RiderApplicationResource
+    {
+        $data = $request->validate(['document' => ['required', 'integer']]);
+
+        return new RiderApplicationResource($licenses->reject($riderProfile, $request->user(), (int) $data['document'], $request->validated('reason')));
     }
 
     public function reinstate(Request $request, RiderProfile $riderProfile, RiderApplications $applications): RiderApplicationResource

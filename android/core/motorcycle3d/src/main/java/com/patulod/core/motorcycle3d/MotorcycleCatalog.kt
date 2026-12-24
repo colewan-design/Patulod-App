@@ -19,6 +19,8 @@ data class MotorcycleModel(
      * An entry of several words, "click 125", needs all of them, in any order.
      */
     val matchWords: List<String>,
+    /** The first model year that looks like this. A bike from before it, or of unknown year, isn't this one; null matches any year. */
+    val minYear: Int?,
     /** Asset paths under `assets/motorcycles/`, most detailed first. */
     val lods: List<String>,
     val shadow: String,
@@ -55,13 +57,21 @@ object MotorcycleCatalog {
     /**
      * The model for what a rider typed as their make and model ("Yamaha Mio Aerox
      * 155", "aerox s"), or null when Komyuter has no 3D model of that bike yet.
+     * Where older versions look different ([MotorcycleModel.minYear]) it takes the [year] too.
      */
-    fun find(context: Context, makeAndModel: String?): MotorcycleModel? = match(all(context), makeAndModel)
+    fun find(context: Context, makeAndModel: String?, year: Int?): MotorcycleModel? = match(all(context), makeAndModel, year)
 
-    internal fun match(models: List<MotorcycleModel>, makeAndModel: String?): MotorcycleModel? {
+    /** A model [makeAndModel] could be, were its [year] known. */
+    fun needsYear(context: Context, makeAndModel: String?, year: Int?): Boolean =
+        year == null && find(context, makeAndModel, null) == null && find(context, makeAndModel, Int.MAX_VALUE) != null
+
+    internal fun match(models: List<MotorcycleModel>, makeAndModel: String?, year: Int? = null): MotorcycleModel? {
         val words = wordsOf(makeAndModel ?: return null)
         if (words.isEmpty()) return null
-        return models.firstOrNull { model -> model.matchWords.any { entry -> words.containsAll(entry.split(' ')) } }
+        return models.firstOrNull { model ->
+            model.matchWords.any { entry -> words.containsAll(entry.split(' ')) } &&
+                (model.minYear == null || (year != null && year >= model.minYear))
+        }
     }
 
     internal fun assetPath(relative: String): String = ROOT + relative
@@ -92,6 +102,7 @@ object MotorcycleCatalog {
             id = o.getString("id"),
             name = o.getString("name"),
             matchWords = o.getJSONArray("match_words").strings().map { it.lowercase() },
+            minYear = if (o.has("min_year")) o.getInt("min_year") else null,
             lods = lods.keys().asSequence().sorted().map { lods.getJSONObject(it).getString("file") }.toList(),
             shadow = o.getString("shadow"),
             boundsMin = bounds.getJSONArray("min").floats(),

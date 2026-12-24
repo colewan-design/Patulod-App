@@ -33,6 +33,7 @@ class RiderApplicationViewModelTest {
         vm = RiderApplicationViewModel(api.signedIn(context, Json.user()), context)
         vm.onModel("Honda Beat")
         vm.onColor("Red")
+        vm.onYear("2024")
         vm.onPlate("nbc 1234")
         vm.onLicenseNumber("n01-23-456789")
         vm.onExpiry(LocalDate.now().plusYears(1))
@@ -67,6 +68,7 @@ class RiderApplicationViewModelTest {
         assertEquals("1", field("is_adult"))
         assertEquals("0", field("owns_motorcycle"))
         assertEquals("NBC 1234", field("plate_number"))
+        assertEquals("2024", field("vehicle_year"))
         listOf("license_photo", "orcr_photo", "selfie", "owner_authorization").forEach { assertEquals(it, "jpeg", field(it)) }
         assertTrue(vm.photos.isEmpty())
     }

@@ -46,6 +46,9 @@ internal class RiderApplicationViewModel @Inject constructor(
         private set
     var color by mutableStateOf("")
         private set
+    /** The four digits of the model year, as typed. */
+    var year by mutableStateOf("")
+        private set
     var plate by mutableStateOf("")
         private set
     var licenseNumber by mutableStateOf("")
@@ -78,7 +81,7 @@ internal class RiderApplicationViewModel @Inject constructor(
         private set
 
     val ready: Boolean
-        get() = model.isNotBlank() && color.isNotBlank() && plate.isNotBlank() && licenseNumber.isNotBlank() && expiry != null &&
+        get() = model.isNotBlank() && year.length == 4 && color.isNotBlank() && plate.isNotBlank() && licenseNumber.isNotBlank() && expiry != null &&
             isAdult && ownsMotorcycle != null && slots.all { it in photos } && preparing == null && !submitting
 
     init {
@@ -94,6 +97,7 @@ internal class RiderApplicationViewModel @Inject constructor(
                 application?.let { last ->
                     if (model.isBlank()) model = last.vehicleModel.orEmpty()
                     if (color.isBlank()) color = last.vehicleColor.orEmpty()
+                    if (year.isBlank()) year = last.vehicleYear?.toString().orEmpty()
                     if (plate.isBlank()) plate = last.plateNumber
                     if (licenseNumber.isBlank()) licenseNumber = last.licenseNumber
                     if (ownsMotorcycle == null) ownsMotorcycle = last.ownsMotorcycle
@@ -127,6 +131,11 @@ internal class RiderApplicationViewModel @Inject constructor(
     fun onColor(value: String) {
         color = value.take(30)
         errors = errors - "vehicle_color"
+    }
+
+    fun onYear(value: String) {
+        year = value.filter { it in '0'..'9' }.take(4)
+        errors = errors - "vehicle_year"
     }
 
     fun onPlate(value: String) {
@@ -192,6 +201,7 @@ internal class RiderApplicationViewModel @Inject constructor(
                     "vehicle_type" to "motorcycle",
                     "vehicle_model" to model.trim(),
                     "vehicle_color" to color.trim(),
+                    "vehicle_year" to year,
                     "plate_number" to plate.trim(),
                     "license_number" to licenseNumber.trim(),
                     "license_expires_on" to expiry.toString(),

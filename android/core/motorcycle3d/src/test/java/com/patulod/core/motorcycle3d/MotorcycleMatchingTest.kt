@@ -10,6 +10,7 @@ class MotorcycleMatchingTest {
         id = "yamaha_aerox_155_v2",
         name = "Yamaha Aerox 155",
         matchWords = listOf("aerox", "nvx"),
+        minYear = null,
         lods = listOf("a/lod0.glb"),
         shadow = "a/shadow.glb",
         boundsMin = floatArrayOf(-0.35f, 0f, -0.94f),
@@ -21,7 +22,27 @@ class MotorcycleMatchingTest {
         steeringLimitDeg = 35f,
     )
     private val click = aerox.copy(id = "honda_click_125_2026", name = "Honda Click125", matchWords = listOf("click 125", "vario 125"))
-    private val models = listOf(click, aerox)
+    private val adv = aerox.copy(id = "honda_adv_160_2026", name = "Honda ADV160", matchWords = listOf("adv 160"))
+    private val nmax = aerox.copy(id = "yamaha_nmax_155_v3", name = "Yamaha NMAX 155", matchWords = listOf("nmax", "n max"), minYear = 2025)
+    private val models = listOf(adv, click, aerox, nmax)
+
+    @Test
+    fun `an ADV160 matches, and the other ADVs don't`() {
+        listOf("Honda ADV160", "honda adv 160", "ADV-160 ABS").forEach { assertEquals(it, adv, MotorcycleCatalog.match(models, it)) }
+        listOf("Honda ADV 150", "ADV350", "Honda ADV").forEach { assertNull(it, MotorcycleCatalog.match(models, it)) }
+    }
+
+    @Test
+    fun `an NMAX is the new one only from 2025`() {
+        listOf("Yamaha NMAX", "nmax155", "N-Max 155 Turbo").forEach {
+            assertEquals(it, nmax, MotorcycleCatalog.match(models, it, 2025))
+            assertEquals(it, nmax, MotorcycleCatalog.match(models, it, 2026))
+            assertNull(it, MotorcycleCatalog.match(models, it, 2024))
+            assertNull(it, MotorcycleCatalog.match(models, it, null))
+        }
+        // The others don't depend on the year.
+        assertEquals(aerox, MotorcycleCatalog.match(models, "Aerox", 2019))
+    }
 
     @Test
     fun `riders' own ways of writing the Aerox all match`() {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\RiderStatus;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -26,6 +27,17 @@ class UserResource extends JsonResource
                 'status' => $rider->status->value,
                 'review_note' => $rider->review_note,
                 'is_available' => $rider->is_available,
+                'license' => $rider->status !== RiderStatus::Approved ? null : [
+                    'expires_on' => $rider->license_expires_on->toDateString(),
+                    'state' => match (true) {
+                        $rider->licenseExpired() => 'expired',
+                        $rider->licenseExpiresSoon() => 'expiring',
+                        default => 'ok',
+                    },
+                    // A renewed one is waiting for an administrator, or why the last was turned down.
+                    'renewal_sent' => $rider->renewal_submitted_at !== null,
+                    'renewal_note' => $rider->renewal_note,
+                ],
             ],
         ];
     }

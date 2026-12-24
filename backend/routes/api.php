@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\V1\RiderApplicationController;
 use App\Http\Controllers\Api\V1\RiderAvailabilityController;
 use App\Http\Controllers\Api\V1\RiderErrandController;
 use App\Http\Controllers\Api\V1\RiderFeedController;
+use App\Http\Controllers\Api\V1\RiderLicenseController;
 use App\Http\Controllers\Api\V1\RiderOfferController;
 use App\Http\Controllers\Api\V1\RiderProfileController;
 use App\Http\Controllers\Api\V1\RiderVehicleController;
@@ -94,6 +95,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('role:rider')->group(function () {
             Route::put('rider/availability', RiderAvailabilityController::class);
             Route::put('rider/vehicle', RiderVehicleController::class);
+            Route::post('rider/license', RiderLicenseController::class)->middleware('throttle:uploads');
             Route::get('rider/feed', RiderFeedController::class);
             Route::get('rider/offers', [RiderOfferController::class, 'index']);
             Route::put('rider/errands/{errand}/offer', [RiderOfferController::class, 'update'])->middleware('throttle:offers');
@@ -120,6 +122,8 @@ Route::prefix('v1')->group(function () {
             Route::post('rider-applications/{riderProfile}/reject', [Admin\RiderApplicationController::class, 'reject']);
             Route::post('rider-applications/{riderProfile}/suspend', [Admin\RiderApplicationController::class, 'suspend']);
             Route::post('rider-applications/{riderProfile}/reinstate', [Admin\RiderApplicationController::class, 'reinstate']);
+            Route::post('rider-applications/{riderProfile}/renewal/approve', [Admin\RiderApplicationController::class, 'approveRenewal']);
+            Route::post('rider-applications/{riderProfile}/renewal/reject', [Admin\RiderApplicationController::class, 'rejectRenewal']);
             Route::get('rider-documents/{riderDocument}', [Admin\RiderDocumentController::class, 'show'])
                 ->middleware('signed:relative')->name('rider-documents.show');
 

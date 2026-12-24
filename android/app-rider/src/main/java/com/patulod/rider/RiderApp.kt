@@ -73,7 +73,10 @@ import com.patulod.core.network.UserDto
 import com.patulod.core.realtime.Live
 import com.patulod.core.realtime.PatulodPush
 import com.patulod.core.realtime.PushTap
+import com.patulod.rider.application.LicenseCard
+import com.patulod.rider.application.LicenseRenewalScreen
 import com.patulod.rider.application.RiderApplicationFlow
+import com.patulod.rider.application.notice
 import com.patulod.rider.ui.ActiveErrandScreen
 import com.patulod.rider.ui.MessagesScreen
 import com.patulod.rider.ui.MyOffersScreen
@@ -94,6 +97,7 @@ private object Routes {
     const val SETTINGS = "settings"
     const val NOTICES = "notices"
     const val SAFETY = "safety"
+    const val LICENSE = "license"
     const val BLOCKED = "blocked"
     const val CHAT = "chat/{id}"
 
@@ -263,6 +267,15 @@ private fun RiderHome(
                         onSetAvailable = viewModel::setAvailable,
                         onMakeOffer = { offerFor = it.id },
                         onFilter = viewModel::setFilter,
+                        license = user.rider?.license?.takeIf { it.notice() != null }?.let { license ->
+                            {
+                                LicenseCard(
+                                    license,
+                                    onRenew = { nav.navigate(Routes.LICENSE) },
+                                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                                )
+                            }
+                        },
                     )
                 }
                 tab(Routes.OFFERS, 1) {
@@ -378,7 +391,7 @@ private fun RiderHome(
                         onBack = { nav.popBackStack() },
                         avatar = { size -> profile?.let { UserAvatar(it.rider.name, it.rider.avatarUrl, size = size) } },
                         title = "Your rider profile",
-                        motorcycle = rememberMotorcycleShowcase(profile?.rider?.motorcycle, profile?.rider?.color),
+                        motorcycle = rememberMotorcycleShowcase(profile?.rider?.motorcycle, profile?.rider?.year, profile?.rider?.color),
                         footer = "This is what customers see when they open your profile from an offer, without the earnings. " +
                             "Reviews come from customers you did errands for; their names are left out.",
                     )
@@ -392,18 +405,30 @@ private fun RiderHome(
                         areas = state.areas,
                         selected = state.area,
                         vehicle = state.vehicle,
-                        onSaveVehicle = { model, color, onDone ->
-                            viewModel.saveVehicle(model, color) { saved ->
+                        onSaveVehicle = { model, year, color, onDone ->
+                            viewModel.saveVehicle(model, year, color) { saved ->
                                 onDone(saved)
                                 if (saved) say("Saved. Customers see your $model on your offers.")
                             }
                         },
+                        license = user.rider?.license,
+                        onRenewLicense = { nav.navigate(Routes.LICENSE) },
                         onSelect = { slug ->
                             viewModel.setArea(slug)
                             nav.popBackStack()
                             say(state.areas.firstOrNull { it.slug == slug }?.let { "The feed now shows errands in ${it.name}." } ?: "The feed now shows every area.")
                         },
                         onBack = { nav.popBackStack() },
+                    )
+                }
+                screen(Routes.LICENSE) {
+                    LicenseRenewalScreen(
+                        vm = hiltViewModel(),
+                        onBack = { nav.popBackStack() },
+                        onSent = {
+                            nav.popBackStack()
+                            say("Sent. We'll tell you once it's checked.")
+                        },
                     )
                 }
                 screen(Routes.NOTICES) {

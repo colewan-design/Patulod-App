@@ -64,6 +64,9 @@ class RiderApplications
                     'reviewed_at' => null,
                     'reviewed_by' => null,
                     'review_note' => null,
+                    'license_reminded_at' => null,
+                    'license_stopped_at' => null,
+                    ...RiderProfile::NO_RENEWAL,
                 ]);
                 $oldPaths = $profile->documents()->pluck('path')->all();
                 $profile->documents()->delete();

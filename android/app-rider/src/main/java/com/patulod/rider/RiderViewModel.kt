@@ -22,6 +22,7 @@ import com.patulod.core.network.ErrandStep
 import com.patulod.core.network.OfferDto
 import com.patulod.core.network.OfferTerms
 import com.patulod.core.network.ReviewDto
+import com.patulod.core.network.RiderStatus
 import com.patulod.core.network.UserDto
 import com.patulod.core.network.VehicleDto
 import com.patulod.core.network.VehicleRequest
@@ -42,6 +43,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -169,6 +174,15 @@ class RiderViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { showCached() }
+        viewModelScope.launch {
+            // The server switches a rider off when their license expires.
+            session.state.map { (it as? SessionState.SignedIn)?.user?.rider }
+                .filter { it?.status == RiderStatus.Approved }
+                .map { it?.isAvailable == true }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { available -> _state.update { it.copy(available = available) } }
+        }
         loadAreas()
         viewModelScope.launch {
             preferences.riderArea.collect { slug ->
@@ -211,12 +225,16 @@ class RiderViewModel @Inject constructor(
             try {
                 val saved = apiCall { session.api.setAvailability(AvailabilityRequest(available)) }
                 _state.update { it.copy(available = saved.isAvailable) }
+                // The account keeps it too, so a later change made by the server shows as one.
+                (session.state.value as? SessionState.SignedIn)?.user?.let { account ->
+                    session.updated(account.copy(rider = account.rider?.copy(isAvailable = saved.isAvailable)))
+                }
                 refresh()
             } catch (e: ApiException) {
                 _state.update { it.copy(available = before) }
                 _messages.tryEmit(e.message)
-                // 403: no longer an approved rider (suspended). Re-reading the account shows why.
-                if (e.status == 403) session.refresh()
+                // 403: no longer an approved rider (suspended). 409: their license expired. The account says why.
+                if (e.status == 403 || e.status == 409) session.refresh()
             }
         }
     }
@@ -238,6 +256,8 @@ class RiderViewModel @Inject constructor(
                 onDone(true)
             } catch (e: ApiException) {
                 _messages.tryEmit(e.message)
+                // Their license may have expired since the account was read.
+                if (e.status == 409) session.refresh()
                 refresh()
                 onDone(false)
             }
@@ -500,7 +520,7 @@ class RiderViewModel @Inject constructor(
             try {
                 apiCall { session.api.riderApplication() }.body()?.let { application ->
                     _state.update {
-                        it.copy(vehicle = VehicleDto(application.vehicleModel, application.vehicleColor, application.plateNumber))
+                        it.copy(vehicle = VehicleDto(application.vehicleModel, application.vehicleColor, application.vehicleYear, application.plateNumber))
                     }
                 }
             } catch (_: ApiException) {
@@ -509,11 +529,11 @@ class RiderViewModel @Inject constructor(
         }
     }
 
-    /** Saves the make, model and colour customers see; [onDone] hears whether it worked. */
-    fun saveVehicle(model: String, color: String, onDone: (Boolean) -> Unit) {
+    /** Saves the make, model, year and colour customers see; [onDone] hears whether it worked. */
+    fun saveVehicle(model: String, year: Int, color: String, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
             try {
-                val saved = apiCall { session.api.setVehicle(VehicleRequest(model.trim(), color.trim())) }
+                val saved = apiCall { session.api.setVehicle(VehicleRequest(model.trim(), color.trim(), year)) }
                 _state.update { it.copy(vehicle = saved) }
                 onDone(true)
             } catch (e: ApiException) {

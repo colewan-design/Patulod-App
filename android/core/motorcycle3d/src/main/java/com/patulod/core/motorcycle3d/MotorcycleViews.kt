@@ -80,14 +80,14 @@ private val HERO = Pose(yaw = 38f, pitch = 11f, steer = -14f)
 private val Settle = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 /**
- * Which of Komyuter's 3D models a rider's "make and model" is, or null when
- * there isn't one yet (only the Yamaha Aerox 155 and the Honda Click125 so far).
+ * Which of Komyuter's 3D models a rider's "make and model" and model year
+ * are, or null when there isn't one yet (`assets/motorcycles/catalog.json`).
  */
 @Composable
-fun rememberMotorcycleModel(makeAndModel: String?): MotorcycleModel? {
+fun rememberMotorcycleModel(makeAndModel: String?, year: Int?): MotorcycleModel? {
     if (LocalInspectionMode.current) return null
     val context = LocalContext.current
-    return remember(makeAndModel) { MotorcycleCatalog.find(context, makeAndModel) }
+    return remember(makeAndModel, year) { MotorcycleCatalog.find(context, makeAndModel, year) }
 }
 
 /**
@@ -98,11 +98,12 @@ fun rememberMotorcycleModel(makeAndModel: String?): MotorcycleModel? {
 @Composable
 fun MotorcycleArt(
     makeAndModel: String?,
+    year: Int?,
     color: String?,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
 ) {
-    val model = rememberMotorcycleModel(makeAndModel)
+    val model = rememberMotorcycleModel(makeAndModel, year)
     val ready = rememberStudio()
     if (model == null || ready == false) {
         ArtImage(PatulodArt.Scooter, modifier, contentDescription)
@@ -225,8 +226,8 @@ fun MotorcycleShowcase(
  * has no 3D model of [makeAndModel], so the screen leaves no gap for it.
  */
 @Composable
-fun rememberMotorcycleShowcase(makeAndModel: String?, color: String?): (@Composable () -> Unit)? {
-    val model = rememberMotorcycleModel(makeAndModel) ?: return null
+fun rememberMotorcycleShowcase(makeAndModel: String?, year: Int?, color: String?): (@Composable () -> Unit)? {
+    val model = rememberMotorcycleModel(makeAndModel, year) ?: return null
     return remember(model, color) { { MotorcycleShowcaseCard(model, color) } }
 }
 

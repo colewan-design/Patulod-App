@@ -34,6 +34,7 @@ class OverviewController extends Controller
             'users' => User::count(),
             'new_users_7d' => User::where('created_at', '>=', $weekAgo)->count(),
             'riders' => collect(RiderStatus::cases())->mapWithKeys(fn ($s) => [$s->value => (int) ($riders[$s->value] ?? 0)]),
+            'license_renewals' => RiderProfile::where('status', RiderStatus::Approved->value)->whereNotNull('renewal_submitted_at')->count(),
             'service_areas_enabled' => ServiceArea::where('enabled', true)->count(),
             'errands' => [
                 'open' => Errand::where('status', ErrandStatus::Open->value)->count(),

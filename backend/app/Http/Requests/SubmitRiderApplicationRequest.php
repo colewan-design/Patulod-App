@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\RiderDocumentType;
 use App\Enums\VehicleType;
+use App\Models\RiderProfile;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
@@ -32,12 +33,14 @@ class SubmitRiderApplicationRequest extends FormRequest
             'vehicle_type' => ['required', Rule::enum(VehicleType::class)],
             'vehicle_model' => ['required', 'string', 'max:60'],
             'vehicle_color' => ['required', 'string', 'max:30'],
+            // Apps from before it was asked don't send it.
+            'vehicle_year' => RiderProfile::yearRules(),
             'plate_number' => ['required', 'string', 'max:16', 'regex:/^[A-Z0-9][A-Z0-9 -]*$/'],
             'license_number' => ['required', 'string', 'max:32', 'regex:/^[A-Z0-9][A-Z0-9-]*$/'],
             'license_expires_on' => ['required', 'date_format:Y-m-d', 'after:today'],
             'is_adult' => ['required', 'accepted'],
             'owns_motorcycle' => ['required', 'boolean'],
-            ...collect(RiderDocumentType::cases())->mapWithKeys(fn ($t) => [$t->value => $photo])->all(),
+            ...collect(RiderDocumentType::forApplication())->mapWithKeys(fn ($t) => [$t->value => $photo])->all(),
             RiderDocumentType::OwnerAuthorization->value => [
                 Rule::requiredIf(fn (): bool => ! $this->boolean('owns_motorcycle')), 'nullable', ...array_slice($photo, 1),
             ],
@@ -48,6 +51,7 @@ class SubmitRiderApplicationRequest extends FormRequest
     {
         return [
             'license_expires_on.after' => 'Your license has expired. Renew it before applying.',
+            ...RiderProfile::YEAR_MESSAGES,
             'is_adult.required' => 'Riders have to be 18 or older.',
             'is_adult.accepted' => 'Riders have to be 18 or older.',
             'owner_authorization.required' => "Add a photo of the owner's signed authorization.",
@@ -56,11 +60,12 @@ class SubmitRiderApplicationRequest extends FormRequest
         ];
     }
 
-    /** @return array{vehicle_type: string, vehicle_model: string, vehicle_color: string, plate_number: string, license_number: string, license_expires_on: string, owns_motorcycle: bool} */
+    /** @return array{vehicle_type: string, vehicle_model: string, vehicle_color: string, vehicle_year: int|null, plate_number: string, license_number: string, license_expires_on: string, owns_motorcycle: bool} */
     public function details(): array
     {
         return [
             ...$this->safe()->only(['vehicle_type', 'vehicle_model', 'vehicle_color', 'plate_number', 'license_number', 'license_expires_on']),
+            'vehicle_year' => $this->validated('vehicle_year'),
             'owns_motorcycle' => $this->boolean('owns_motorcycle'),
         ];
     }
@@ -68,7 +73,7 @@ class SubmitRiderApplicationRequest extends FormRequest
     /** @return array<string, UploadedFile> */
     public function photos(): array
     {
-        return collect(RiderDocumentType::cases())
+        return collect(RiderDocumentType::forApplication())
             // An owner's own motorcycle needs nobody's authorization, so one sent anyway isn't kept.
             ->reject(fn ($t) => $t === RiderDocumentType::OwnerAuthorization && $this->boolean('owns_motorcycle'))
             ->mapWithKeys(fn ($t) => [$t->value => $this->file($t->value)])
