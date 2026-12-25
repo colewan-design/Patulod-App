@@ -465,7 +465,7 @@ private fun SignedIn(
                         user = user,
                         subtitle = user.email,
                         entries = listOf(
-                            MenuEntry(PatulodIcons.Profile, "Profile", "Photo, name, number, how to reach you") { nav.navigate(Routes.PROFILE) },
+                            MenuEntry(PatulodIcons.Profile, "Profile", "Photo, name, number, email address") { nav.navigate(Routes.PROFILE) },
                             MenuEntry(PatulodIcons.SavedPlaces, "Saved places", savedPlacesLabel(state.savedPlaces.size)) { nav.navigate(Routes.PLACES) },
                             MenuEntry(PatulodIcons.MyErrands, "My errands", "Going and history") { nav.navigate(Routes.errands(history = false)) },
                             MenuEntry(

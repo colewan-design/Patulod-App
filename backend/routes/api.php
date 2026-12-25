@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\AvatarController;
 use App\Http\Controllers\Api\V1\BlockController;
 use App\Http\Controllers\Api\V1\DeviceTokenController;
 use App\Http\Controllers\Api\V1\EarlyAccessController;
+use App\Http\Controllers\Api\V1\EmailController;
 use App\Http\Controllers\Api\V1\ErrandController;
 use App\Http\Controllers\Api\V1\ErrandMessageController;
 use App\Http\Controllers\Api\V1\ErrandOfferController;
@@ -52,6 +53,8 @@ Route::prefix('v1')->group(function () {
         Route::delete('devices/push-token', [DeviceTokenController::class, 'destroy']);
         Route::patch('me', [MeController::class, 'update']);
         Route::delete('me', [MeController::class, 'destroy']);
+        Route::post('me/email-code', [EmailController::class, 'requestCode'])->middleware('throttle:change-email');
+        Route::put('me/email', [EmailController::class, 'update'])->middleware('throttle:verify-code');
         Route::post('me/avatar', [AvatarController::class, 'store'])->middleware('throttle:photos');
         Route::delete('me/avatar', [AvatarController::class, 'destroy']);
         Route::get('users/{user}/avatar', [AvatarController::class, 'show']);

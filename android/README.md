@@ -16,7 +16,7 @@ Two apps in one Gradle build (`stack.md` §7):
 | `:core:motorcycle3d` | Riders' motorcycles in 3D with Filament: `MotorcycleArt` (a still, in place of the drawn scooter, on offers, tracking and the trip summary), `MotorcycleShowcaseCard` (turnable, on rider profiles and the rider's service settings) and `PaintSwatches`. Paint comes from the colour the rider typed. Only the Yamaha Aerox 155 is modelled; other bikes keep the drawing. Its `assets/motorcycles/` come from `komyuter-motorcycle-assets/scripts/export_app_assets.py` |
 | `:feature:messaging` | The conversation between an errand's customer and its rider, shared by both apps |
 | `:core:database` | What the phone keeps: a Room cache of the errands last read from the API (cleared on sign-out) and DataStore preferences (onboarding seen, the rider's service area) |
-| `:feature:account` | Shared by both apps: the menu, the profile (photo, name, number, how to be reached), the in-app notification history, the report-or-block sheet, blocked people and the safety page |
+| `:feature:account` | Shared by both apps: the menu, the profile (photo, name, number, how to be reached, email address), the in-app notification history, the report-or-block sheet, blocked people and the safety page |
 | `:feature:photos` | Photos on errands: camera and gallery capture (its `FileProvider` is declared here for both apps), shrinking to 1920 px JPEG, upload, and showing an errand's photos, fetched with the person's token |
 | `:core:realtime` | `Live`: the Reverb connection while an app is open. `PatulodPush`: Firebase Cloud Messaging, dormant until an app has its `google-services.json` |
 

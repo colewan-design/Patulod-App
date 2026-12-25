@@ -350,7 +350,7 @@ private fun RiderHome(
                                 viewModel.loadOwnProfile()
                                 nav.navigate(Routes.RECORD)
                             },
-                            MenuEntry(PatulodIcons.Profile, "Profile", "Photo, name, number, how to reach you") { nav.navigate(Routes.PROFILE) },
+                            MenuEntry(PatulodIcons.Profile, "Profile", "Photo, name, number, email address") { nav.navigate(Routes.PROFILE) },
                             MenuEntry(PatulodIcons.MyErrands, "Your errands", "Every errand you were chosen for, and what it paid") {
                                 viewModel.loadRecent()
                                 nav.navigate(Routes.RECENT)

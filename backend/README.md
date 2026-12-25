@@ -129,6 +129,8 @@ A customer can open the profile of a rider who offered on, or is carrying, one o
 
 **Profile.** `PATCH /api/v1/me` also takes `contact_preference` (`call_or_message` or `message_only`); the other side of an errand sees `prefers_messages`. Consent is asked only the first time. `POST /api/v1/me/avatar` (multipart `photo`) and `DELETE /api/v1/me/avatar` set the profile photo. It is served at the `avatar_url` the API gives (`users/{id}/avatar?v=…`), only to the person and to whoever shares an errand with them.
 
+**Changing the email address.** `POST /api/v1/me/email-code {email}` sends a code to the new address, and `PUT /api/v1/me/email {email, code}` moves the account there (`App\Services\EmailChange`). The old address isn't asked, since losing it is a reason to change; it gets a notice with the account number, which the admin portal's account search accepts. An address that already has an account is refused only once the code proves the person reads it. Signed-in phones stay signed in. Administrators and the store reviewers' accounts get a 409. Someone who is signed out and has lost the mailbox still needs support.
+
 **Saved places.** `GET`, `POST /api/v1/me/places` and `DELETE /api/v1/me/places/{id}`: up to 10 per customer (`patulod.saved_places.max_per_user`), with the same fields and pin check as an errand's stop.
 
 **A rider's own record.** `GET /api/v1/riders/{id}` also answers a rider about themselves, adding `earnings`: errands done and agreed fees over 7 and 30 days and in total. Komyuter never handles the money; it only adds up the agreements.
@@ -200,6 +202,8 @@ Administrators read reports oldest first (`GET /api/v1/admin/reports?status=open
 | GET | `/api/v1/riders/{id}` | token: the rider, or someone who shares an errand with them |
 | GET | `/api/v1/notifications`, `/api/v1/notifications/unread` | token, with `app` |
 | POST | `/api/v1/notifications/read` | token, with `app` |
+| POST | `/api/v1/me/email-code` | token: a code to the address in `email` |
+| PUT | `/api/v1/me/email` | token, with `email` and its `code` |
 | POST, DELETE | `/api/v1/me/avatar` | token |
 | GET | `/api/v1/users/{id}/avatar` | token: the person, or someone who shares an errand with them |
 | GET, POST, DELETE | `/api/v1/me/places[/{id}]` | token: their own |

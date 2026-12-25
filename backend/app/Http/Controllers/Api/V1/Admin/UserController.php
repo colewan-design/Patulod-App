@@ -43,6 +43,8 @@ class UserController extends Controller
             $query->where(fn (Builder $q) => $q
                 ->whereRaw('lower(name) like ?', [$term])
                 ->orWhereRaw('lower(email) like ?', [$term])
+                // The account number, which the "your email was changed" notice asks people to give.
+                ->when(preg_match('/^\s*\d{1,9}\s*$/', $data['search']) === 1, fn (Builder $number) => $number->orWhere('id', (int) $data['search']))
                 ->when(strlen($digits) >= 4, fn (Builder $numbers) => $numbers->orWhere('mobile', 'like', "%{$digits}%")));
         }
 

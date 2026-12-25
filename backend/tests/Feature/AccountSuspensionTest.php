@@ -66,6 +66,7 @@ class AccountSuspensionTest extends TestCase
         $list('filter=suspended')->assertJsonCount(0, 'data');
         $list('search=quintessa')->assertJsonCount(1, 'data');
         $list('search='.urlencode('0917 123 4567'))->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $ana->id);
+        $this->assertContains($ana->id, $list("search={$ana->id}")->json('data.*.id'));
 
         $this->actingAs($this->admin, 'web')->getJson("/api/v1/admin/users/{$jun->id}")->assertOk()
             ->assertJsonPath('errands_carried', 1)

@@ -13,12 +13,19 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-internal enum class SignInStep { Email, Code }
+internal enum class EmailCodeStep { Email, Code }
 
-/** Email, then the emailed code. A successful code changes the [Session], which swaps the screen. */
-internal class SignInViewModel(private val session: Session) : ViewModel() {
+/**
+ * An email address, then the code emailed to it: signing in, and moving an
+ * account to another address. [requestCode] sends the code; [useCode] trades
+ * it in, which changes the [Session].
+ */
+internal class EmailCodeViewModel(
+    private val requestCode: suspend (email: String) -> Unit,
+    private val useCode: suspend (email: String, code: String) -> Unit,
+) : ViewModel() {
 
-    var step by mutableStateOf(SignInStep.Email)
+    var step by mutableStateOf(EmailCodeStep.Email)
         private set
     var email by mutableStateOf("")
         private set
@@ -64,26 +71,26 @@ internal class SignInViewModel(private val session: Session) : ViewModel() {
             return
         }
         run {
-            session.requestCode(email)
-            step = SignInStep.Code
+            requestCode(email)
+            step = EmailCodeStep.Code
             code = ""
             startCountdown()
         }
     }
 
     fun resend() = run {
-        session.requestCode(email)
+        requestCode(email)
         code = ""
         notice = "We sent a new code. Use the newest one."
         startCountdown()
     }
 
     fun verify() {
-        if (code.length == 6) run { session.verify(email, code) }
+        if (code.length == 6) run { useCode(email, code) }
     }
 
-    fun changeEmail() {
-        step = SignInStep.Email
+    fun backToEmail() {
+        step = EmailCodeStep.Email
         code = ""
         codeError = null
         message = null
@@ -101,7 +108,7 @@ internal class SignInViewModel(private val session: Session) : ViewModel() {
             } catch (e: ApiException) {
                 val fields = e.fieldErrors
                 codeError = fields["code"]
-                emailError = fields["email"]?.takeIf { step == SignInStep.Email }
+                emailError = fields["email"]?.takeIf { step == EmailCodeStep.Email }
                 if (codeError == null && emailError == null) message = fields.values.firstOrNull() ?: e.message
             } finally {
                 busy = false

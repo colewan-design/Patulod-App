@@ -13,6 +13,9 @@ import kotlinx.serialization.json.JsonObject
 data class EmailCodeRequest(val email: String)
 
 @Serializable
+data class ChangeEmailRequest(val email: String, val code: String)
+
+@Serializable
 data class VerifyCodeRequest(
     val email: String,
     val code: String,

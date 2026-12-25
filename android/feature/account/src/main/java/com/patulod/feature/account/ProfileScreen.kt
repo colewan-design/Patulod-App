@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.patulod.core.auth.ChangeEmailSheet
 import com.patulod.core.auth.DeleteAccountDialog
 import com.patulod.core.auth.Session
 import com.patulod.core.auth.formatMobile
@@ -136,6 +137,7 @@ fun ProfileScreen(session: Session, user: UserDto, audience: String, onBack: () 
     val vm: ProfileEditViewModel = viewModel(key = "profile-${user.id}") { ProfileEditViewModel(session, user) }
     var choosingPhoto by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    var changingEmail by rememberSaveable { mutableStateOf(false) }
     val photos = rememberPhotoTaker(
         name = "avatar",
         onPicked = { uri -> vm.usePhoto(context, uri, say) },
@@ -223,6 +225,9 @@ fun ProfileScreen(session: Session, user: UserDto, audience: String, onBack: () 
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkTertiary,
                 )
+                TextButton(onClick = { changingEmail = true }, enabled = !vm.saving) {
+                    Text("Change email", style = MaterialTheme.typography.bodyLarge, color = colors.ink)
+                }
                 TextButton(onClick = { deleting = true }, enabled = !vm.saving, modifier = Modifier.padding(top = 18.dp)) {
                     Text("Delete account", style = MaterialTheme.typography.bodyLarge, color = colors.danger)
                 }
@@ -243,6 +248,17 @@ fun ProfileScreen(session: Session, user: UserDto, audience: String, onBack: () 
         }
     }
 
+    if (changingEmail) {
+        ChangeEmailSheet(
+            session = session,
+            user = user,
+            onDismiss = { changingEmail = false },
+            onDone = {
+                changingEmail = false
+                say(it)
+            },
+        )
+    }
     if (deleting) DeleteAccountDialog(session, onDismiss = { deleting = false })
     if (choosingPhoto) {
         PhotoSourceDialog(

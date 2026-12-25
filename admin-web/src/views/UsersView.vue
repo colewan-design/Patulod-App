@@ -12,11 +12,11 @@
         <v-text-field
           v-model="search"
           :prepend-inner-icon="icons.search"
-          placeholder="Name, email or number"
+          placeholder="Name, email, mobile or account number"
           density="compact"
           hide-details
           clearable
-          style="max-width: 280px"
+          style="max-width: 340px"
           @update:model-value="searchSoon"
         />
       </div>

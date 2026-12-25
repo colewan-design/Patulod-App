@@ -29,6 +29,7 @@
           <v-card class="pa-5 mb-4">
             <div class="text-overline muted">Account</div>
             <dl class="facts">
+              <dt>Account number</dt><dd class="tabular">{{ user.id }}</dd>
               <dt>Email</dt><dd>{{ user.email }}</dd>
               <dt>Mobile</dt><dd class="tabular">{{ formatMobile(user.mobile) }}</dd>
               <dt>Joined</dt><dd>{{ formatDateTime(user.joined_at) }}</dd>

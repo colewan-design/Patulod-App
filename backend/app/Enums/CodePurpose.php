@@ -10,4 +10,7 @@ enum CodePurpose: string
 
     /** Administrators: the second factor after their password. */
     case AdminLogin = 'admin_login';
+
+    /** Someone moving their account to another address: the code goes to the new one. */
+    case ChangeEmail = 'change_email';
 }

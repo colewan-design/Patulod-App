@@ -3,6 +3,7 @@ package com.patulod.core.auth
 import android.content.Context
 import android.os.Build
 import com.patulod.core.network.ApiException
+import com.patulod.core.network.ChangeEmailRequest
 import com.patulod.core.network.EmailCodeRequest
 import com.patulod.core.network.PatulodApi
 import com.patulod.core.network.PatulodApiFactory
@@ -103,6 +104,16 @@ class Session(context: Context, baseUrl: String, appLabel: String) {
     suspend fun updateProfile(name: String, mobile: String, contactPreference: String) {
         val user = apiCall { api.updateProfile(ProfileUpdate(name.trim(), mobile.trim(), contactPreference = contactPreference)) }
         signedIn(user)
+    }
+
+    /** Emails a code to the address this account should move to. */
+    suspend fun requestEmailChange(email: String) {
+        apiCall { api.requestEmailChange(EmailCodeRequest(email.trim())) }
+    }
+
+    /** Moves the account to [email], with the code sent there. This phone stays signed in. */
+    suspend fun changeEmail(email: String, code: String) {
+        signedIn(apiCall { api.changeEmail(ChangeEmailRequest(email.trim(), code.trim())) })
     }
 
     /** The account changed through another call (a new photo): show the API's latest copy of it. */

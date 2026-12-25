@@ -46,6 +46,14 @@ interface PatulodApi {
     @DELETE("me")
     suspend fun deleteAccount()
 
+    /** Emails a code to the address the account should move to. 409 for accounts whose address is fixed. */
+    @POST("me/email-code")
+    suspend fun requestEmailChange(@Body body: EmailCodeRequest)
+
+    /** Trades that code for the move: the account signs in with the new address from then on. */
+    @PUT("me/email")
+    suspend fun changeEmail(@Body body: ChangeEmailRequest): UserDto
+
     /** A new profile photo (multipart `photo`). Answers with the account. */
     @Multipart
     @POST("me/avatar")

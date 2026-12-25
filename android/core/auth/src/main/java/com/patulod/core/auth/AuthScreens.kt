@@ -115,7 +115,7 @@ fun SignInScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
 ) {
-    val vm = viewModel { SignInViewModel(session) }
+    val vm = viewModel { EmailCodeViewModel(session::requestCode, session::verify) }
 
     // The code step slides in over the email step; "change email" slides it back off.
     AnimatedContent(
@@ -126,7 +126,7 @@ fun SignInScreen(
         label = "sign-in step",
     ) { step ->
         when (step) {
-            SignInStep.Email -> AuthPage(
+            EmailCodeStep.Email -> AuthPage(
                 title = title,
                 intro = intro,
                 modifier = modifier,
@@ -147,31 +147,18 @@ fun SignInScreen(
                 Messages(error = vm.message, notice = null)
             }
 
-            SignInStep.Code -> AuthPage(
+            EmailCodeStep.Code -> AuthPage(
                 title = "Check your email",
                 intro = "We sent a 6-digit code to ${vm.email}. It works once, for 10 minutes.",
                 modifier = modifier,
-                onBack = vm::changeEmail,
+                onBack = vm::backToEmail,
                 footer = {
                     PrimaryButton(if (vm.busy) "Checking…" else "Continue", vm::verify, enabled = !vm.busy && vm.code.length == 6)
-                    TextButton(
-                        onClick = vm::resend,
-                        enabled = vm.resendIn == 0 && !vm.busy,
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    ) {
-                        Text(if (vm.resendIn > 0) "Send a new code in ${vm.resendIn}s" else "Send a new code")
-                    }
+                    ResendButton(vm)
                 },
             ) {
                 FieldLabel("Code")
-                PatulodTextField(
-                    value = vm.code,
-                    onValueChange = vm::onCode,
-                    placeholder = "123456",
-                    keyboardType = KeyboardType.NumberPassword,
-                    error = vm.codeError,
-                    textStyle = MaterialTheme.typography.headlineMedium,
-                )
+                CodeField(vm)
                 Messages(error = vm.message, notice = vm.notice)
                 Text(
                     text = "Can't find it? Check spam, or go back to fix the address.",
@@ -181,6 +168,29 @@ fun SignInScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+internal fun CodeField(vm: EmailCodeViewModel) {
+    PatulodTextField(
+        value = vm.code,
+        onValueChange = vm::onCode,
+        placeholder = "123456",
+        keyboardType = KeyboardType.NumberPassword,
+        error = vm.codeError,
+        textStyle = MaterialTheme.typography.headlineMedium,
+    )
+}
+
+@Composable
+internal fun ResendButton(vm: EmailCodeViewModel) {
+    TextButton(
+        onClick = vm::resend,
+        enabled = vm.resendIn == 0 && !vm.busy,
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+    ) {
+        Text(if (vm.resendIn > 0) "Send a new code in ${vm.resendIn}s" else "Send a new code")
     }
 }
 
@@ -348,7 +358,7 @@ internal fun FieldLabel(text: String) {
 }
 
 @Composable
-private fun Messages(error: String?, notice: String?) {
+internal fun Messages(error: String?, notice: String?) {
     val colors = PatulodTheme.colors
     error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.danger, modifier = Modifier.padding(top = 12.dp)) }
     notice?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.ink, modifier = Modifier.padding(top = 12.dp)) }
