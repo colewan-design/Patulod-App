@@ -92,6 +92,9 @@ class AppUpdates(
     @Volatile
     private var nextCheck = Long.MIN_VALUE
 
+    /** The installer takes a second to appear. Taps on "Install" until then mustn't open another. */
+    private var installerDue = Long.MIN_VALUE
+
     /** Looks for a newer version, unless it did a moment ago. Home calls it each time it comes to the screen. */
     fun look() {
         if (enabled) scope.launch { check() }
@@ -144,6 +147,8 @@ class AppUpdates(
      */
     fun install(from: Context) {
         val ready = _state.value as? UpdateState.Ready ?: return
+        if (clock() < installerDue) return
+        installerDue = clock() + INSTALLER_OPENS
         // Android may have cleared the cache since.
         if (!ready.file.exists()) {
             _state.value = UpdateState.Available(ready.release)
@@ -216,6 +221,7 @@ class AppUpdates(
     }
 
     private companion object {
+        val INSTALLER_OPENS = TimeUnit.SECONDS.toMillis(3)
         val CHECK_EVERY = TimeUnit.MINUTES.toMillis(15)
         val ASK_AGAIN = TimeUnit.DAYS.toMillis(1)
     }
