@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import apps from "./apps.json"; // Written by deploy/publish-apps.sh.
 
 const serviceTypes = [
   { label: "Pabili", icon: "bag" },
@@ -101,9 +102,10 @@ function App() {
                 <h1>Your errands,<br />handled by<br />someone nearby.</h1>
                 <p>Post what you need, compare offers from local riders, and choose who works for you.</p>
                 <div className="hero-actions">
-                  <ActionLink href="/download#customer" arrow>Post an errand</ActionLink>
+                  <a className="button button--primary" href={`/downloads/${apps.customer.file}`} download>Download for Android</a>
                   <ActionLink variant="outline" href="/download#rider">Become a rider</ActionLink>
                 </div>
+                <p className="hero-note">Free, for Android 8 or newer · {Math.round(apps.customer.bytes / 1_000_000)} MB · <a href="/download">How to install it</a></p>
                 <div className="location-line"><Icon name="pin" size={25} /><span>Made for Baguio City &amp; La Trinidad</span></div>
               </div>
               <div className="hero-media" aria-label="Komyuter mobile app preview">
