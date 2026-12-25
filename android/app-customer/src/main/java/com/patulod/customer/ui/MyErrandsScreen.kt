@@ -2,16 +2,16 @@ package com.patulod.customer.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,24 +21,30 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.patulod.core.designsystem.BadgeDot
 import com.patulod.core.designsystem.ChoiceChips
 import com.patulod.core.designsystem.CircleIconButton
+import com.patulod.core.designsystem.EmptyList
 import com.patulod.core.designsystem.FrameTitle
 import com.patulod.core.designsystem.FrameTopBar
-import com.patulod.core.designsystem.IconDisc
-import com.patulod.core.designsystem.MistCard
+import com.patulod.core.designsystem.ListEnd
+import com.patulod.core.designsystem.OutlinedCard
+import com.patulod.core.designsystem.PatulodArt
 import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTheme
-import com.patulod.core.designsystem.Radii
+import com.patulod.core.designsystem.RouteStops
+import com.patulod.core.designsystem.errand.ErrandCardHeader
 import com.patulod.core.designsystem.errand.ErrandStatusChip
 import com.patulod.core.designsystem.errand.ageLabel
-import com.patulod.core.designsystem.errand.icon
 import com.patulod.core.model.Errand
 import com.patulod.core.model.ErrandCopy
+import com.patulod.core.model.ErrandStatus
 import com.patulod.customer.CustomerUiState
+import java.time.LocalDateTime
 
 /**
  * "My Errands" (plan §6): what's still going (open and in progress), then
@@ -59,80 +65,90 @@ fun MyErrandsScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(colors.frame),
+            .background(colors.page),
     ) {
         FrameTopBar(
             start = { onBack?.let { CircleIconButton(PatulodIcons.Back, "Back", it) } },
         ) { FrameTitle("My errands") }
 
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(topStart = Radii.sheet, topEnd = Radii.sheet))
-                .background(colors.surface),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
+            item(key = "tabs") {
                 ChoiceChips(
                     options = listOf("Going (${state.active.size})", "History (${state.history.size})"),
                     selected = tab,
                     onSelect = { tab = it },
-                    modifier = Modifier.padding(bottom = 6.dp),
+                    modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
             if (shown.isEmpty()) {
-                item {
-                    Text(
-                        text = when {
-                            state.loading -> "Loading your errands…"
-                            state.problem != null -> state.problem
-                            tab == 0 -> "Nothing going right now. Post an errand and riders nearby will send offers."
-                            else -> "Finished, cancelled and expired errands show up here."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.inkSecondary,
-                    )
+                item(key = "empty") {
+                    val waiting = if (state.loading) "Loading your errands…" else state.problem
+                    when {
+                        waiting != null -> Text(waiting, style = MaterialTheme.typography.bodyMedium, color = colors.inkSecondary)
+                        tab == 0 -> EmptyList(
+                            art = PatulodArt.Parcel,
+                            title = "Nothing going right now",
+                            body = "Post an errand and riders nearby will send offers.",
+                        )
+                        else -> EmptyList(
+                            art = PatulodArt.Scooter,
+                            title = "No past errands yet",
+                            body = "Finished, cancelled and expired errands show up here.",
+                        )
+                    }
                 }
             }
             items(shown, key = { it.id }) { errand ->
-                Box(Modifier.animateItem()) { ErrandRow(errand, state, onClick = { onOpenErrand(errand.id) }) }
+                ErrandCard(errand, state.now, onOpen = { onOpenErrand(errand.id) }, modifier = Modifier.animateItem())
             }
+            item(key = "end") { ListEnd() }
         }
     }
 }
 
+/** One errand as the rider app draws its own: what it is, the agreed fee, the two stops, and the latest news. */
 @Composable
-private fun ErrandRow(errand: Errand, state: CustomerUiState, onClick: () -> Unit) {
+private fun ErrandCard(errand: Errand, now: LocalDateTime, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val colors = PatulodTheme.colors
-    MistCard(Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconDisc(errand.category.icon, size = 40.dp)
-            Column(
-                Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp),
-            ) {
-                Text(
-                    text = "${errand.pickup.label} → ${errand.dropoff.label}",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "${ErrandCopy.title(errand)} · ${errand.postedAt.ageLabel(state.now)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkSecondary,
-                )
-            }
-            ErrandStatusChip(errand)
-        }
-        Text(
-            text = ErrandCopy.customerHeadline(errand),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.ink,
-            modifier = Modifier.padding(top = 10.dp),
+    val unread = errand.unreadMessages
+    OutlinedCard(modifier.fillMaxWidth(), onClick = onOpen) {
+        ErrandCardHeader(
+            category = errand.category,
+            title = errand.category.label,
+            detail = "${errand.code} · ${errand.postedAt.ageLabel(now)}",
+            amount = errand.agreedFee?.peso(),
+            caption = "Agreed ${ErrandCopy.feeWord(errand.category)}",
         )
+        RouteStops(stopsFor(errand), Modifier.padding(top = 14.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(top = 12.dp),
+        ) {
+            ErrandStatusChip(errand)
+            Text(
+                text = when {
+                    unread == 1 -> "1 new message"
+                    unread > 1 -> "$unread new messages"
+                    // The chip has said it.
+                    errand.status == ErrandStatus.Completed || errand.status == ErrandStatus.Cancelled -> ""
+                    else -> ErrandCopy.customerHeadline(errand)
+                },
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (unread > 0) FontWeight.SemiBold else null,
+                color = colors.ink,
+                textAlign = TextAlign.End,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp),
+            )
+            BadgeDot(visible = unread > 0, modifier = Modifier.padding(start = 6.dp))
+            Icon(PatulodIcons.ChevronRight, contentDescription = null, tint = colors.ink, modifier = Modifier.size(18.dp))
+        }
     }
 }

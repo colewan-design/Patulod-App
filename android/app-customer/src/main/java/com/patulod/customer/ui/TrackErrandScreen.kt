@@ -688,7 +688,7 @@ private fun minutesLeft(now: LocalDateTime, then: LocalDateTime?): Long? {
 
 /** The pickup in red and the drop-off in blue, each with a line saying where it stands. */
 @Composable
-private fun stopsFor(errand: Errand): List<RouteStop> {
+internal fun stopsFor(errand: Errand): List<RouteStop> {
     val colors = PatulodTheme.colors
     val status = errand.status
     val pickedUp = status == ErrandStatus.DeliveringOrInProgress || status == ErrandStatus.Completed ||

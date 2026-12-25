@@ -25,8 +25,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.patulod.core.designsystem.BadgeDot
 import com.patulod.core.designsystem.CircleIconButton
+import com.patulod.core.designsystem.EmptyList
 import com.patulod.core.designsystem.FrameTitle
 import com.patulod.core.designsystem.FrameTopBar
+import com.patulod.core.designsystem.ListEnd
 import com.patulod.core.designsystem.PatulodArt
 import com.patulod.core.designsystem.PatulodIcons
 import com.patulod.core.designsystem.PatulodTheme

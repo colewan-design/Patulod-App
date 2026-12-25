@@ -58,6 +58,7 @@ import com.patulod.core.designsystem.PatulodTheme
 import com.patulod.core.designsystem.PillButton
 import com.patulod.core.designsystem.SectionHeader
 import com.patulod.core.designsystem.StatusChip
+import com.patulod.core.designsystem.errand.CategoryArt
 import com.patulod.core.designsystem.errand.CurrentErrandCardContent
 import com.patulod.core.designsystem.errand.ageLabel
 import com.patulod.core.designsystem.errand.icon

@@ -81,6 +81,7 @@ Buttons are 56 dp tall. Round icon buttons are 44 dp (inside a 48 dp target): a 
 | `PrimaryButton`, `SecondaryButton`, `PillButton` | The one filled action; the grey one beside it ("Profile", "Cancel request", "Share trip"); the compact one inside a card ("Make offer") |
 | `StatusChip(tone)` | Active = black · Done = grey · Neutral = outlined · Alert = red |
 | `ChoiceChips` | One of several: the chosen one black, the rest outlined |
+| `CategoryArt`, `ErrandCardHeader`, `EmptyList`, `ListTop`, `ListEnd` | Lists in both apps. An errand is an `OutlinedCard`: the category's drawing, the code, the money, then its stops and where it stands. Notifications and the menu are plain rows with hairlines. `EmptyList` is the drawing and a sentence while there's nothing to show |
 | `ActionTile`, `MistCard`, `OutlinedCard`, `SectionHeader`, `IconDisc`, `InfoRow`, `HighlightBlock` | Building blocks. `OutlinedCard` is the reference's card: white, hairline border, faint shadow |
 | `StarPicker`, `RateSheet` | Stars to rate with (inline on the trip summary), and the sheet the rider app still uses |
 | `RoutePreview`, `OnboardingArt` | Drawn pictures (see §6) |
