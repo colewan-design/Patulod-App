@@ -66,7 +66,7 @@ export default function Download() {
         <li>If your phone asks, allow your browser to install apps. You can switch that off again afterwards.</li>
         <li>Tap Install. If Google Play Protect offers to scan the app first, let it.</li>
       </ol>
-      <p>Only install Komyuter from this page. Apps installed this way don’t update by themselves, so come back here for new versions.</p>
+      <p>Only install Komyuter from this page. From version 0.3.0 on, the app tells you when there’s a new version and installs it for you. If yours is older, download it here once more: you stay signed in.</p>
 
       <h2>Rather wait for Google Play, or on an iPhone?</h2>
       <WaitingList />

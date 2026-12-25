@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
 }
@@ -40,6 +41,8 @@ val apiUrl: String? = providers.gradleProperty("patulod.apiUrl").orNull
  * `-Ppatulod.website=true` makes the APK komyuter.com offers for download
  * (deploy/publish-apps.sh): real phones' processors only, and native code
  * compressed, so it's a fraction of the size. Google Play does both itself.
+ * It also updates itself (update/AppUpdates.kt), which needs src/website's
+ * manifest. Never send Google Play a build with this on: it doesn't allow that.
  */
 val forWebsite: Boolean = providers.gradleProperty("patulod.website").orNull.toBoolean()
 
@@ -66,8 +69,9 @@ android {
         applicationId = "com.komyuter.customer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
+        buildConfigField("boolean", "SELF_UPDATE", "$forWebsite")
         if (forWebsite) ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
@@ -113,6 +117,12 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+    }
+}
+
+if (forWebsite) {
+    androidComponents {
+        onVariants { it.sources.manifests.addStaticManifestFile("src/website/AndroidManifest.xml") }
     }
 }
 

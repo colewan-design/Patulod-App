@@ -110,6 +110,10 @@ keyPassword=...
 
 Without the file, release builds come out unsigned. Keep the keystore and its password somewhere safe besides this computer: with Play App Signing, Google holds the key users' phones trust, and this one only uploads (it can be reset through Play support if lost, slowly). The libraries bring their own R8 rules; `core/realtime/consumer-rules.pro` adds the Reverb client's. The APKs are large (about 120 MB) because they carry Mapbox's and Filament's native code for every processor type; an app bundle from `bundleRelease` gives each phone only its own (Filament adds about 7 MB on a 64-bit ARM phone, 3 MB to download).
 
+## Updates
+
+The customer app from komyuter.com updates itself: Home asks the website for `app-version.json`, offers a newer version, downloads it and opens Android's installer (`app-customer/.../update/`). `deploy/publish-apps.sh` writes that file and `deploy/deploy.sh` puts it live. Only builds with `-Ppatulod.website=true` have this. **Never use that flag for a Google Play bundle**, as Play doesn't allow apps to update themselves.
+
 ## Feature flags
 
 | Flag | Debug | Release | Override |

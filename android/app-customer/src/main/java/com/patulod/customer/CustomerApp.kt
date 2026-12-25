@@ -84,6 +84,7 @@ import com.patulod.feature.account.ReportTarget
 import com.patulod.feature.account.SafetyScreen
 import com.patulod.feature.photos.UserAvatar
 import com.patulod.customer.ui.TrackErrandScreen
+import com.patulod.customer.update.UpdatePrompt
 import kotlinx.coroutines.launch
 
 private object Routes {
@@ -300,6 +301,7 @@ private fun SignedIn(
                             nav.navigate(Routes.post(category, to = place.id))
                         },
                     )
+                    UpdatePrompt(rememberUpdates())
                 }
                 screen(Routes.POST, listOf(navArgument("to") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
                     val to = entry.arguments?.getString("to")

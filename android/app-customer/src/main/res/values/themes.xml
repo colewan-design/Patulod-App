@@ -2,9 +2,12 @@
 <resources>
     <color name="launcher_background">#FFFFFF</color>
     <color name="window_background">#FFFFFF</color>
+    <!-- The background of res/raw/splash.mp4, in dark theme too: its logo is black. -->
+    <color name="splash_paper">#FAF7F0</color>
 
-    <!-- The window is the white page every screen starts from; the splash shows the white icon, black mark, on it. -->
+    <!-- The window is the white page every screen starts from. Android's own splash is plain paper, which the animated logo (SplashVideo) then draws on; see values-v31 for Android 12 on. -->
     <style name="Theme.Patulod.Customer" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:windowSplashscreenContent">@color/splash_paper</item>
     </style>
 </resources>

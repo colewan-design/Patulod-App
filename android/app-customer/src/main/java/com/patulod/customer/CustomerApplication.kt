@@ -10,6 +10,7 @@ import com.patulod.core.database.ErrandCache
 import com.patulod.core.realtime.Live
 import com.patulod.core.realtime.PatulodPush
 import com.patulod.core.realtime.PushHost
+import com.patulod.customer.update.AppUpdates
 import com.patulod.feature.photos.ErrandPhotoLoader
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +43,10 @@ class CustomerApplication : Application(), PushHost {
     @Inject
     lateinit var photoLoader: ErrandPhotoLoader
 
+    /** New versions, for the app komyuter.com offers. */
+    @Inject
+    lateinit var updates: AppUpdates
+
     override val pushApp: String = "customer"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -70,3 +75,6 @@ internal fun rememberPreferences(): AppPreferences = app.preferences
 
 @Composable
 internal fun rememberPhotoLoader(): ErrandPhotoLoader = app.photoLoader
+
+@Composable
+internal fun rememberUpdates(): AppUpdates = app.updates

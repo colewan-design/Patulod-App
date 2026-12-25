@@ -8,6 +8,7 @@ import com.patulod.core.database.PatulodDatabase
 import com.patulod.core.realtime.Live
 import com.patulod.feature.photos.ErrandPhotoLoader
 import com.patulod.customer.BuildConfig
+import com.patulod.customer.update.AppUpdates
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -50,6 +51,11 @@ object AppModule {
     @Provides
     @Singleton
     fun photoLoader(session: Session): ErrandPhotoLoader = ErrandPhotoLoader(session)
+
+    @Provides
+    @Singleton
+    fun updates(@ApplicationContext context: Context): AppUpdates =
+        AppUpdates(context, BuildConfig.API_BASE_URL, installed = BuildConfig.VERSION_CODE, enabled = BuildConfig.SELF_UPDATE)
 
     @Provides
     @RidesEnabled
