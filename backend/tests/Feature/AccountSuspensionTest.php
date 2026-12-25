@@ -58,7 +58,10 @@ class AccountSuspensionTest extends TestCase
         $list = fn (string $query) => $this->actingAs($this->admin, 'web')->getJson("/api/v1/admin/users?{$query}")->assertOk();
         $list('')->assertJsonCount(3, 'data');
         $list('filter=riders')->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Jun Dela Cruz');
-        $list('filter=customers')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $ana->id);
+        $gone = User::factory()->create(['deleted_at' => now()]);
+        $gone->roles()->delete();
+        $customers = $list('filter=customers')->json('data.*.id');
+        $this->assertEqualsCanonicalizing([$ana->id, $jun->id, $this->admin->id], $customers);
         $list('filter=reported')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $jun->id);
         $list('filter=suspended')->assertJsonCount(0, 'data');
         $list('search=quintessa')->assertJsonCount(1, 'data');

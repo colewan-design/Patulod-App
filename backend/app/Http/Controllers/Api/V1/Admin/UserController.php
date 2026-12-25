@@ -28,8 +28,8 @@ class UserController extends Controller
 
         $query = $this->withRecord(User::query());
         match ($data['filter'] ?? null) {
-            // Every account is a customer; this is the ones that are nothing else.
-            'customers' => $query->whereDoesntHave('roles', fn (Builder $roles) => $roles->whereIn('role', [Role::Rider->value, Role::Admin->value])),
+            // Everyone who can order, riders and administrators included. Deleted accounts have no roles left.
+            'customers' => $query->whereHas('roles', fn (Builder $roles) => $roles->where('role', Role::Customer->value)),
             'riders' => $query->whereHas('roles', fn (Builder $roles) => $roles->where('role', Role::Rider->value)),
             'admins' => $query->whereHas('roles', fn (Builder $roles) => $roles->where('role', Role::Admin->value)),
             'reported' => $query->whereHas('reportsReceived', fn (Builder $reports) => $reports->where('status', ReportStatus::Open->value)),
