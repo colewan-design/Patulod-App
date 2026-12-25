@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0",
-  "customer": { "file": "komyuter-customer-0.2.0.apk", "bytes": 31157455, "sha256": "5df6cc688a2659fd26ba6e7a01b3f7c850f63a4f44e1c2f8361f08c01c0f2129" },
-  "rider": { "file": "komyuter-rider-0.2.0.apk", "bytes": 31282803, "sha256": "2f4854a5708dfdd8b9245a6f142662bff419e034f6a30add1a04091c0973f617" }
+  "version": "0.3.0",
+  "customer": { "file": "komyuter-customer-0.3.0.apk", "bytes": 31573703, "sha256": "a3c34c401d44a5895b6ed68e3c2159efe839c4b4ba9d2de1ac40ece1a03a106d" },
+  "rider": { "file": "komyuter-rider-0.3.0.apk", "bytes": 31282803, "sha256": "bcd80d05e2088a77219ccf78b0155d3adfce4cd59827bd9896a6803f6d8a7500" }
 }
