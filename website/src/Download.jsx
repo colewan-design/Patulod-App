@@ -18,6 +18,7 @@ const versions = [
     who: "For riders",
     text: "Apply with your license and OR/CR. Once you’re approved, send offers and keep the whole fee.",
     action: "Download the rider app",
+    paused: true, // Not offered for now: remove this line to bring the download back.
   },
 ];
 
@@ -43,13 +44,17 @@ export default function Download() {
       </div>
 
       <div className="download-apps">
-        {versions.map(({ key, name, who, text, action }) => (
+        {versions.map(({ key, name, who, text, action, paused }) => (
           <section className={`download-app download-app--${key}`} id={key} key={key}>
             <p className="download-who">{who}</p>
             <h2>{name}</h2>
             <p>{text}</p>
-            <a className={`button ${key === "rider" ? "button--outline" : "button--primary"}`} href={`/downloads/${apps[key].file}`} download>{action}</a>
-            <small>Version {apps.version} · {Math.round(apps[key].bytes / 1_000_000)} MB</small>
+            {paused ? <small>Not available to download right now.</small> : (
+              <>
+                <a className={`button ${key === "rider" ? "button--outline" : "button--primary"}`} href={`/downloads/${apps[key].file}`} download>{action}</a>
+                <small>Version {apps.version} · {Math.round(apps[key].bytes / 1_000_000)} MB</small>
+              </>
+            )}
           </section>
         ))}
       </div>
