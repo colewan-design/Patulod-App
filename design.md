@@ -129,7 +129,7 @@ The motion tokens and helpers are in `Motion.kt`. Every animation shows what cha
 
 ## 7. Patulod rides (feature-flagged)
 
-Passenger motorcycle rides are labelled **Patulod** in the app. They are behind `RIDES_ENABLED`: on in debug builds, off in release until transport authorization and insurance are verified. `-Ppatulod.rides=true|false` overrides it. With the flag off, release builds have no ride banner, no booking route and no ride requests on the rider feed.
+Passenger motorcycle rides are labelled **Patulod** in the app. They are behind `RIDES_ENABLED`: on in every build since 0.4.0. `-Ppatulod.rides=false` turns it off. With the flag off, builds have no ride banner, no booking route and no ride requests on the rider feed.
 
 | Screen | What it adds |
 |---|---|

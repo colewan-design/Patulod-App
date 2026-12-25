@@ -118,8 +118,8 @@ The customer app from komyuter.com updates itself: Home asks the website for `ap
 
 | Flag | Debug | Release | Override |
 |---|---|---|---|
-| `RIDES_ENABLED`: passenger motorcycle rides ("Patulod") | on | off | `-Ppatulod.rides=true` or `false` |
+| `RIDES_ENABLED`: passenger motorcycle rides ("Patulod") | on | on (since 0.4.0) | `-Ppatulod.rides=true` or `false` |
 
-Rides stay off in release until transport authorization and passenger insurance are verified (`stack.md` §13).
+The server has its own switch, `PATULOD_RIDES_ENABLED`. With it off, posting a ride is refused whatever the app shows. Transport authorization and passenger insurance: `stack.md` §13.
 
 The toolchain matches the one the Omaykan store apps (`C:\omaykan`) build with on this machine: AGP 8.13.1, Kotlin 2.1.20, Compose BOM 2025.04.01, Gradle 8.14.3. Upgrade them together.

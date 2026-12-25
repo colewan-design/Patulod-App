@@ -23,9 +23,9 @@ if (file("google-services.json").exists()) {
 }
 
 /*
- * Passenger rides ("Patulod" in the app) are built but stay off in release
- * builds until the transport permit and insurance are verified (stack.md §13).
- * Debug builds show them. `-Ppatulod.rides=true|false` overrides either.
+ * Passenger rides ("Patulod" in the app) show in every build since 0.4.0.
+ * `-Ppatulod.rides=false` leaves them out. The server has its own switch,
+ * PATULOD_RIDES_ENABLED: with that off, posting a ride is refused.
  */
 val ridesOverride: Boolean? = providers.gradleProperty("patulod.rides").orNull?.toBooleanStrictOrNull()
 
@@ -69,8 +69,8 @@ android {
         applicationId = "com.komyuter.customer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
         buildConfigField("boolean", "SELF_UPDATE", "$forWebsite")
         if (forWebsite) ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -98,7 +98,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            buildConfigField("boolean", "RIDES_ENABLED", "${ridesOverride ?: false}")
+            buildConfigField("boolean", "RIDES_ENABLED", "${ridesOverride ?: true}")
             buildConfigField("String", "API_BASE_URL", "\"${apiUrl ?: "https://komyuter.com/api/v1/"}\"")
         }
     }

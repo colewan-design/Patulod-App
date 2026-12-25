@@ -62,7 +62,7 @@ A platform operator who reviews rider applications, handles abuse reports, manag
 | Custom errands | A customer-described task subject to approval and category rules | Yes |
 | Multi-stop errands | Several separate stops in a single request | Later |
 | Recurring errands | Weekly or scheduled repeat tasks | Later |
-| Passenger rides (motorcycle, called **Patulod** in the app) | Transporting one passenger | **Built, switched off:** on in debug builds, off in release until transport authorization and insurance are verified |
+| Passenger rides (motorcycle, called **Patulod** in the app) | Transporting one passenger | **Built, on since 0.4.0** (25 December 2026) |
 
 **Prohibited or restricted errands:** Illegal goods, controlled substances, dangerous materials, unlawful activity, and tasks requiring credentials, permits, or delegated authority that the rider does not possess. The administrator must maintain clear rules and a way to report violations.
 
@@ -280,7 +280,7 @@ Review relevant Philippine rules for online marketplaces, data privacy, courier/
 
 ### Built but switched off for launch
 
-- **Passenger motorcycle rides ("Patulod").** Rides use the same marketplace as errands: riders quote a fare, the customer chooses, and they pay each other directly. They sit behind the `RIDES_ENABLED` build flag, which is on in debug builds and off in release. Turn it on only after the applicable transport authorization and passenger insurance are confirmed (see §9 and `stack.md` §13).
+- **Passenger motorcycle rides ("Patulod").** Rides use the same marketplace as errands: riders quote a fare, the customer chooses, and they pay each other directly. They sit behind the `RIDES_ENABLED` build flag, on in every build since 0.4.0, and the server's `PATULOD_RIDES_ENABLED`. The applicable transport authorization and passenger insurance are still to be confirmed (see §9 and `stack.md` §13).
 
 ---
 

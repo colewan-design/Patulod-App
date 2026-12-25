@@ -71,7 +71,7 @@ import java.time.LocalTime
  * card, the services as illustrated tiles, then the errands still going and
  * a few ways to use Komyuter.
  *
- * With rides switched off (release builds, for now) the search bar starts a
+ * With rides switched off (the RIDES_ENABLED build flag) the search bar starts a
  * parcel errand instead, and saved places become its drop-off.
  */
 @Composable

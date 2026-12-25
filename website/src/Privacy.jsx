@@ -19,12 +19,12 @@ export default function Privacy() {
 
       <h1>Privacy notice</h1>
       <p>Komyuter connects customers in Baguio City and La Trinidad with independent riders. This explains what we collect in the customer app, the rider app and this website, who sees it, and when we delete it.</p>
-      <p>Last updated 23 December 2026. Komyuter is responsible for the data described here. Questions or requests: {support}.</p>
+      <p>Last updated 25 December 2026. Komyuter is responsible for the data described here. Questions or requests: {support}.</p>
 
       <h2>What we collect</h2>
       <ul>
         <li><strong>Your account:</strong> name, email, mobile number, whether you prefer calls or messages, and a profile photo if you add one.</li>
-        <li><strong>Errands:</strong> what you ask for, the addresses, landmarks and map pins you enter, fees, offers, messages, photos and ratings, plus places you save.</li>
+        <li><strong>Errands and rides:</strong> what you ask for, the addresses, landmarks and map pins you enter, fees, offers, messages, photos and ratings, plus places you save.</li>
         <li><strong>Rider applications:</strong> motorcycle details, plate number, license number and expiry date, and photos of your license, OR/CR and face. If the motorcycle isn’t registered to you, also its owner’s signed authorization, so tell the owner you’re sending it.</li>
         <li><strong>Safety:</strong> reports, blocks, warnings, and decisions our administrators make about an account.</li>
         <li><strong>Places we don’t serve yet:</strong> if you pick one, we add to a count for that town. We don’t keep the place or who asked.</li>

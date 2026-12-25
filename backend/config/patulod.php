@@ -17,8 +17,8 @@ return [
     'review_code' => env('PATULOD_REVIEW_CODE'),
 
     /*
-     * Passenger rides ("Patulod" in the apps) stay off until transport
-     * authorization and passenger insurance are confirmed (stack.md §13).
+     * Passenger rides ("Patulod" in the apps). Off by default; production has
+     * them on since 25 December 2026. Komyuter doesn't insure them (website/src/Terms.jsx).
      */
     'rides_enabled' => (bool) env('PATULOD_RIDES_ENABLED', false),
 

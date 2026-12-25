@@ -8,9 +8,9 @@ import java.util.Locale
  * and the motorcycle passenger ride.
  *
  * A ride runs through the same marketplace and lifecycle as an errand: riders
- * quote a fare, the customer chooses, and they settle directly. It is off in
- * release builds until transport authorization and insurance are verified
- * (stack.md §13); each app's `RIDES_ENABLED` build flag decides.
+ * quote a fare, the customer chooses, and they settle directly. Each app's
+ * `RIDES_ENABLED` build flag and the server's `PATULOD_RIDES_ENABLED` decide
+ * whether it shows (stack.md §13).
  */
 enum class ErrandCategory(val wire: String, val label: String, val blurb: String) {
     Parcel("parcel", "Parcel", "Documents, forgotten items, small packages"),

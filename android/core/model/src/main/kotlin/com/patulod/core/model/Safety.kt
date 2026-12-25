@@ -69,7 +69,8 @@ object SafetyCopy {
         "Cash, jewellery and bank cards",
         "Original IDs, passports and land titles",
         "Alcohol, cigarettes and vapes",
-        "Live animals, and people",
+        "Live animals",
+        "People, unless you ask for a ride",
         "Anything that needs a license, a permit or a signature the rider can't give",
     )
 

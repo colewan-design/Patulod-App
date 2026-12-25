@@ -637,7 +637,7 @@ internal fun RideConfirmStep(
         ) {
             Icon(PatulodIcons.Helmet, contentDescription = null, tint = colors.ink, modifier = Modifier.size(22.dp))
             Text(
-                text = "One passenger only. Wear the helmet your rider hands you, and check the plate before you get on.",
+                text = "One passenger only. Wear the helmet your rider hands you, and check the plate before you get on. Komyuter doesn't insure rides.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.ink,
                 modifier = Modifier.padding(start = 12.dp),

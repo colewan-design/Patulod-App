@@ -431,7 +431,7 @@ fun PostErrandScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(PatulodIcons.Helmet, contentDescription = null, tint = colors.ink, modifier = Modifier.size(28.dp))
                                 Text(
-                                    text = "One passenger only. Wear the helmet your rider hands you, and check the plate number before you get on.",
+                                    text = "One passenger only. Wear the helmet your rider hands you, and check the plate number before you get on. Komyuter doesn't insure rides.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.ink,
                                     modifier = Modifier.padding(start = 12.dp),

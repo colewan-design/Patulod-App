@@ -19,11 +19,11 @@ export default function Terms() {
 
       <h1>Terms</h1>
       <p>These are the rules for using Komyuter, in the customer app and the rider app. By creating an account you agree to them and to the <a href="/privacy">privacy notice</a>.</p>
-      <p>Last updated 23 December 2026. Questions: {support}.</p>
+      <p>Last updated 25 December 2026. Questions: {support}.</p>
 
       <h2>What Komyuter does</h2>
-      <p>Komyuter puts customers in Baguio City and La Trinidad in touch with independent riders who run errands by motorcycle. You post an errand, riders make offers, and you choose one. The agreement for that errand is between you and the rider. Riders are not our employees, and Komyuter doesn’t carry out the errand itself.</p>
-      <p>Komyuter doesn’t carry passengers. Don’t ask a rider for a ride, and riders must not give one through an errand.</p>
+      <p>Komyuter puts customers in Baguio City and La Trinidad in touch with independent riders who run errands and give rides by motorcycle. You post an errand or ask for a ride, riders make offers, and you choose one. The agreement is between you and the rider. Riders are not our employees, and Komyuter doesn’t carry out the errand or give the ride itself.</p>
+      <p>What these terms say about an errand also goes for a ride, except where a ride has its own rule.</p>
 
       <h2>Your account</h2>
       <ul>
@@ -38,6 +38,15 @@ export default function Terms() {
         <li>You pay the rider directly, in cash or by GCash. Komyuter takes no commission, and never holds, processes or checks payments.</li>
         <li>For a Pabili, agree before the rider buys anything on how the items are paid for. The rider keeps the receipt and gives it to you with the change. Riders never have to use their own money.</li>
         <li>Because the money never passes through us, <strong>we can’t give refunds or compensation, or decide who owes whom.</strong> You can still settle it with the other person, or go to your barangay or the courts.</li>
+      </ul>
+
+      <h2>Rides</h2>
+      <ul>
+        <li><strong>Komyuter doesn’t insure rides or passengers.</strong> Ask your rider what their own insurance covers before you get on.</li>
+        <li>One passenger, on the motorcycle shown in the app. Check the rider and the plate number first.</li>
+        <li>Rider and passenger both wear a helmet for the whole trip. The rider brings one for you. No helmet, no ride.</li>
+        <li>Either of you can refuse a ride, or end it somewhere safe, if it doesn’t feel safe.</li>
+        <li>Ask for a ride as a ride. A rider can’t take a passenger on any other kind of errand.</li>
       </ul>
 
       <h2>What an errand can carry</h2>
@@ -57,7 +66,7 @@ export default function Terms() {
         <li>Alcohol, cigarettes and vapes</li>
         <li>Anything that needs a license, permit or signature the rider can’t give</li>
         <li>Live animals</li>
-        <li>People</li>
+        <li>People, except the passenger on a ride</li>
       </ul>
       <p>Describe the errand honestly. A rider may look inside before accepting an item, and may refuse anything that breaks these rules or doesn’t look safe.</p>
 
@@ -94,7 +103,7 @@ export default function Terms() {
       <p>If you think a warning or suspension is wrong, write to {support} within 14 days and tell us why. Where we can, someone who didn’t make the first decision will review it.</p>
 
       <h2>What we’re responsible for</h2>
-      <p>We check riders’ documents before approving them, but we can’t promise how anyone will behave, or that an item will arrive safely or on time. The app may sometimes be unavailable or contain mistakes. As far as the law allows, Komyuter isn’t liable for what customers and riders do, or for lost, damaged or late items. Nothing here takes away rights that Philippine law gives you, or our liability where the law doesn’t let us limit it.</p>
+      <p>We check riders’ documents before approving them, but we can’t promise how anyone will behave, or that a passenger or an item will arrive safely or on time. The app may sometimes be unavailable or contain mistakes. As far as the law allows, Komyuter isn’t liable for what customers and riders do, or for lost, damaged or late items. Nothing here takes away rights that Philippine law gives you, or our liability where the law doesn’t let us limit it.</p>
 
       <h2>Changes and law</h2>
       <p>If we change these terms, we’ll update this page and the date at the top. Philippine law applies.</p>
